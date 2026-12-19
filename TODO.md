@@ -1,27 +1,180 @@
-# Project Roadmap: TDA Quant
+# Project Roadmap — TDA Quant Engine
 
-## Phase 1: Environment & Data Plumbing [ ]
-- [ ] Setup Python environment with `giotto-tda`, `pandas`, `numpy`.
-- [ ] Implement data loader for S&P 500 / Ibovespa CSVs.
-- [ ] Implement preprocessing pipeline (Log-returns $\to$ Scaling).
+Last aligned: 2026-12-19
+Status: Phase 0 complete; Phase 1 planned and ready to start.
 
-## Phase 2: The Embedding Engine [ ]
-- [ ] Implement Time-Delay Embedding (TDE) module.
-- [ ] Create a script to optimize $\tau$ (delay) and $d$ (dimension) using Mutual Information or False Nearest Neighbors.
-- [ ] Visualize the embedded point cloud in 3D.
+Canonical documents:
 
-## Phase 3: Topological Analysis [ ]
-- [ ] Implement Persistent Homology pipeline using `giotto-tda`.
-- [ ] Generate Persistence Diagrams for $H_0$ and $H_1$ across sliding windows.
-- [ ] Implement a function to calculate Persistence Entropy for each window.
+- `docs/ANALYSIS_PLAN.md` — frozen pre-registered protocol: hypothesis,
+  labels, baselines, primary TDA block, walk-forward evaluation, metrics,
+  episodes and falsifiability criteria.
+- `docs/PHASE1_PLAN.md` — active Phase 1 engineering and validation plan,
+  including work packages, oracle matrix and exit gates.
+- `docs/INSPIRATIONS.md` — survey of related projects, datasets, forums and
+  papers, with lessons borrowed and rejected.
+- `docs/DATA.md` — data layout, provenance and reproduction commands.
 
-## Phase 4: Quant Signal & Validation [ ]
-- [ ] Map Persistence Entropy peaks to historical market crash dates.
-- [ ] Calculate Bottleneck/Wasserstein distances between "Stable" and "Crash" regimes.
-- [ ] Build a simple visualization dashboard (Time Series vs. Topological Signal).
+Working rules:
 
-## Phase 5: Production & Refinement [ ]
-- [ ] Optimize memory usage for larger datasets.
-- [ ] Backtest the signal on a secondary index (e.g., NASDAQ).
-- [ ] Final code modularization and documentation.
+- Repository code, comments, tests, docs and commit messages are in English.
+- `data/raw/` is immutable; large data stays outside Git.
+- Causality is a tested invariant: features at `t` use only data `<= t`.
+- No market TDA result is computed or interpreted before the Phase 1 exit
+  gates pass.
+- Negative results are valid results and must be reported honestly.
 
+---
+
+## Phase 0 — Data foundation (complete)
+
+- [x] Acquire Quant500 OHLCV data and SEC earnings announcements.
+- [x] Validate and clean prices; audit exclusions and anomalies.
+- [x] Deduplicate and align earnings announcements to effective trading dates.
+- [x] Build forward-drawdown labels (`H = 20`, `delta = 7%`, event rate 8.75%).
+- [x] Implement expanding walk-forward splits with purge and embargo.
+- [x] Implement realized-volatility baselines.
+- [x] Build Phase 0 reports and tracked data manifest.
+- [x] Add leakage meta-tests and pipeline tests (72 passing).
+- [x] Move large data out of Git and rewrite history to keep it out.
+- [x] Add canonical planning docs (`ANALYSIS_PLAN`, `PHASE1_PLAN`,
+  `INSPIRATIONS`).
+- [x] Remove legacy `PHASE_1_SUMMARY.md` and `PHASE2.md` from the working tree
+  and from Git history.
+
+Artifacts: `reports/phase0_summary.md`, `reports/data_quality.json`,
+`reports/event_rates.csv`, `reports/exclusions.csv`, `data/manifest.json`.
+
+---
+
+## Phase 1 — Topological engine and synthetic validation (active)
+
+Implement and prove the engine on synthetic ground truth before touching market
+TDA results. Full details, tests and acceptance criteria are in
+`docs/PHASE1_PLAN.md`.
+
+### P1.0 — Governance, dependencies, config
+
+- [ ] Add and pin `ripser` and `persim`; install and record versions.
+- [ ] Extend typed config with Phase 1 settings; add frozen feature contract.
+- [ ] Update stack documentation and local check command.
+- [ ] Keep Phase 0 tests and lint clean.
+
+### P1.1 — Synthetic lab
+
+- [ ] Manifold generators: circle, annulus, clusters, figure-eight, torus,
+  sphere, noisy/degenerate clouds.
+- [ ] Dynamical systems: periodic signals, white noise, AR(1), Lorenz, Rossler.
+- [ ] Market-like null generators: i.i.d., GARCH-t, volatility-only and
+  topology-only planted signals with forward-drawdown labels.
+- [ ] Surrogates: phase randomization, IAAFT, block bootstrap, GARCH-t.
+
+### P1.2 — Persistence backend
+
+- [ ] `PersistenceDiagram` contract, validation and deterministic ordering.
+- [ ] `ripser` wrapper with explicit H0 essential-bar and truncation rules.
+- [ ] Oracle tests: square, pair, triangle, circle, two circles, clusters,
+  torus/sphere where H2 is enabled.
+- [ ] Scale/translation/rotation invariance and invalid-input tests.
+
+### P1.3 — Vectorizations and distances
+
+- [ ] Landscape L1/L2/Linf norms, entropy, Betti curves, persistence
+  summaries and geometry descriptors.
+- [ ] Wasserstein, landscape, Betti and entropy distances; homological
+  derivative helper.
+- [ ] Closed-form single-tent and square-diagram oracle tests.
+- [ ] Persistence images as secondary tier only.
+
+### P1.4 — Takens embedding and diagnostics
+
+- [ ] Causal delay embedding with exact end-timestamp alignment.
+- [ ] AMI delay selection and FNN dimension selection.
+- [ ] Periodic, white-noise, Lorenz and Rossler diagnostic oracles.
+- [ ] Truncation/future-poisoning tests and selection-isolation tests.
+
+### P1.5 — Topological feature contract
+
+- [ ] Primary block: `h1_landscape_l2_norm(_z)` and
+  `h1_wasserstein2_prev(_z)`.
+- [ ] Secondary battery: H0/H1 descriptors, entropy, Betti, raw vs normalized
+  diagrams and derivative distances.
+- [ ] Trailing causal normalization (252-day median/IQR with documented
+  fallback).
+- [ ] Export `reports/phase1_feature_schema.json` with tiers and NaN rules.
+
+### P1.6 — Baseline and CSD contract
+
+- [ ] Realized volatility 20/60, VIX log level, mean pairwise correlation,
+  leading correlation eigenvalue, CSD variance and AR(1).
+- [ ] Missing-data, eligibility and causal panel rules.
+- [ ] Optional GARCH(1,1) baseline with training-only estimation.
+- [ ] Synthetic oracle and causality tests for every baseline.
+
+### P1.7 — Calibration, controls and benchmark
+
+- [ ] PR-AUC/ROC-AUC, calibration, lift and lead/lag metrics.
+- [ ] Moving-block bootstrap for pooled metric differences.
+- [ ] Shuffled-k-fold leakage control versus purged walk-forward.
+- [ ] N0/N1 null calibration and P1/P2 planted-signal power scenarios.
+- [ ] Runtime/memory benchmark and recorded H2 decision.
+
+### P1.8 — Reports and review
+
+- [ ] Write `reports/phase1_synthetic.md`.
+- [ ] Commit schema, lab and benchmark JSON artifacts.
+- [ ] Run full pytest/ruff checks.
+- [ ] TDA Architect, Quant Developer and Financial Validator sign-off.
+
+### Phase 1 exit gates
+
+- [ ] G1 repository/dependency hygiene.
+- [ ] G2 topological oracle matrix.
+- [ ] G3 embedding diagnostics.
+- [ ] G4 frozen causal feature contract.
+- [ ] G5 baseline/CSD contract.
+- [ ] G6 null calibration and negative controls.
+- [ ] G7 runtime and resource budget.
+- [ ] G8 three-role review and report.
+
+---
+
+## Phase 2 — Market feature generation and freeze
+
+Starts only after all Phase 1 gates pass.
+
+- [ ] Freeze the data snapshot and record hashes/row counts before any market
+  TDA computation.
+- [ ] Run the frozen feature contract on `^GSPC` at the primary daily stride.
+- [ ] Generate the full baseline suite on the Quant500 panel.
+- [ ] Generate topological features with the frozen primary configuration;
+  no test-period tuning.
+- [ ] Build earnings-conditioned exploratory features and controls.
+- [ ] Audit row masks, warm-up losses and missingness across folds.
+- [ ] Write `reports/phase2_features.md` and freeze the feature/data version.
+
+---
+
+## Phase 3 — Walk-forward evaluation and reporting
+
+- [ ] Evaluate baseline versus baseline + primary TDA block with purged
+  expanding walk-forward and the frozen logistic model.
+- [ ] Report pooled out-of-sample PR-AUC, ROC-AUC, lift, calibration and
+  moving-block bootstrap confidence intervals.
+- [ ] Run shuffled-split, label-permutation and surrogate negative controls.
+- [ ] Produce episode-level detected/missed and lead/lag tables.
+- [ ] Run the pre-specified sensitivity analyses separately.
+- [ ] Write the final report with an explicit supported/rejected decision per
+  `docs/ANALYSIS_PLAN.md`.
+- [ ] Archive predictions, fold metrics, run manifest, environment and seeds.
+
+---
+
+## Later / backlog
+
+- [ ] Cross-sectional correlation-network TDA as an exploratory extension.
+- [ ] H2 and persistence images if Phase 1 benchmarks justify them.
+- [ ] GARCH and additional volatility/correlation baselines if not completed
+  in Phase 1.
+- [ ] Strategy/backtest and dashboard work, only after the scientific result
+  is settled.
+- [ ] Public release packaging, citation metadata and reproduction guide.

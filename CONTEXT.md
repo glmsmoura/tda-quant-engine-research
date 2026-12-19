@@ -1,21 +1,66 @@
-# Project Context: TDA Market Regime Detector
+# Project Context: TDA Quant Engine
 
 ## High-Level Goal
-Detect market regime changes (specifically crashes and high-volatility shifts) by analyzing the topological shape of financial time series.
+
+Test whether topological features of financial time series add incremental
+early-warning signal for S&P 500 drawdowns beyond a strong baseline suite of
+volatility, VIX, correlation and critical-slowing-down indicators. The thesis
+is deliberately falsifiable and may be rejected.
+
+## Current Status
+
+- **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
+  forward-drawdown labels, walk-forward splits with purge/embargo, baseline
+  volatility features, reports and tests.
+- **Phase 1 (active):** build and validate the topological feature engine on
+  synthetic ground truth, freeze the causal feature contract and baselines,
+  calibrate null/planted-signal behavior, and pass the exit gates before any
+  market TDA result is computed.
+- **Phase 2/3 (later):** market feature generation, purged walk-forward
+  evaluation, negative controls, episode lead/lag diagnostics and final report.
+
+Canonical documents:
+
+- `docs/ANALYSIS_PLAN.md` — pre-registered hypothesis, metrics, baselines,
+  splits, episodes and decision rules.
+- `docs/PHASE1_PLAN.md` — active engineering and validation plan.
+- `docs/INSPIRATIONS.md` — related-work survey and design lessons.
+- `docs/DATA.md` — data layout and provenance.
 
 ## Theoretical Foundation
-1. **Time-Delay Embedding:** Use Takens' Theorem to map a 1D time series into a high-dimensional point cloud.
-2. **Persistent Homology:** Apply Vietoris-Rips filtration to the point cloud to track the birth and death of topological features (0-cycles and 1-cycles).
-3. **Signal Extraction:** Use Persistence Diagrams, Persistence Entropy, or Wasserstein Distances to identify structural changes in the data "shape" that precede or accompany market crashes.
+
+1. **Time-delay embedding:** Takens' theorem maps a one-dimensional return
+   series into a point cloud in `R^d` using delay `tau`.
+2. **Persistent homology:** Vietoris-Rips filtrations track birth and death of
+   connected components (H0) and loops (H1); H2 is secondary pending benchmark.
+3. **Feature extraction:** persistence landscapes, persistent entropy, Betti
+   curves, diagram geometry and homological derivatives between consecutive
+   windows.
+4. **Validation:** the primary test compares baseline versus baseline plus a
+   frozen two-feature H1 block on purged/embargoed walk-forward folds, using
+   out-of-sample PR-AUC, lift, calibration and episode lead/lag.
 
 ## Technical Stack
+
 - **Language:** Python 3.10+
-- **TDA Library:** `giotto-tda`
-- **Data Handling:** `pandas`, `numpy`
-- **Visualization:** `matplotlib`
-- **Preprocessing:** `scikit-learn` (StandardScaler)
+- **TDA backend:** `ripser` with `persim` utilities; `giotto-tda` is not a
+  project dependency.
+- **Data handling:** `pandas`, `numpy`, `pyarrow`
+- **Modeling/evaluation:** `scikit-learn`, custom walk-forward and bootstrap
+  utilities
+- **Testing:** `pytest`, `hypothesis`, `ruff`
+- **Visualization:** `matplotlib` for diagnostics only
 
 ## Key Constraints
-- **Computational Complexity:** Aware of $O(n^3)$ complexity of VR complexes; prioritize sliding window approaches and optimized embedding parameters.
-- **Data Integrity:** Focus on log-returns to ensure stationarity.
 
+- **Causality:** a feature at timestamp `t` may use only observations dated
+  `<= t`; normalization is trailing and model tuning is training-fold-only.
+- **Leakage control:** purge plus embargo around each test fold, truncation
+  and future-poisoning tests, and shuffled-split negative controls.
+- **Computational complexity:** Vietoris-Rips cost grows quickly with cloud
+  size and homology dimension; benchmark before enabling H2 or expensive
+  vectorizations.
+- **Data integrity:** `data/raw/` is immutable; large data stays outside Git;
+  Phase 0 anomaly flags and exclusions are preserved.
+- **Scientific honesty:** report negative or mixed results; do not promote
+  exploratory sensitivity hits to primary claims.

@@ -141,9 +141,9 @@ Dependencies to add to `pyproject.toml` and `requirements.txt`:
 - existing `numpy`, `pandas`, `scipy`, `scikit-learn`, `pyarrow`, `yaml`,
   `matplotlib`, `pytest`, `hypothesis`, `ruff`
 
-`CONTEXT.md` currently mentions `giotto-tda`; update it to record the actual
-chosen stack (`ripser` + `persim`) and why (lighter, maintained, reliable H0/H1,
-reproducible oracle tests). `giotto-tda` is not a dependency.
+`CONTEXT.md` records the chosen stack (`ripser` + `persim`) and why (lighter,
+maintained, reliable H0/H1, reproducible oracle tests). `giotto-tda` is not a
+project dependency.
 
 ---
 
@@ -244,8 +244,8 @@ Tasks:
 3. Add a frozen `config/phase1_contract.yaml` (or equivalent generated schema)
    containing the primary feature names, formulas IDs, warm-up lengths, NaN
    rules and tier tags; test that config loader rejects invalid values.
-4. Update `CONTEXT.md` stack note; add links from `docs/` (no README exists
-   currently; optionally add `docs/README.md` if useful).
+4. Keep the `CONTEXT.md` stack note aligned; add links from `docs/` (no
+   README exists currently; optionally add `docs/README.md` if useful).
 5. Add a single local check command (documented, e.g. `scripts/check.sh` or
    equivalent) for ruff + pytest; do not rely on CI being available.
 
