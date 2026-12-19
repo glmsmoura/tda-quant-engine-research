@@ -10,12 +10,22 @@ data/
 ├── raw/          # original, immutable inputs
 │   ├── sp500_earnings_announcements.csv
 │   └── quant500_ohlcv_2003_2026.parquet
-├── processed/    # derived, reproducible outputs
-│   └── cleaned_earnings_data.csv
-├── external/     # third-party series fetched later (^GSPC, ^VIX, ...)
+├── processed/    # derived, reproducible outputs (scripts/build_dataset.py)
+│   ├── cleaned_earnings_data.csv
+│   ├── prices_clean.parquet
+│   ├── earnings_clean.parquet
+│   └── labels.parquet
+├── external/     # third-party series (scripts/fetch_market_data.py)
+│   └── market_data.parquet
 ├── metadata/     # small reference files
 │   └── failed_tickers_yfinance.csv
 └── manifest.json # checksums + sizes (tracked)
+
+reports/          # tracked Phase 0 outputs
+├── data_quality.json
+├── exclusions.csv
+├── event_rates.csv
+└── phase0_summary.md
 ```
 
 ## Sources

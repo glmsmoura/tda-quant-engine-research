@@ -1,0 +1,250 @@
+{
+  "prices_validation": {
+    "dataset": "prices",
+    "ok": true,
+    "n_errors": 0,
+    "n_warnings": 3,
+    "issues": [
+      {
+        "level": "warning",
+        "code": "ohlc_inconsistency",
+        "message": "OHLC values violate high/low ordering.",
+        "count": 18,
+        "details": {}
+      },
+      {
+        "level": "info",
+        "code": "short_history",
+        "message": "Tickers below the minimum history threshold.",
+        "count": 31,
+        "details": {
+          "tickers": [
+            "AES",
+            "ANSS",
+            "APC",
+            "AVB",
+            "BBBY",
+            "CAM",
+            "CSRA",
+            "DV",
+            "EQR",
+            "FDXF",
+            "FII",
+            "HONA",
+            "KVUE",
+            "LEG",
+            "LIFE",
+            "LO",
+            "NFX",
+            "OGN",
+            "PCL",
+            "PCLN",
+            "POM",
+            "PSKY",
+            "Q",
+            "QRVO",
+            "SATS",
+            "SLE",
+            "SNDK",
+            "SOLS",
+            "SPLS",
+            "TECH",
+            "WBD"
+          ]
+        }
+      },
+      {
+        "level": "warning",
+        "code": "return_outliers",
+        "message": "Daily returns above the anomaly threshold.",
+        "count": 270,
+        "details": {
+          "examples": [
+            {
+              "ticker": "AAL",
+              "date": "2008-07-22",
+              "price": 4.025506496429443
+            },
+            {
+              "ticker": "AAP",
+              "date": "2025-05-22",
+              "price": 47.716697692871094
+            },
+            {
+              "ticker": "ADT",
+              "date": "2020-08-03",
+              "price": 11.639824867248535
+            },
+            {
+              "ticker": "AIG",
+              "date": "2008-09-15",
+              "price": 58.70486068725586
+            },
+            {
+              "ticker": "AIG",
+              "date": "2009-03-16",
+              "price": 10.23635196685791
+            },
+            {
+              "ticker": "AIG",
+              "date": "2009-08-05",
+              "price": 13.566253662109375
+            },
+            {
+              "ticker": "AMD",
+              "date": "2016-04-22",
+              "price": 3.990000009536743
+            },
+            {
+              "ticker": "APA",
+              "date": "2020-03-09",
+              "price": 8.071706771850586
+            },
+            {
+              "ticker": "BLDR",
+              "date": "2015-04-13",
+              "price": 11.569999694824219
+            },
+            {
+              "ticker": "C",
+              "date": "2008-11-24",
+              "price": 43.151981353759766
+            }
+          ]
+        }
+      },
+      {
+        "level": "warning",
+        "code": "adjustment_discontinuity",
+        "message": "Large jumps in the adjusted-close / close ratio.",
+        "count": 7,
+        "details": {
+          "examples": [
+            {
+              "ticker": "DHR",
+              "date": "2016-07-05"
+            },
+            {
+              "ticker": "DPZ",
+              "date": "2007-05-07"
+            },
+            {
+              "ticker": "FIS",
+              "date": "2008-07-03"
+            },
+            {
+              "ticker": "KDP",
+              "date": "2018-07-10"
+            },
+            {
+              "ticker": "MBI",
+              "date": "2023-12-26"
+            },
+            {
+              "ticker": "MO",
+              "date": "2008-03-31"
+            },
+            {
+              "ticker": "WY",
+              "date": "2010-07-20"
+            }
+          ]
+        }
+      },
+      {
+        "level": "info",
+        "code": "dataset_summary",
+        "message": "Price dataset summary.",
+        "count": 3123362,
+        "details": {
+          "rows": 3123362,
+          "tickers": 614,
+          "start": "2003-01-02",
+          "end": "2026-12-16"
+        }
+      }
+    ]
+  },
+  "earnings_validation": {
+    "dataset": "earnings",
+    "ok": true,
+    "n_errors": 0,
+    "n_warnings": 2,
+    "issues": [
+      {
+        "level": "info",
+        "code": "duplicate_ticker_date",
+        "message": "Filings sharing ticker and announcement date (expected for amendments).",
+        "count": 976,
+        "details": {}
+      },
+      {
+        "level": "info",
+        "code": "duplicate_cik_date",
+        "message": "Filings sharing CIK and announcement date.",
+        "count": 976,
+        "details": {}
+      },
+      {
+        "level": "warning",
+        "code": "unknown_session",
+        "message": "Announcements with unknown trading session.",
+        "count": 2,
+        "details": {}
+      },
+      {
+        "level": "info",
+        "code": "uncertain_dates",
+        "message": "Announcements flagged as date-uncertain.",
+        "count": 3605,
+        "details": {}
+      },
+      {
+        "level": "warning",
+        "code": "filing_before_announcement",
+        "message": "Filing date precedes announcement date.",
+        "count": 2,
+        "details": {}
+      },
+      {
+        "level": "info",
+        "code": "dataset_summary",
+        "message": "Earnings dataset summary.",
+        "count": 65730,
+        "details": {
+          "rows": 65730,
+          "tickers": 808,
+          "start": "2003-04-25",
+          "end": "2026-12-16",
+          "sessions": {
+            "before_open": 30594,
+            "after_close": 27537,
+            "during_session": 7597,
+            "unknown": 2
+          }
+        }
+      }
+    ]
+  },
+  "rows": {
+    "prices_clean": 3119743,
+    "earnings_clean": 64754,
+    "excluded_tickers": 31
+  },
+  "exclusions_by_reason": {
+    "insufficient_history": 31
+  },
+  "index": {
+    "name": "^GSPC",
+    "start": "2003-01-02",
+    "end": "2026-12-18",
+    "observations": 6033
+  },
+  "labels": {
+    "horizon_days": 20,
+    "drawdown_threshold": 0.07,
+    "event_rate": 0.08649647295935506,
+    "n_events": 515,
+    "n_valid": 5954
+  }
+}

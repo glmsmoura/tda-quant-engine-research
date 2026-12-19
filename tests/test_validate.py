@@ -1,0 +1,160 @@
+"""Tests for price and earnings validation rules."""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from tda_engine.data.validate import validate_earnings, validate_prices
+from tests.conftest import earnings_row
+
+
+def _codes(report) -> set[str]:
+    return {issue.code for issue in report.issues}
+
+
+def test_valid_prices_pass(make_prices) -> None:
+    report = validate_prices(make_prices(), min_history_days=5)
+
+    assert report.ok
+    assert "dataset_summary" in _codes(report)
+    summary = next(issue for issue in report.issues if issue.code == "dataset_summary")
+    assert summary.details["tickers"] == 2
+    assert summary.details["rows"] == 20
+
+
+def test_missing_price_column_is_an_error(make_prices) -> None:
+    report = validate_prices(make_prices().drop(columns=["adj_close"]))
+
+    assert not report.ok
+    assert "missing_columns" in _codes(report)
+
+
+def test_nan_critical_column_is_an_error(make_prices) -> None:
+    frame = make_prices()
+    frame.loc[0, "close"] = float("nan")
+
+    report = validate_prices(frame, min_history_days=5)
+
+    assert not report.ok
+    assert "nan_critical_columns" in _codes(report)
+
+
+def test_duplicate_ticker_date_is_an_error(make_prices) -> None:
+    frame = make_prices()
+    frame = pd.concat([frame, frame.iloc[[0]]], ignore_index=True)
+
+    report = validate_prices(frame, min_history_days=5)
+
+    assert not report.ok
+    duplicate = next(issue for issue in report.issues if issue.code == "duplicate_ticker_date")
+    assert duplicate.count == 1
+
+
+def test_nonpositive_price_is_an_error(make_prices) -> None:
+    frame = make_prices()
+    frame.loc[0, "adj_close"] = 0.0
+
+    report = validate_prices(frame, min_history_days=5)
+
+    assert not report.ok
+    assert "nonpositive_prices" in _codes(report)
+
+
+def test_weekend_rows_warn(make_prices) -> None:
+    frame = make_prices(periods=3)
+    weekend = frame.iloc[[0]].copy()
+    weekend["ticker"] = "CCC"
+    weekend["date"] = pd.Timestamp("2020-01-04")  # Saturday
+    frame = pd.concat([frame, weekend], ignore_index=True)
+
+    report = validate_prices(frame, min_history_days=2)
+
+    assert report.ok
+    assert "weekend_rows" in _codes(report)
+
+
+def test_short_history_is_reported_as_info(make_prices) -> None:
+    report = validate_prices(make_prices(periods=3), min_history_days=5)
+
+    issue = next(issue for issue in report.issues if issue.code == "short_history")
+    assert issue.level == "info"
+    assert issue.count == 2
+    assert sorted(issue.details["tickers"]) == ["AAA", "BBB"]
+
+
+def test_return_outlier_is_flagged(make_prices) -> None:
+    frame = make_prices(periods=5)
+    mask = (frame["ticker"] == "AAA") & (frame["date"] == frame["date"].max())
+    for column in ["open", "high", "low", "close", "adj_close"]:
+        frame.loc[mask, column] *= 3.0
+
+    report = validate_prices(frame, min_history_days=2)
+
+    issue = next(issue for issue in report.issues if issue.code == "return_outliers")
+    assert issue.count >= 1
+    assert issue.details["examples"]
+
+
+def test_adjustment_discontinuity_is_flagged(make_prices) -> None:
+    frame = make_prices(periods=5)
+    mask = (frame["ticker"] == "AAA") & (frame["date"] == frame["date"].max())
+    frame.loc[mask, "adj_close"] *= 3.0
+
+    report = validate_prices(frame, min_history_days=2)
+
+    assert "adjustment_discontinuity" in _codes(report)
+
+
+def test_ohlc_violation_warns(make_prices) -> None:
+    frame = make_prices(periods=5)
+    frame.loc[0, "high"] = frame.loc[0, "low"] - 1.0
+
+    report = validate_prices(frame, min_history_days=2)
+
+    assert "ohlc_inconsistency" in _codes(report)
+
+
+def test_unsorted_rows_warn(make_prices) -> None:
+    report = validate_prices(make_prices().iloc[::-1], min_history_days=5)
+
+    assert "unsorted_rows" in _codes(report)
+
+
+def test_valid_earnings_pass(make_earnings) -> None:
+    report = validate_earnings(make_earnings())
+
+    assert report.ok
+    assert "dataset_summary" in _codes(report)
+
+
+def test_duplicate_earnings_are_reported_as_info(make_earnings) -> None:
+    frame = make_earnings([earnings_row(), earnings_row(form="8-K/A")])
+
+    report = validate_earnings(frame)
+
+    issue = next(issue for issue in report.issues if issue.code == "duplicate_ticker_date")
+    assert issue.level == "info"
+    assert issue.count == 1
+
+
+def test_unknown_session_warns(make_earnings) -> None:
+    report = validate_earnings(make_earnings([earnings_row(session="unknown")]))
+
+    assert "unknown_session" in _codes(report)
+
+
+def test_uncertain_date_is_reported(make_earnings) -> None:
+    report = validate_earnings(make_earnings([earnings_row(date_uncertain="yes")]))
+
+    issue = next(issue for issue in report.issues if issue.code == "uncertain_dates")
+    assert issue.count == 1
+
+
+def test_filing_before_announcement_warns(make_earnings) -> None:
+    frame = make_earnings(
+        [earnings_row(filing_date=pd.Timestamp("2020-01-27"))]
+    )
+
+    report = validate_earnings(frame)
+
+    assert "filing_before_announcement" in _codes(report)

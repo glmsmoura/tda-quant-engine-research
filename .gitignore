@@ -47,6 +47,7 @@ data/*
 *.parquet
 *.csv
 !tests/fixtures/**/*.csv
+!reports/*.csv
 
 # Testing
 .pytest_cache/

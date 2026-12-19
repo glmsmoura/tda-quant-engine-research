@@ -1,0 +1,5 @@
+cik,ticker,company,announcement_date,session,time_et,filing_date,accepted_raw,time_convention,date_source,date_uncertain,form,items,rule,accession_number,sec_url
+0000320193,AAPL,APPLE INC,2020-01-28,after_close,16:30,2020-01-28,2020-01-28T21:30:00.000Z,utc,reportDate,no,8-K,"2.02,9.01",2.02,0000320193-20-000010,https://www.sec.gov/example1
+0000320193,AAPL,APPLE INC,2020-01-28,after_close,16:31,2020-01-29,2020-01-29T21:31:00.000Z,utc,reportDate,no,8-K/A,"2.02,9.01",2.02,0000320193-20-000011,https://www.sec.gov/example2
+0000320193,AAPL,APPLE INC,2020-04-30,before_open,07:30,2020-04-30,2020-04-30T11:30:00.000Z,utc,reportDate,no,8-K,2.02,2.02,0000320193-20-000012,https://www.sec.gov/example3
+0000789019,MSFT,MICROSOFT CORP,2020-01-29,during_session,10:15,2020-01-29,2020-01-29T15:15:00.000Z,utc,reportDate,yes,8-K,2.02,2.02,0000789019-20-000013,https://www.sec.gov/example4

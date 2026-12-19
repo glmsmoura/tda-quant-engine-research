@@ -13,7 +13,6 @@ The script:
 """
 
 import csv
-import sys
 from pathlib import Path
 
 import yaml
@@ -41,7 +40,7 @@ def extract_earnings_data(input_file, output_file):
     """
     
     # Read all lines and separate comments from data
-    with open(input_file, 'r', encoding='utf-8') as f:
+    with open(input_file, encoding='utf-8') as f:
         all_lines = f.readlines()
     
     # Find where actual data starts (first non-comment line)
@@ -66,7 +65,7 @@ def extract_earnings_data(input_file, output_file):
     rows = []
     reader = csv.reader(all_lines)
     
-    for row_num, row in enumerate(reader):
+    for row in reader:
         # Skip comment lines (they won't parse as CSV anyway)
         if not row or all(cell.strip() == '' for cell in row):
             continue
@@ -118,7 +117,7 @@ def extract_earnings_data(input_file, output_file):
     
     # Print some statistics
     unique_companies = set(row[2].strip().replace('"', '') for row in rows)
-    print(f"\nStatistics:")
+    print("\nStatistics:")
     print(f"  Total rows extracted: {len(rows)}")
     print(f"  Unique companies: {len(unique_companies)}")
     
@@ -128,7 +127,9 @@ def extract_earnings_data(input_file, output_file):
         from datetime import datetime
         date_objects = [datetime.strptime(d, '%Y-%m-%d') for d in dates if d]
         if date_objects:
-            print(f"  Date range: {min(date_objects).strftime('%Y-%m-%d')} to {max(date_objects).strftime('%Y-%m-%d')}")
+            start_date = min(date_objects).strftime("%Y-%m-%d")
+            end_date = max(date_objects).strftime("%Y-%m-%d")
+            print(f"  Date range: {start_date} to {end_date}")
     
     return {
         'total_rows': len(rows),
@@ -151,6 +152,6 @@ if __name__ == '__main__':
     
     if result:
         print("\n" + "=" * 60)
-        print(f"Extraction complete!")
+        print("Extraction complete!")
         print(f"Output saved to: {result['output_file']}")
         print("=" * 60)

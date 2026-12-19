@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T22:10:33+00:00",
+  "generated_at": "2026-12-19T22:19:38+00:00",
   "files": {
     "earnings_raw": {
       "path": "data/raw/sp500_earnings_announcements.csv",
@@ -24,6 +24,30 @@
       "exists": true,
       "size_bytes": 830,
       "sha256": "6c0aad81231990e997b09da9275b8b30e5b3922613202b09af1510dcc2cdb284"
+    },
+    "market_data": {
+      "path": "data/external/market_data.parquet",
+      "exists": true,
+      "size_bytes": 438623,
+      "sha256": "1419637911822c14ff8026008643e99c883385e318bdc44cdd03c7caf8c3a7a0"
+    },
+    "prices_clean": {
+      "path": "data/processed/prices_clean.parquet",
+      "exists": true,
+      "size_bytes": 84091791,
+      "sha256": "a3bfbc34e5326111c42bf084eb8d5421e7719671fd444fc80d3867d07a481e5b"
+    },
+    "earnings_clean_parquet": {
+      "path": "data/processed/earnings_clean.parquet",
+      "exists": true,
+      "size_bytes": 3179230,
+      "sha256": "9ad915167e2b637e9681ff0def7b4d6d2fc482c197e8eb900a524da491599054"
+    },
+    "labels_parquet": {
+      "path": "data/processed/labels.parquet",
+      "exists": true,
+      "size_bytes": 150960,
+      "sha256": "bc5eb3c2264b5bb6c463606ba290e411e93660d186ddcf30ce06c5345a3348b8"
     }
   }
 }

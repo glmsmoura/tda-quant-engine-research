@@ -1,0 +1,51 @@
+# Central hyperparameters for the TDA Quant Engine.
+# Values are research-informed defaults, not immutable truths.
+
+data:
+  # A ticker must have at least this many sessions to enter the analysis panel.
+  min_history_days: 500
+  # If set, tickers whose first observation is after this date are excluded.
+  # Leave null to keep late listings as long as they have enough history.
+  min_start_date: null
+  # Absolute daily return above this value is flagged as an anomaly.
+  max_abs_return: 0.5
+  # Price field used for returns, drawdowns and topology.
+  price_field: "adj_close"
+
+labels:
+  # Forward window, in trading days, used to define a drawdown event.
+  horizon_days: 20
+  # Event when the forward drawdown is at most -drawdown_threshold.
+  drawdown_threshold: 0.07
+
+validation:
+  # Walk-forward configuration.
+  train_years: 5
+  test_months: 6
+  # Gap, in trading days, between train and test.
+  embargo_days: 20
+  # Expanding window (True) or rolling window (False).
+  expanding: true
+  # Minimum number of training observations required to emit a fold.
+  min_train_days: 252
+
+embedding:
+  # Sliding window length, in trading days.
+  window: 100
+  # Step between consecutive windows, in trading days.
+  stride: 10
+  # Candidate embedding dimensions.
+  dim_range: [3, 5]
+  # Maximum delay searched by the mutual-information procedure.
+  max_delay: 20
+
+topology:
+  # Homology dimensions extracted from Vietoris-Rips filtrations.
+  homology_dimensions: [0, 1]
+
+market:
+  # External series fetched by scripts/fetch_market_data.py.
+  symbols: ["^GSPC", "^VIX"]
+  index_symbol: "^GSPC"
+  start: "2003-01-01"
+  end: "2026-12-31"

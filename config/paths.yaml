@@ -12,4 +12,8 @@ files:
   earnings_clean: data/processed/cleaned_earnings_data.csv
   prices_parquet: data/raw/quant500_ohlcv_2003_2026.parquet
   failed_tickers: data/metadata/failed_tickers_yfinance.csv
+  market_data: data/external/market_data.parquet
+  prices_clean: data/processed/prices_clean.parquet
+  earnings_clean_parquet: data/processed/earnings_clean.parquet
+  labels_parquet: data/processed/labels.parquet
   manifest: data/manifest.json
