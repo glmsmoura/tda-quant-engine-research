@@ -47,7 +47,9 @@ def build_index_level(
     if market_path is not None and Path(market_path).exists():
         market = load_market_data(market_path, symbol=symbol)
         if not market.empty:
-            level = market.set_index("date")["close"].astype(float).sort_index()
+            level = market.set_index("date")["close"].astype(float)
+            # Holiday placeholders arrive with NaN close; they are not sessions.
+            level = level.dropna().sort_index()
             level = level[~level.index.duplicated(keep="last")]
             return level.rename("index_level"), symbol
 

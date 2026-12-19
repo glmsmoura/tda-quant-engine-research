@@ -120,8 +120,8 @@ def _write_project_root(
     shutil.copy(FIXTURES / "earnings_tiny.csv", root / "data/raw/earnings_clean.csv")
 
     if with_market:
-        dates = pd.bdate_range("2020-01-01", periods=40)
-        close = np.linspace(3000.0, 3200.0, 40)
+        dates = pd.bdate_range("2020-01-01", periods=41)
+        close = np.linspace(3000.0, 3200.0, 41)
         market = pd.DataFrame(
             {
                 "symbol": "^GSPC",
@@ -134,6 +134,8 @@ def _write_project_root(
                 "volume": 0.0,
             }
         )
+        # Simulate a holiday placeholder with no close.
+        market.loc[10, ["open", "high", "low", "close", "adj_close", "volume"]] = np.nan
         save_market_data(market, root / "data/external/market.parquet")
 
     return root
@@ -198,7 +200,9 @@ def test_build_phase0_prefers_external_index(tmp_path, make_prices) -> None:
 
     assert result.index_level.name == "^GSPC"
     assert result.index_level.iloc[0] == 3000.0
+    assert len(result.index_level) == 40
     assert result.labels["index_name"].unique().tolist() == ["^GSPC"]
+    assert result.labels["label"].isna().sum() == 3
 
 
 def test_build_phase0_can_skip_writes(tmp_path, make_prices) -> None:

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T22:19:38+00:00",
+  "generated_at": "2026-12-19T22:20:21+00:00",
   "files": {
     "earnings_raw": {
       "path": "data/raw/sp500_earnings_announcements.csv",
@@ -46,8 +46,8 @@
     "labels_parquet": {
       "path": "data/processed/labels.parquet",
       "exists": true,
-      "size_bytes": 150960,
-      "sha256": "bc5eb3c2264b5bb6c463606ba290e411e93660d186ddcf30ce06c5345a3348b8"
+      "size_bytes": 151436,
+      "sha256": "13434bc009deaad715db61f468fa87eefe56f822c25af62c8b7a2df8773cd51e"
     }
   }
 }

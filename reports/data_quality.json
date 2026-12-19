@@ -238,13 +238,13 @@
     "name": "^GSPC",
     "start": "2003-01-02",
     "end": "2026-12-18",
-    "observations": 6033
+    "observations": 6030
   },
   "labels": {
     "horizon_days": 20,
     "drawdown_threshold": 0.07,
-    "event_rate": 0.08649647295935506,
-    "n_events": 515,
-    "n_valid": 5954
+    "event_rate": 0.0875207986688852,
+    "n_events": 526,
+    "n_valid": 6010
   }
 }
