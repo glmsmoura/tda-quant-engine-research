@@ -10,15 +10,25 @@ Uses yfinance (free) with rate-limiting to avoid IP blocks.
 
 import os
 import time
-import yfinance as yf
+from pathlib import Path
+
 import pandas as pd
+import yaml
+import yfinance as yf
 from tqdm import tqdm
 
 # ==============================================================================
 # CONFIGURATION
 # ==============================================================================
-QUANT500_CSV = "cleaned_earnings_data.csv"  # Use cleaned CSV (no comments)
-OUTPUT_PARQUET = "quant500_ohlcv_2003_2026.parquet"
+ROOT = Path(__file__).resolve().parent
+CONFIG_PATH = ROOT / "config" / "paths.yaml"
+
+with CONFIG_PATH.open("r", encoding="utf-8") as _handle:
+    _PATHS = yaml.safe_load(_handle)
+
+QUANT500_CSV = ROOT / _PATHS["files"]["earnings_clean"]
+OUTPUT_PARQUET = ROOT / _PATHS["files"]["prices_parquet"]
+FAILED_TICKERS_CSV = ROOT / _PATHS["files"]["failed_tickers"]
 START_DATE = "2003-01-01"  # Safety buffer prior to April 2003
 END_DATE = "2026-12-31"
 
@@ -85,8 +95,9 @@ def fetch_via_yfinance(tickers: list[str]) -> pd.DataFrame:
 
     print(f"\nDone! Succeeded: {len(all_dfs)} | Failed/Delisted: {len(failed_tickers)}")
     if failed_tickers:
-        pd.Series(failed_tickers).to_csv("failed_tickers_yfinance.csv", index=False, header=["ticker"])
-        print("List of missing/delisted tickers saved to 'failed_tickers_yfinance.csv'.")
+        FAILED_TICKERS_CSV.parent.mkdir(parents=True, exist_ok=True)
+        pd.Series(failed_tickers).to_csv(FAILED_TICKERS_CSV, index=False, header=["ticker"])
+        print(f"List of missing/delisted tickers saved to '{FAILED_TICKERS_CSV}'.")
 
     return pd.concat(all_dfs, ignore_index=True) if all_dfs else pd.DataFrame()
 
@@ -95,15 +106,6 @@ def fetch_via_yfinance(tickers: list[str]) -> pd.DataFrame:
 # EXECUTION & PARQUET EXPORT
 # ==============================================================================
 if __name__ == "__main__":
-    # Check if yfinance is installed
-    try:
-        import yfinance
-        print("✓ yfinance is installed")
-    except ImportError:
-        print("✗ yfinance not found. Installing...")
-        os.system("pip install yfinance tqdm")
-        import yfinance
-    
     tickers_list = get_unique_tickers(QUANT500_CSV)
     print(f"Total unique tickers found in Quant500: {len(tickers_list)}")
     print(f"First 10 tickers: {tickers_list[:10]}")
@@ -119,6 +121,7 @@ if __name__ == "__main__":
         df_final = df_final[cols_order].sort_values(["ticker", "date"]).reset_index(drop=True)
 
         # Save compressed Parquet file
+        OUTPUT_PARQUET.parent.mkdir(parents=True, exist_ok=True)
         df_final.to_parquet(OUTPUT_PARQUET, engine="pyarrow", compression="snappy", index=False)
         size_mb = os.path.getsize(OUTPUT_PARQUET) / (1024 * 1024)
         print(f"\nFile saved successfully: '{OUTPUT_PARQUET}'")

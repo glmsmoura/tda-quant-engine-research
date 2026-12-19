@@ -1,0 +1,15 @@
+# Central path configuration for the TDA Quant Engine.
+# All paths are relative to the project root.
+
+data:
+  raw: data/raw
+  processed: data/processed
+  external: data/external
+  metadata: data/metadata
+
+files:
+  earnings_raw: data/raw/sp500_earnings_announcements.csv
+  earnings_clean: data/processed/cleaned_earnings_data.csv
+  prices_parquet: data/raw/quant500_ohlcv_2003_2026.parquet
+  failed_tickers: data/metadata/failed_tickers_yfinance.csv
+  manifest: data/manifest.json

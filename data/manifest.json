@@ -1,0 +1,29 @@
+{
+  "generated_at": "2026-12-19T22:10:33+00:00",
+  "files": {
+    "earnings_raw": {
+      "path": "data/raw/sp500_earnings_announcements.csv",
+      "exists": true,
+      "size_bytes": 17012160,
+      "sha256": "7dc7b4b14bc8a94ec954e63a0879fd2a87b6c21448492999fb2f854ee28be602"
+    },
+    "earnings_clean": {
+      "path": "data/processed/cleaned_earnings_data.csv",
+      "exists": true,
+      "size_bytes": 17064536,
+      "sha256": "90506c2a48eda5d4e765a9be998ae9a877567572215df55d1d8ace42d63a856f"
+    },
+    "prices_parquet": {
+      "path": "data/raw/quant500_ohlcv_2003_2026.parquet",
+      "exists": true,
+      "size_bytes": 84144424,
+      "sha256": "62a0abbbd2f0258ea4a2765cb192d0c890c3596876df5999f6004646e596e265"
+    },
+    "failed_tickers": {
+      "path": "data/metadata/failed_tickers_yfinance.csv",
+      "exists": true,
+      "size_bytes": 830,
+      "sha256": "6c0aad81231990e997b09da9275b8b30e5b3922613202b09af1510dcc2cdb284"
+    }
+  }
+}

@@ -14,6 +14,18 @@ The script:
 
 import csv
 import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parent
+CONFIG_PATH = ROOT / "config" / "paths.yaml"
+
+
+def load_paths() -> dict:
+    """Load the central path configuration."""
+    with CONFIG_PATH.open("r", encoding="utf-8") as handle:
+        return yaml.safe_load(handle)
 
 
 def extract_earnings_data(input_file, output_file):
@@ -126,8 +138,10 @@ def extract_earnings_data(input_file, output_file):
 
 
 if __name__ == '__main__':
-    input_path = '/run/media/gabri/d9995b46-1a91-4d62-b878-1fef0a256c72/PROJETO-TDA/sp500_earnings_announcements.csv'
-    output_path = '/run/media/gabri/d9995b46-1a91-4d62-b878-1fef0a256c72/PROJETO-TDA/cleaned_earnings_data.csv'
+    paths = load_paths()
+    input_path = ROOT / paths["files"]["earnings_raw"]
+    output_path = ROOT / paths["files"]["earnings_clean"]
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     
     print("=" * 60)
     print("Extracting earnings announcement data")

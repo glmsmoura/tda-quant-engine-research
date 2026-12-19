@@ -40,10 +40,13 @@ env/
 .DS_Store
 Thumbs.db
 
-# Project specific - exclude large data files from git (optional)
-# quant500_ohlcv_2003_2026.parquet
-# cleaned_earnings_data.csv
-# sp500_earnings_announcements.csv
+# Project data - large files stay out of git (use data/manifest.json for provenance)
+data/*
+!data/manifest.json
+!data/README.md
+*.parquet
+*.csv
+!tests/fixtures/**/*.csv
 
 # Testing
 .pytest_cache/
@@ -54,3 +57,6 @@ htmlcov/
 
 # MyPiT
 mypit/
+
+# Data visualizations (contém imagens geradas)
+data_visualization/
