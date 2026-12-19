@@ -7,6 +7,11 @@ reviewed to sharpen the design of the TDA Quant Engine. It is a source of
 design ideas, not a list of methods to copy. Numbers quoted from external
 projects are their claims, not results reproduced here.
 
+Related project documents: [CONTEXT.md](../CONTEXT.md),
+[TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
+[ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
+[DATA.md](DATA.md).
+
 ## 1. Survey method
 
 - GitHub search API plus repository metadata and READMEs (queries:

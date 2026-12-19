@@ -11,6 +11,11 @@ walk-forward protocol, metrics, decision rules and reporting before observing
 any topological result on market data. Changes are allowed only through the
 change log in Section 12, with date and reason.
 
+Related project documents: [CONTEXT.md](../CONTEXT.md),
+[TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
+[PHASE1_PLAN.md](PHASE1_PLAN.md), [INSPIRATIONS.md](INSPIRATIONS.md),
+[DATA.md](DATA.md).
+
 ---
 
 ## 1. Research question and hypothesis

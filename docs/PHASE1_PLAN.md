@@ -6,6 +6,11 @@ Date: 2026-12-19
 Pre-requisites: Phase 0 complete (data pipeline, labels, walk-forward splits,
 72 passing tests), `docs/ANALYSIS_PLAN.md` frozen, `docs/INSPIRATIONS.md`.
 
+Related project documents: [CONTEXT.md](../CONTEXT.md),
+[TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
+[ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [INSPIRATIONS.md](INSPIRATIONS.md),
+[DATA.md](DATA.md).
+
 ---
 
 ## 1. Objective

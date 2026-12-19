@@ -3,6 +3,11 @@
 Large data files are intentionally **not tracked by Git**. They live under `data/`
 and are documented here plus in `data/manifest.json` (SHA-256 checksums).
 
+Related project documents: [CONTEXT.md](../CONTEXT.md),
+[TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
+[ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
+[INSPIRATIONS.md](INSPIRATIONS.md).
+
 ## Layout
 
 ```

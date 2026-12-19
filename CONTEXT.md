@@ -19,13 +19,19 @@ is deliberately falsifiable and may be rejected.
 - **Phase 2/3 (later):** market feature generation, purged walk-forward
   evaluation, negative controls, episode lead/lag diagnostics and final report.
 
-Canonical documents:
+Project references:
 
-- `docs/ANALYSIS_PLAN.md` — pre-registered hypothesis, metrics, baselines,
-  splits, episodes and decision rules.
-- `docs/PHASE1_PLAN.md` — active engineering and validation plan.
-- `docs/INSPIRATIONS.md` — related-work survey and design lessons.
-- `docs/DATA.md` — data layout and provenance.
+- [TODO.md](TODO.md) — phase roadmap, active work packages and exit gates.
+- [AGENTS.md](AGENTS.md) — role definitions and interaction protocol.
+- [docs/ANALYSIS_PLAN.md](docs/ANALYSIS_PLAN.md) — pre-registered hypothesis,
+  metrics, baselines, splits, episodes and decision rules.
+- [docs/PHASE1_PLAN.md](docs/PHASE1_PLAN.md) — active engineering and
+  validation plan.
+- [docs/INSPIRATIONS.md](docs/INSPIRATIONS.md) — related-work survey and design
+  lessons.
+- [docs/DATA.md](docs/DATA.md) — data layout and provenance.
+- [reports/phase0_summary.md](reports/phase0_summary.md) — Phase 0 results
+  summary.
 
 ## Theoretical Foundation
 

@@ -1,5 +1,16 @@
 # Project Agents: TDA Quant Engine
 
+## Project references
+
+- [CONTEXT.md](CONTEXT.md) — project orientation, current status and stack.
+- [TODO.md](TODO.md) — phase roadmap, active work packages and exit gates.
+- [docs/ANALYSIS_PLAN.md](docs/ANALYSIS_PLAN.md) — frozen pre-registered
+  protocol and falsifiability criteria.
+- [docs/PHASE1_PLAN.md](docs/PHASE1_PLAN.md) — active Phase 1 engineering and
+  validation plan.
+- [docs/INSPIRATIONS.md](docs/INSPIRATIONS.md) — related-work survey.
+- [docs/DATA.md](docs/DATA.md) — data layout and provenance.
+
 ## 1. The TDA Architect (The Math Brain)
 **Role:** Ensures mathematical rigor and theoretical alignment.
 **Focus:** Takens' Theorem, Embedding Dimension ($d$) and Delay ($\tau$) optimization, Persistence Homology theory, and Filtration properties.

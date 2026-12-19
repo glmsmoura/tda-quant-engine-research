@@ -3,16 +3,21 @@
 Last aligned: 2026-12-19
 Status: Phase 0 complete; Phase 1 planned and ready to start.
 
-Canonical documents:
+Project references:
 
-- `docs/ANALYSIS_PLAN.md` — frozen pre-registered protocol: hypothesis,
-  labels, baselines, primary TDA block, walk-forward evaluation, metrics,
-  episodes and falsifiability criteria.
-- `docs/PHASE1_PLAN.md` — active Phase 1 engineering and validation plan,
-  including work packages, oracle matrix and exit gates.
-- `docs/INSPIRATIONS.md` — survey of related projects, datasets, forums and
-  papers, with lessons borrowed and rejected.
-- `docs/DATA.md` — data layout, provenance and reproduction commands.
+- [CONTEXT.md](CONTEXT.md) — project orientation, current status and stack.
+- [AGENTS.md](AGENTS.md) — role definitions and interaction protocol.
+- [docs/ANALYSIS_PLAN.md](docs/ANALYSIS_PLAN.md) — frozen pre-registered
+  protocol: hypothesis, labels, baselines, primary TDA block, walk-forward
+  evaluation, metrics, episodes and falsifiability criteria.
+- [docs/PHASE1_PLAN.md](docs/PHASE1_PLAN.md) — active Phase 1 engineering and
+  validation plan, including work packages, oracle matrix and exit gates.
+- [docs/INSPIRATIONS.md](docs/INSPIRATIONS.md) — survey of related projects,
+  datasets, forums and papers, with lessons borrowed and rejected.
+- [docs/DATA.md](docs/DATA.md) — data layout, provenance and reproduction
+  commands.
+- [reports/phase0_summary.md](reports/phase0_summary.md) — Phase 0 results
+  summary.
 
 Working rules:
 
