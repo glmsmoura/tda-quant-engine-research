@@ -59,6 +59,9 @@ Project references:
 
 ## Key Constraints
 
+- **Test-first always:** write/update the invariant tests before implementation,
+  run them to see the expected failure, then implement and run the full suite
+  plus lint. Never leave the suite red or weaken an existing test.
 - **Causality:** a feature at timestamp `t` may use only observations dated
   `<= t`; normalization is trailing and model tuning is training-fold-only.
 - **Leakage control:** purge plus embargo around each test fold, truncation

@@ -28,6 +28,7 @@
 
 ---
 **Interaction Protocol:**
+- **Test-first rule (always):** before implementing or changing behavior, write or update the tests that encode the intended invariant; run them to see the expected failure, implement the change, then run the full test suite and lint again. Never leave the suite red, and never weaken an existing test just to make a change pass.
 - When a task is requested, the **Quant Developer** proposes the code.
 - The **TDA Architect** reviews the mathematical validity of the implementation.
 - The **Financial Validator** assesses the utility of the resulting signal.

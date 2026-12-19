@@ -62,23 +62,27 @@ runtime/sanity check and must not be reported as an empirical result.
 
 ## 2. Non-negotiable principles
 
-1. **Causality is a tested invariant.** A feature at timestamp `t` uses only
+1. **Test-first always.** For every work package, write or update the tests
+   that encode the invariant first, run them to observe the expected failure,
+   then implement. After every change, run the full suite and lint; never
+   leave the suite red and never weaken an existing test to force a pass.
+2. **Causality is a tested invariant.** A feature at timestamp `t` uses only
    observations with date `<= t`. Every feature has a truncation-invariance
    test and a future-poisoning test.
-2. **Oracle first.** Every topological primitive is validated against point
+3. **Oracle first.** Every topological primitive is validated against point
    clouds or dynamical systems with known topology and, where possible,
    closed-form descriptors.
-3. **One frozen primary contract, many exploratory tiers.** The primary block
+4. **One frozen primary contract, many exploratory tiers.** The primary block
    is the two-feature H1 block in `docs/ANALYSIS_PLAN.md` Section 4. All other
    descriptors are clearly tagged secondary/exploratory in the schema.
-4. **No silent data changes.** NaN rows are explicit masks, diagram conventions
-   are documented, exclusions are counted, and artifacts are reproducible from
-   fixed seeds.
-5. **Negative results are valid.** If the synthetic lab shows the pipeline has
+5. **No silent data changes.** NaN rows are explicit masks, diagrams
+   conventions are documented, exclusions are counted, and artifacts are
+   reproducible from fixed seeds.
+6. **Negative results are valid.** If the synthetic lab shows the pipeline has
    no power or the null is miscalibrated, fixing that is the Phase 1 work.
-6. **Repository language is English** in code, comments, docs, tests and
+7. **Repository language is English** in code, comments, docs, tests and
    commit messages. Conversation remains Portuguese.
-7. **No modification of `data/raw/`** and no large derived data committed.
+8. **No modification of `data/raw/`** and no large derived data committed.
    Reports and schemas under `reports/` are tracked.
 
 ---

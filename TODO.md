@@ -22,6 +22,9 @@ Project references:
 Working rules:
 
 - Repository code, comments, tests, docs and commit messages are in English.
+- **Test-first always:** write/update the invariant tests before implementation,
+  run them to see the expected failure, then implement and run the full suite
+  plus lint. Never leave the suite red or weaken an existing test.
 - `data/raw/` is immutable; large data stays outside Git.
 - Causality is a tested invariant: features at `t` use only data `<= t`.
 - No market TDA result is computed or interpreted before the Phase 1 exit
@@ -59,27 +62,30 @@ TDA results. Full details, tests and acceptance criteria are in
 
 ### P1.0 — Governance, dependencies, config
 
-- [ ] Add and pin `ripser` and `persim`; install and record versions.
+- [x] Add and pin `ripser` and `persim` (installed `ripser 0.7.1`,
+  `persim 0.4.3`).
 - [ ] Extend typed config with Phase 1 settings; add frozen feature contract.
-- [ ] Update stack documentation and local check command.
-- [ ] Keep Phase 0 tests and lint clean.
+- [x] Update stack documentation.
+- [ ] Add local check command for ruff + pytest.
+- [x] Keep Phase 0 tests and lint clean.
 
 ### P1.1 — Synthetic lab
 
-- [ ] Manifold generators: circle, annulus, clusters, figure-eight, torus,
+- [x] Manifold generators: circle, annulus, clusters, figure-eight, torus,
   sphere, noisy/degenerate clouds.
-- [ ] Dynamical systems: periodic signals, white noise, AR(1), Lorenz, Rossler.
+- [x] Dynamical systems: periodic signals, white noise, AR(1), Lorenz, Rossler.
 - [ ] Market-like null generators: i.i.d., GARCH-t, volatility-only and
   topology-only planted signals with forward-drawdown labels.
 - [ ] Surrogates: phase randomization, IAAFT, block bootstrap, GARCH-t.
 
 ### P1.2 — Persistence backend
 
-- [ ] `PersistenceDiagram` contract, validation and deterministic ordering.
-- [ ] `ripser` wrapper with explicit H0 essential-bar and truncation rules.
-- [ ] Oracle tests: square, pair, triangle, circle, two circles, clusters,
-  torus/sphere where H2 is enabled.
-- [ ] Scale/translation/rotation invariance and invalid-input tests.
+- [x] `PersistenceDiagram` contract, validation and deterministic ordering.
+- [x] `ripser` wrapper with explicit H0 essential-bar and truncation rules.
+- [x] Core oracle tests: square, pair, triangle, circle, polygon, two circles,
+  clusters and degenerate cloud.
+- [ ] Conditional torus/sphere H2 oracles after benchmark decision.
+- [x] Scale/translation/rotation invariance and invalid-input tests.
 
 ### P1.3 — Vectorizations and distances
 
