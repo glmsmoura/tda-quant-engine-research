@@ -137,6 +137,25 @@ def test_fetch_market_data_handles_single_flat_symbol(monkeypatch) -> None:
     assert frame["close"].tolist() == [101.0, 102.0]
 
 
+def test_fetch_market_data_drops_empty_placeholder_rows(monkeypatch) -> None:
+    import yfinance
+
+    symbols = ["^GSPC"]
+    frame = _fake_market_frame(symbols)
+    placeholder = pd.DataFrame(
+        np.nan,
+        index=pd.DatetimeIndex([pd.Timestamp("2024-01-04")], name="Date"),
+        columns=frame.columns,
+    )
+    frame = pd.concat([frame, placeholder])
+    monkeypatch.setattr(yfinance, "download", lambda *args, **kwargs: frame)
+
+    result = fetch_market_data(symbols, start="2024-01-01", end="2024-02-01")
+
+    assert len(result) == 2
+    assert result["close"].notna().all()
+
+
 def test_market_data_save_and_load_roundtrip(tmp_path: Path) -> None:
     frame = pd.DataFrame(
         {

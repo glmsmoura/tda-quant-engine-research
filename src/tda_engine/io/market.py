@@ -70,6 +70,15 @@ def fetch_market_data(
         block = _normalise_columns(block)
         if "date" not in block.columns:
             raise ValueError(f"Missing date column for {symbol}")
+        value_columns = [
+            column
+            for column in ("open", "high", "low", "close", "adj_close", "volume")
+            if column in block.columns
+        ]
+        if value_columns:
+            block = block.dropna(how="all", subset=value_columns)
+        if block.empty:
+            continue
         block["symbol"] = symbol
         frames.append(block)
 

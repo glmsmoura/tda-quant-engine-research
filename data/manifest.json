@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T22:20:21+00:00",
+  "generated_at": "2026-12-19T22:20:48+00:00",
   "files": {
     "earnings_raw": {
       "path": "data/raw/sp500_earnings_announcements.csv",
@@ -28,8 +28,8 @@
     "market_data": {
       "path": "data/external/market_data.parquet",
       "exists": true,
-      "size_bytes": 438623,
-      "sha256": "1419637911822c14ff8026008643e99c883385e318bdc44cdd03c7caf8c3a7a0"
+      "size_bytes": 438532,
+      "sha256": "2c73023cb27db0e642e8d8fcf7697a306fa51f97cd9badb809bdeef07d8e72e3"
     },
     "prices_clean": {
       "path": "data/processed/prices_clean.parquet",
