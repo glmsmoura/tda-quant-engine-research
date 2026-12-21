@@ -138,7 +138,9 @@ TDA results. Full details, tests and acceptance criteria are in
 
 ### Phase 1 exit gates
 
-- [x] G1 repository/dependency hygiene (Python >=3.11, pinned requirements in CI, mypy/ruff/pytest green).
+- [x] G1 repository/dependency hygiene (verified locally: Python >=3.11,
+  pinned requirements, mypy/ruff/pytest green; first GitHub Actions CI run
+  pending initial remote push).
 - [ ] G2 topological oracle matrix.
 - [ ] G3 embedding diagnostics.
 - [ ] G4 frozen causal feature contract.

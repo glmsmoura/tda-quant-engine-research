@@ -88,7 +88,9 @@ def fetch_quant500_ohlcv(
     ``end`` is passed to yfinance (exclusive). Transient batch failures are
     retried ``max_retries`` times with exponential backoff starting at
     ``retry_backoff`` seconds. Failed or missing tickers are written to
-    ``failed_tickers_csv`` and also returned as a list.
+    ``failed_tickers_csv`` and also returned as a list. If no rows are fetched,
+    an existing ``output_parquet`` is left untouched and a warning is logged
+    because it may be stale.
     """
     if max_retries < 1:
         raise ValueError("max_retries must be >= 1")
@@ -101,7 +103,8 @@ def fetch_quant500_ohlcv(
     frames: list[pd.DataFrame] = []
     failed: list[str] = []
 
-    for offset in tqdm(range(0, len(yf_tickers), batch_size)):
+    offsets = range(0, len(yf_tickers), batch_size)
+    for batch_index, offset in enumerate(tqdm(offsets)):
         batch = yf_tickers[offset : offset + batch_size]
         data = _download_batch(
             batch,
@@ -112,30 +115,26 @@ def fetch_quant500_ohlcv(
         )
         if data is None:
             failed.extend(mapping[ticker] for ticker in batch)
-            continue
-        if data.empty:
-            failed.extend(mapping[ticker] for ticker in batch)
-            continue
-
-        for yf_ticker in batch:
-            original = mapping[yf_ticker]
-            if isinstance(data.columns, pd.MultiIndex):
-                if yf_ticker not in data.columns.get_level_values(0):
+        else:
+            for yf_ticker in batch:
+                original = mapping[yf_ticker]
+                if isinstance(data.columns, pd.MultiIndex):
+                    if yf_ticker not in data.columns.get_level_values(0):
+                        failed.append(original)
+                        continue
+                    block = data[yf_ticker]
+                else:
+                    block = data
+                block = block.dropna(how="all").copy()
+                if block.empty:
                     failed.append(original)
                     continue
-                block = data[yf_ticker]
-            else:
-                block = data
-            block = block.dropna(how="all").copy()
-            if block.empty:
-                failed.append(original)
-                continue
-            block = block.reset_index()
-            block["ticker"] = original
-            block.columns = [str(column).lower().replace(" ", "_") for column in block.columns]
-            frames.append(block)
+                block = block.reset_index()
+                block["ticker"] = original
+                block.columns = [str(column).lower().replace(" ", "_") for column in block.columns]
+                frames.append(block)
 
-        if pause_seconds > 0:
+        if pause_seconds > 0 and batch_index + 1 < len(offsets):
             time.sleep(pause_seconds)
 
     if failed:
@@ -143,6 +142,12 @@ def fetch_quant500_ohlcv(
         pd.Series(failed).to_csv(failed_tickers_csv, index=False, header=["ticker"])
 
     if not frames:
+        if output_parquet.exists():
+            logger.warning(
+                "Fetch returned no rows; existing OHLCV parquet %s was left unchanged "
+                "and may be stale",
+                output_parquet,
+            )
         return pd.DataFrame(columns=PRICE_ORDER), failed
 
     combined = pd.concat(frames, ignore_index=True)

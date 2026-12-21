@@ -141,3 +141,66 @@ def test_fetch_quant500_ohlcv_retries_exhausted_marks_batch_failed(
     assert len(calls) == 2
     assert combined.empty
     assert failed == ["AAA"]
+
+
+def test_fetch_quant500_ohlcv_total_failure_warns_about_existing_output(
+    tmp_path: Path, monkeypatch, caplog
+) -> None:
+    earnings = _write_tickers(tmp_path / "earnings.csv", ["AAA"])
+    output = tmp_path / "prices.parquet"
+    failed_csv = tmp_path / "failed.csv"
+    stale = pd.DataFrame({"stale": [1, 2]})
+    stale.to_parquet(output, index=False)
+
+    def always_fail(*args, **kwargs):
+        raise ConnectionError("network down")
+
+    monkeypatch.setattr(ohlcv_fetch.yf, "download", always_fail)
+
+    with caplog.at_level("WARNING"):
+        combined, failed = fetch_quant500_ohlcv(
+            earnings_clean=earnings,
+            output_parquet=output,
+            failed_tickers_csv=failed_csv,
+            start="2024-01-01",
+            end="2024-02-01",
+            batch_size=10,
+            pause_seconds=0.0,
+            max_retries=1,
+            retry_backoff=0.0,
+        )
+
+    assert combined.empty
+    assert failed == ["AAA"]
+    assert output.exists()
+    pd.testing.assert_frame_equal(pd.read_parquet(output), stale)
+    assert "stale" in caplog.text.lower()
+    assert str(output) in caplog.text
+    assert pd.read_csv(failed_csv)["ticker"].tolist() == ["AAA"]
+
+
+def test_pause_seconds_only_sleeps_between_batches(tmp_path: Path, monkeypatch) -> None:
+    earnings = _write_tickers(tmp_path / "earnings.csv", ["AAA", "BBB"])
+    sleeps: list[float] = []
+
+    def download(batch, **kwargs):
+        return _multiindex_frame(list(batch))
+
+    monkeypatch.setattr(ohlcv_fetch.yf, "download", download)
+    monkeypatch.setattr(ohlcv_fetch.time, "sleep", lambda seconds: sleeps.append(seconds))
+
+    combined, failed = fetch_quant500_ohlcv(
+        earnings_clean=earnings,
+        output_parquet=tmp_path / "prices.parquet",
+        failed_tickers_csv=tmp_path / "failed.csv",
+        start="2024-01-01",
+        end="2024-02-01",
+        batch_size=1,
+        pause_seconds=1.5,
+        max_retries=1,
+        retry_backoff=0.0,
+    )
+
+    assert failed == []
+    assert len(combined) == 4
+    assert sleeps == [1.5]
