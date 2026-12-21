@@ -6,6 +6,20 @@
 - Index: ^GSPC (2003-01-02 -> 2026-12-18)
 - Event rate (H=20, delta=7%): 8.75%
 
+## Data policy
+
+- Anomaly policy: `keep_flagged`
+- Return outliers flagged: 264 (threshold 0.5)
+- Adjustment-ratio discontinuities flagged: 7 (threshold 0.5)
+- Missing-price rows dropped: 0
+
+## Provenance
+
+- Manifest SHA-256: `8a5e7a9570755a94c3cca38dd986c21067a881f36b996a53ff0342758ca54e4f`
+- Git commit: `f5c4be9d0d57af945309c0c37a0e87f5b4a28d15`
+- Command: `build_dataset.py`
+- Generated at: `2026-12-21T20:40:12+00:00`
+
 ## Exclusions by reason
 
 - `insufficient_history`: 31

@@ -12,7 +12,7 @@ from tda_engine.io.prices import PRICE_COLUMNS
 Level = Literal["error", "warning", "info"]
 
 
-@dataclass
+@dataclass(frozen=True)
 class ValidationIssue:
     level: Level
     code: str
@@ -21,7 +21,7 @@ class ValidationIssue:
     details: dict[str, Any] = field(default_factory=dict)
 
 
-@dataclass
+@dataclass(frozen=True)
 class ValidationReport:
     dataset: str
     issues: list[ValidationIssue] = field(default_factory=list)
@@ -69,6 +69,7 @@ def validate_prices(
     *,
     min_history_days: int = 500,
     max_abs_return: float = 0.5,
+    max_ratio_jump: float = 0.5,
     price_field: str = "adj_close",
 ) -> ValidationReport:
     """Validate an OHLCV frame and report structural and statistical issues."""
@@ -156,8 +157,10 @@ def validate_prices(
         )
 
     sorted_frame = frame.sort_values(["ticker", "date"]).reset_index(drop=True)
-    if not frame[["ticker", "date"]].reset_index(drop=True).equals(
-        sorted_frame[["ticker", "date"]]
+    if (
+        not frame[["ticker", "date"]]
+        .reset_index(drop=True)
+        .equals(sorted_frame[["ticker", "date"]])
     ):
         report.add(
             "warning",
@@ -184,7 +187,9 @@ def validate_prices(
         )
         return report
 
-    returns = sorted_frame.groupby("ticker", observed=True)[price_field].pct_change()
+    returns = sorted_frame.groupby("ticker", observed=True)[price_field].pct_change(
+        fill_method=None
+    )
     outliers = returns.abs() > max_abs_return
     if int(outliers.sum()):
         examples = sorted_frame.loc[outliers, ["ticker", "date", price_field]].head(10)
@@ -206,8 +211,10 @@ def validate_prices(
         )
 
     ratio = sorted_frame["adj_close"] / sorted_frame["close"]
-    ratio_changes = ratio.groupby(sorted_frame["ticker"], observed=True).pct_change()
-    ratio_jumps = ratio_changes.abs() > max_abs_return
+    ratio_changes = ratio.groupby(sorted_frame["ticker"], observed=True).pct_change(
+        fill_method=None
+    )
+    ratio_jumps = ratio_changes.abs() > max_ratio_jump
     if int(ratio_jumps.sum()):
         examples = sorted_frame.loc[ratio_jumps, ["ticker", "date"]].head(10)
         report.add(
@@ -334,8 +341,7 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
             "start": str(frame["announcement_date"].min().date()),
             "end": str(frame["announcement_date"].max().date()),
             "sessions": {
-                str(key): int(value)
-                for key, value in frame["session"].value_counts().items()
+                str(key): int(value) for key, value in frame["session"].value_counts().items()
             },
         },
     )

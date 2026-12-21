@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
-from tda_engine.data.clean import clean_prices
+from tda_engine.data.clean import apply_anomaly_policy, clean_prices
 
 
 def test_clean_prices_keeps_good_tickers(make_prices) -> None:
@@ -55,9 +56,7 @@ def test_excludes_late_listing_when_configured(make_prices) -> None:
         ignore_index=True,
     )
 
-    clean, exclusions = clean_prices(
-        source, min_history_days=5, min_start_date="2020-01-15"
-    )
+    clean, exclusions = clean_prices(source, min_history_days=5, min_start_date="2020-01-15")
 
     assert clean["ticker"].unique().tolist() == ["AAA"]
     assert exclusions["ticker"].tolist() == ["BBB"]
@@ -125,3 +124,61 @@ def test_clean_prices_does_not_mutate_input(make_prices) -> None:
     clean_prices(source, min_history_days=5)
 
     pd.testing.assert_frame_equal(source, original)
+
+
+def test_single_nan_row_is_dropped_without_excluding_ticker(make_prices) -> None:
+    source = make_prices(periods=10)
+    mask = (source["ticker"] == "AAA") & (source["date"] == source["date"].iloc[2])
+    source.loc[mask, "close"] = float("nan")
+    source.loc[mask, "adj_close"] = float("nan")
+    stats: dict = {}
+
+    clean, exclusions = clean_prices(source, min_history_days=5, stats_out=stats)
+
+    assert exclusions.empty
+    assert set(clean["ticker"].unique()) == {"AAA", "BBB"}
+    assert int((clean["ticker"] == "AAA").sum()) == 9
+    assert stats["missing_price_rows"] == 1
+
+
+def test_anomaly_policy_keep_or_exclude_flagged_rows(make_prices) -> None:
+    source = make_prices(periods=5)
+    last = source["date"].max()
+    mask = (source["ticker"] == "AAA") & (source["date"] == last)
+    for column in ["open", "high", "low", "close", "adj_close"]:
+        source.loc[mask, column] *= 3.0
+
+    clean, _ = clean_prices(source, min_history_days=2)
+
+    kept = apply_anomaly_policy(clean, policy="keep_flagged")
+    excluded = apply_anomaly_policy(clean, policy="exclude")
+    assert len(kept) == len(clean)
+    assert len(excluded) == len(clean) - 1
+    assert not excluded["return_outlier"].any()
+    assert not excluded["ratio_discontinuity"].any()
+    with pytest.raises(ValueError, match="policy"):
+        apply_anomaly_policy(clean, policy="unknown")
+
+
+def test_return_and_ratio_thresholds_are_independent(make_prices) -> None:
+    source = make_prices(periods=5)
+    last = source["date"].max()
+    mask = (source["ticker"] == "AAA") & (source["date"] == last)
+    # 50% adjusted-close jump with max_ratio_jump=0.2 and max_abs_return=0.6:
+    # ratio flag fires, return flag does not (~51% is below 60%).
+    source.loc[mask, "adj_close"] *= 1.5
+
+    clean, _ = clean_prices(source, min_history_days=2, max_abs_return=0.6, max_ratio_jump=0.2)
+
+    flagged = clean.loc[mask].iloc[0]
+    assert bool(flagged["ratio_discontinuity"]) is True
+    assert bool(flagged["return_outlier"]) is False
+
+
+def test_exclusion_dates_use_timestamps(make_prices) -> None:
+    source = make_prices(periods=3)
+
+    _, exclusions = clean_prices(source, min_history_days=5)
+
+    assert isinstance(exclusions["first_date"].iloc[0], pd.Timestamp)
+    assert isinstance(exclusions["last_date"].iloc[0], pd.Timestamp)

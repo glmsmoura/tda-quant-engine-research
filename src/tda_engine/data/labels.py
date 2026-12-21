@@ -18,20 +18,15 @@ def forward_drawdown(index: pd.Series, horizon: int) -> pd.Series:
     if not isinstance(index, pd.Series):
         index = pd.Series(index)
 
-    series = index.astype(float).sort_index()
+    series = index.astype(float)
     if series.index.has_duplicates:
         raise ValueError("index must have unique dates")
     if not series.index.is_monotonic_increasing:
-        series = series.sort_index()
+        raise ValueError("index must be sorted in increasing order")
     if (series <= 0).any():
         raise ValueError("index levels must be strictly positive")
 
-    future_min = (
-        series[::-1]
-        .rolling(window=horizon, min_periods=horizon)
-        .min()[::-1]
-        .shift(-1)
-    )
+    future_min = series[::-1].rolling(window=horizon, min_periods=horizon).min()[::-1].shift(-1)
     return (future_min / series - 1.0).rename("forward_drawdown")
 
 

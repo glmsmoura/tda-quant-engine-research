@@ -55,9 +55,7 @@ data/*
 htmlcov/
 .tox/
 .nox/
+.hypothesis/
 
-# MyPiT
-mypit/
-
-# Data visualizations (contém imagens geradas)
+# Data visualizations (generated images)
 data_visualization/

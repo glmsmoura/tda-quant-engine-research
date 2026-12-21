@@ -76,9 +76,7 @@ def annulus(
         raise ValueError("require 0 <= inner_radius < outer_radius")
     rng = np.random.default_rng(seed)
     angles = rng.uniform(0.0, 2.0 * np.pi, size=n)
-    radii = np.sqrt(
-        rng.uniform(inner_radius**2, outer_radius**2, size=n)
-    )
+    radii = np.sqrt(rng.uniform(inner_radius**2, outer_radius**2, size=n))
     return np.column_stack([radii * np.cos(angles), radii * np.sin(angles)])
 
 

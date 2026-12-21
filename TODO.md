@@ -42,7 +42,7 @@ Working rules:
 - [x] Implement expanding walk-forward splits with purge and embargo.
 - [x] Implement realized-volatility baselines.
 - [x] Build Phase 0 reports and tracked data manifest.
-- [x] Add leakage meta-tests and pipeline tests (72 passing).
+- [x] Add leakage meta-tests and pipeline tests (180 passing).
 - [x] Move large data out of Git and rewrite history to keep it out.
 - [x] Add canonical planning docs (`ANALYSIS_PLAN`, `PHASE1_PLAN`,
   `INSPIRATIONS`).
@@ -64,9 +64,9 @@ TDA results. Full details, tests and acceptance criteria are in
 
 - [x] Add and pin `ripser` and `persim` (installed `ripser 0.7.1`,
   `persim 0.4.3`).
-- [ ] Extend typed config with Phase 1 settings; add frozen feature contract.
+- [x] Extend typed config with Phase 1 settings and schema validation; add frozen feature contract.
 - [x] Update stack documentation.
-- [ ] Add local check command for ruff + pytest.
+- [x] Add local check command for ruff + pytest + mypy (`scripts/check.sh`, CI workflow).
 - [x] Keep Phase 0 tests and lint clean.
 
 ### P1.1 — Synthetic lab
@@ -84,7 +84,7 @@ TDA results. Full details, tests and acceptance criteria are in
 - [x] `ripser` wrapper with explicit H0 essential-bar and truncation rules.
 - [x] Core oracle tests: square, pair, triangle, circle, polygon, two circles,
   clusters and degenerate cloud.
-- [ ] Conditional torus/sphere H2 oracles after benchmark decision.
+- [x] Conditional torus/sphere H2 oracles after benchmark decision (`reports/phase1_benchmark.json`).
 - [x] Scale/translation/rotation invariance and invalid-input tests.
 
 ### P1.3 — Vectorizations and distances

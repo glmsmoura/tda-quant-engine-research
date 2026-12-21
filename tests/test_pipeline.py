@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 import yaml
 
 from tda_engine.config import load_config
+from tda_engine.data.labels import make_drawdown_labels
 from tda_engine.io.market import save_market_data
 from tda_engine.pipeline import build_phase0_dataset
 
@@ -66,9 +69,15 @@ def _write_project_root(
             "min_history_days": 5,
             "min_start_date": None,
             "max_abs_return": 0.5,
+            "max_ratio_jump": 0.5,
             "price_field": "adj_close",
         },
-        "labels": {"horizon_days": 3, "drawdown_threshold": 0.05},
+        "labels": {
+            "horizon_days": 3,
+            "drawdown_threshold": 0.05,
+            "horizon_sensitivity": [10],
+            "threshold_sensitivity": [0.10],
+        },
         "validation": {
             "train_years": 1,
             "test_months": 3,
@@ -78,7 +87,8 @@ def _write_project_root(
         },
         "embedding": {
             "window": 10,
-            "stride": 5,
+            "stride": 1,
+            "stride_sensitivity": [5, 10],
             "dim_range": [3, 5],
             "max_delay": 5,
         },
@@ -97,6 +107,7 @@ def _write_project_root(
             "external": "data/external",
             "metadata": "data/metadata",
         },
+        "reports": "reports",
         "files": {
             "earnings_raw": "data/raw/earnings_raw.csv",
             "earnings_clean": "data/raw/earnings_clean.csv",
@@ -109,14 +120,10 @@ def _write_project_root(
             "manifest": "data/manifest.json",
         },
     }
-    (root / "config" / "parameters.yaml").write_text(
-        yaml.safe_dump(parameters), encoding="utf-8"
-    )
+    (root / "config" / "parameters.yaml").write_text(yaml.safe_dump(parameters), encoding="utf-8")
     (root / "config" / "paths.yaml").write_text(yaml.safe_dump(paths), encoding="utf-8")
 
-    _crash_prices(make_prices).to_parquet(
-        root / "data/raw/prices.parquet", index=False
-    )
+    _crash_prices(make_prices).to_parquet(root / "data/raw/prices.parquet", index=False)
     shutil.copy(FIXTURES / "earnings_tiny.csv", root / "data/raw/earnings_clean.csv")
 
     if with_market:
@@ -158,7 +165,11 @@ def test_build_phase0_writes_clean_outputs_and_reports(tmp_path, make_prices) ->
     assert len(result.labels) == 40
     assert result.labels["label"].iloc[-3:].isna().all()
     assert result.labels["label"].sum() > 0
-    assert len(result.event_rates) == 6
+    assert len(result.event_rates) == 4
+    primary_rows = result.event_rates[
+        (result.event_rates["horizon_days"] == 3) & (result.event_rates["threshold"] == 0.05)
+    ]
+    assert len(primary_rows) == 1
 
     processed = config.paths.data_processed
     assert (processed / "prices_clean.parquet").exists()
@@ -178,9 +189,7 @@ def test_build_phase0_writes_clean_outputs_and_reports(tmp_path, make_prices) ->
     assert payload["labels"]["n_events"] == int(result.labels["label"].sum())
     assert (reports / "exclusions.csv").exists()
     assert (reports / "event_rates.csv").exists()
-    assert "Phase 0 Data Summary" in (reports / "phase0_summary.md").read_text(
-        encoding="utf-8"
-    )
+    assert "Phase 0 Data Summary" in (reports / "phase0_summary.md").read_text(encoding="utf-8")
 
     saved = pd.read_parquet(processed / "labels.parquet")
     assert list(saved.columns) == [
@@ -214,3 +223,214 @@ def test_build_phase0_can_skip_writes(tmp_path, make_prices) -> None:
     assert len(result.prices) == 80
     assert list(config.paths.data_processed.iterdir()) == []
     assert not (root / "reports").exists()
+
+
+def test_build_index_level_uses_adjusted_close(tmp_path, make_prices) -> None:
+    from tda_engine.pipeline import build_index_level
+
+    dates = pd.bdate_range("2020-01-01", periods=3)
+    market = pd.DataFrame(
+        {
+            "symbol": "^GSPC",
+            "date": dates,
+            "open": [100.0, 101.0, 102.0],
+            "high": [101.0, 102.0, 103.0],
+            "low": [99.0, 100.0, 101.0],
+            "close": [100.0, 101.0, 102.0],
+            "adj_close": [90.0, 91.0, 92.0],
+            "volume": [1.0, 1.0, 1.0],
+        }
+    )
+    path = tmp_path / "market.parquet"
+    save_market_data(market, path)
+
+    level, name = build_index_level(
+        make_prices(), market_path=path, symbol="^GSPC", price_field="adj_close"
+    )
+
+    assert name == "^GSPC"
+    assert level.tolist() == [90.0, 91.0, 92.0]
+
+
+def test_build_index_level_falls_back_to_close(tmp_path, make_prices) -> None:
+    from tda_engine.pipeline import build_index_level
+
+    dates = pd.bdate_range("2020-01-01", periods=3)
+    market = pd.DataFrame(
+        {
+            "symbol": "^GSPC",
+            "date": dates,
+            "open": [100.0, 101.0, 102.0],
+            "high": [101.0, 102.0, 103.0],
+            "low": [99.0, 100.0, 101.0],
+            "close": [100.0, 101.0, 102.0],
+            "volume": [1.0, 1.0, 1.0],
+        }
+    )
+    path = tmp_path / "market.parquet"
+    save_market_data(market, path)
+
+    level, _ = build_index_level(
+        make_prices(), market_path=path, symbol="^GSPC", price_field="adj_close"
+    )
+
+    assert level.tolist() == [100.0, 101.0, 102.0]
+
+
+def test_build_phase0_labels_align_by_date_with_shuffled_market(tmp_path, make_prices) -> None:
+    root = _write_project_root(tmp_path, make_prices, with_market=True)
+    market_path = root / "data/external/market.parquet"
+    market = pd.read_parquet(market_path)
+    market.sample(frac=1.0, random_state=5).to_parquet(market_path, index=False)
+    config = load_config(root)
+
+    result = build_phase0_dataset(config, write=False)
+
+    labels = result.labels
+    assert labels["date"].is_monotonic_increasing
+    assert labels["date"].is_unique
+    expected = result.index_level.reset_index(drop=True)
+    assert labels["index_level"].tolist() == expected.tolist()
+    assert result.labels["label"].iloc[-3:].isna().all()
+
+
+def test_event_rate_table_uses_config_primary_labels(tmp_path, make_prices) -> None:
+    from tda_engine.config import LabelConfig
+    from tda_engine.pipeline import event_rate_table
+
+    dates = pd.bdate_range("2020-01-01", periods=30)
+    values = np.linspace(100.0, 80.0, 30)
+    index_level = pd.Series(values, index=dates)
+    labels = LabelConfig(
+        horizon_days=5,
+        drawdown_threshold=0.06,
+        horizon_sensitivity=(3,),
+        threshold_sensitivity=(0.04,),
+    )
+
+    table = event_rate_table(index_level, label_config=labels)
+
+    assert sorted(table["horizon_days"].unique().tolist()) == [3, 5]
+    assert sorted(table["threshold"].unique().tolist()) == [0.04, 0.06]
+    primary = table[(table["horizon_days"] == 5) & (table["threshold"] == 0.06)].iloc[0]
+    expected = make_drawdown_labels(index_level, horizon=5, threshold=0.06)
+    assert primary["event_rate"] == pytest.approx(expected.mean())
+    assert primary["n_valid"] == int(expected.notna().sum())
+
+
+def test_event_rate_table_all_nan_reports_nan_rate() -> None:
+    from tda_engine.config import LabelConfig
+    from tda_engine.pipeline import event_rate_table
+
+    dates = pd.bdate_range("2020-01-01", periods=2)
+    index_level = pd.Series([100.0, 101.0], index=dates)
+    labels = LabelConfig(
+        horizon_days=5,
+        drawdown_threshold=0.05,
+        horizon_sensitivity=(5,),
+        threshold_sensitivity=(0.05,),
+    )
+
+    table = event_rate_table(index_level, label_config=labels)
+
+    row = table.iloc[0]
+    assert row["n_valid"] == 0
+    assert row["n_events"] == 0
+    assert np.isnan(row["event_rate"])
+
+
+def test_pipeline_reports_provenance(tmp_path, make_prices) -> None:
+    root = _write_project_root(tmp_path, make_prices)
+    manifest = root / "data/manifest.json"
+    manifest.write_text('{"files": {}}\n', encoding="utf-8")
+    config = load_config(root)
+
+    build_phase0_dataset(config, command="pytest-provenance")
+
+    reports = root / "reports"
+    payload = json.loads((reports / "data_quality.json").read_text(encoding="utf-8"))
+    provenance = payload["provenance"]
+    assert provenance["manifest_sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    assert provenance["command"] == "pytest-provenance"
+    assert "git_commit" in provenance
+    assert provenance["generated_at"]
+    summary = (reports / "phase0_summary.md").read_text(encoding="utf-8")
+    assert "Provenance" in summary
+    assert provenance["manifest_sha256"] in summary
+
+
+def test_pipeline_writes_to_configured_reports_directory(tmp_path, make_prices) -> None:
+    root = _write_project_root(tmp_path, make_prices)
+    paths_path = root / "config/paths.yaml"
+    paths = yaml.safe_load(paths_path.read_text(encoding="utf-8"))
+    paths["reports"] = "custom_reports"
+    paths_path.write_text(yaml.safe_dump(paths), encoding="utf-8")
+    config = load_config(root)
+
+    build_phase0_dataset(config)
+
+    assert (root / "custom_reports/data_quality.json").exists()
+    assert not (root / "reports").exists()
+
+
+def test_pipeline_leaves_raw_data_byte_identical(tmp_path, make_prices) -> None:
+    root = _write_project_root(tmp_path, make_prices)
+    before = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted((root / "data/raw").iterdir())
+    }
+    config = load_config(root)
+
+    build_phase0_dataset(config)
+
+    after = {
+        path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted((root / "data/raw").iterdir())
+    }
+    assert after == before
+
+
+def test_pipeline_refuses_output_inside_raw(tmp_path, make_prices) -> None:
+    root = _write_project_root(tmp_path, make_prices)
+    paths_path = root / "config/paths.yaml"
+    paths = yaml.safe_load(paths_path.read_text(encoding="utf-8"))
+    paths["files"]["prices_clean"] = "data/raw/prices_clean.parquet"
+    paths_path.write_text(yaml.safe_dump(paths), encoding="utf-8")
+    config = load_config(root)
+
+    with pytest.raises(ValueError, match="raw"):
+        build_phase0_dataset(config)
+
+    assert not (root / "data/raw/prices_clean.parquet").exists()
+
+
+def test_pipeline_reports_anomaly_policy_and_cleaning_stats(tmp_path, make_prices) -> None:
+    root = _write_project_root(tmp_path, make_prices)
+    prices_path = root / "data/raw/prices.parquet"
+    prices = pd.read_parquet(prices_path)
+    mask = (prices["ticker"] == "AAA") & (prices["date"] == prices["date"].iloc[1])
+    prices.loc[mask, "adj_close"] = float("nan")
+    prices.to_parquet(prices_path, index=False)
+    config = load_config(root)
+
+    result = build_phase0_dataset(config)
+
+    payload = json.loads((root / "reports/data_quality.json").read_text(encoding="utf-8"))
+    policy = payload["data_policy"]
+    assert policy["anomaly_policy"] == "keep_flagged"
+    assert policy["missing_price_rows_dropped"] == 1
+    assert set(policy["anomaly_flags"]) == {"return_outlier", "ratio_discontinuity"}
+    assert policy["max_abs_return"] == config.data.max_abs_return
+    assert policy["max_ratio_jump"] == config.data.max_ratio_jump
+    assert int((result.prices["ticker"] == "AAA").sum()) == 39
+
+
+def test_phase0_result_is_frozen(tmp_path, make_prices) -> None:
+    from dataclasses import FrozenInstanceError
+
+    root = _write_project_root(tmp_path, make_prices)
+    config = load_config(root)
+    result = build_phase0_dataset(config, write=False)
+
+    with pytest.raises(FrozenInstanceError):
+        result.prices = result.prices.iloc[:0]

@@ -58,9 +58,7 @@ def test_two_points_h0_bar_equals_distance() -> None:
 
 def test_equilateral_triangle_has_no_positive_h1_bar() -> None:
     side = 2.0
-    triangle = np.array(
-        [[0.0, 0.0], [side, 0.0], [side / 2.0, side * np.sqrt(3.0) / 2.0]]
-    )
+    triangle = np.array([[0.0, 0.0], [side, 0.0], [side / 2.0, side * np.sqrt(3.0) / 2.0]])
 
     diagrams = compute_persistence(triangle, maxdim=1)
 
@@ -108,9 +106,7 @@ def test_two_clusters_merge_at_cluster_separation_and_no_h1() -> None:
 def test_translation_and_rotation_invariance() -> None:
     square = unit_square()
     theta = 0.37
-    rotation = np.array(
-        [[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]]
-    )
+    rotation = np.array([[np.cos(theta), -np.sin(theta)], [np.sin(theta), np.cos(theta)]])
     transformed = square @ rotation.T + np.array([10.0, -4.0])
 
     original_diagrams = compute_persistence(square, maxdim=1)
@@ -133,12 +129,8 @@ def test_scaling_multiplies_diagram_coordinates() -> None:
     scaled = compute_persistence(square * scale, maxdim=1)
 
     for dim in (0, 1):
-        np.testing.assert_allclose(
-            original[dim].birth * scale, scaled[dim].birth, atol=1e-6
-        )
-        np.testing.assert_allclose(
-            original[dim].death * scale, scaled[dim].death, atol=1e-6
-        )
+        np.testing.assert_allclose(original[dim].birth * scale, scaled[dim].birth, atol=1e-6)
+        np.testing.assert_allclose(original[dim].death * scale, scaled[dim].death, atol=1e-6)
 
 
 def test_output_is_deterministic() -> None:
@@ -185,3 +177,52 @@ def test_invalid_point_clouds_raise() -> None:
         compute_persistence(unit_square(), maxdim=-1)
     with pytest.raises(ValueError):
         pairwise_diameter(np.empty((1, 2)))
+
+
+def test_truncated_h1_caps_death_at_threshold_and_flags() -> None:
+    diagrams = compute_persistence(circle(n=80), maxdim=1, thresh=0.5)
+
+    h1 = diagrams[1]
+    assert h1.truncated is True
+    assert h1.threshold == 0.5
+    assert np.all(np.isfinite(h1.death))
+    assert h1.death.tolist() == pytest.approx([0.5] * h1.n_features)
+    assert np.all(np.isfinite(h1.lifetimes()))
+    assert diagrams[0].truncated is False
+
+
+def test_default_oracles_are_not_truncated() -> None:
+    for points in (
+        unit_square(),
+        circle(n=24),
+        regular_polygon(sides=5),
+        two_circles(n=24, separation=8.0),
+    ):
+        diagrams = compute_persistence(points, maxdim=1)
+        for dimension in (0, 1):
+            assert diagrams[dimension].truncated is False
+
+
+def test_sphere_and_torus_h2_oracles() -> None:
+    from tda_engine.synthetic.manifolds import sphere, torus
+
+    sphere_diagrams = compute_persistence(sphere(n=64), maxdim=2)
+    sphere_h2 = sphere_diagrams[2].positive_bars()
+    assert sphere_h2.n_features == 1
+    assert sphere_h2.lifetimes()[0] > 0.5
+    assert sphere_diagrams[1].positive_bars(min_lifetime=0.2).n_features == 0
+
+    torus_diagrams = compute_persistence(torus(n_major=12, n_minor=12), maxdim=2)
+    assert torus_diagrams[1].positive_bars(min_lifetime=0.2).n_features >= 2
+    assert torus_diagrams[2].positive_bars(min_lifetime=0.05).n_features >= 1
+
+
+def test_metric_non_default_manhattan_square() -> None:
+    diagrams = compute_persistence(unit_square(), maxdim=1, metric="manhattan")
+
+    h1 = diagrams[1].positive_bars()
+    assert h1.n_features == 1
+    assert h1.birth[0] == pytest.approx(1.0)
+    assert h1.death[0] == pytest.approx(2.0)
+    assert diagrams[0].threshold == pytest.approx(2.0)
+    assert h1.truncated is False

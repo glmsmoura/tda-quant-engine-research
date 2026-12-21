@@ -59,3 +59,25 @@ def test_invalid_inputs_raise() -> None:
         realized_volatility(pd.Series([0.01, 0.02]), window=1)
     with pytest.raises(ValueError, match="annualization"):
         realized_volatility(pd.Series([0.01, 0.02]), window=2, annualization=0)
+
+
+def test_simple_returns_do_not_forward_fill_nan() -> None:
+    prices = pd.Series([100.0, 110.0, np.nan, 99.0])
+
+    returns = simple_returns(prices)
+
+    assert np.isnan(returns.iloc[0])
+    assert returns.iloc[1] == pytest.approx(0.10)
+    assert np.isnan(returns.iloc[2])
+    assert np.isnan(returns.iloc[3])
+
+
+def test_realized_volatility_rejects_invalid_min_periods() -> None:
+    returns = pd.Series([0.01, -0.01, 0.02])
+
+    with pytest.raises(ValueError, match="min_periods"):
+        realized_volatility(returns, window=3, min_periods=0)
+    with pytest.raises(ValueError, match="min_periods"):
+        realized_volatility(returns, window=3, min_periods=4)
+    result = realized_volatility(returns, window=3, min_periods=1)
+    assert len(result) == 3

@@ -29,9 +29,7 @@ def dedup_earnings(frame: pd.DataFrame) -> pd.DataFrame:
     working["_accepted"] = working.get("accepted_raw", pd.Series("", index=working.index))
     working["_accepted"] = working["_accepted"].fillna("").astype(str)
 
-    working["n_filings"] = working.groupby(["cik", "announcement_date"])[
-        "cik"
-    ].transform("size")
+    working["n_filings"] = working.groupby(["cik", "announcement_date"])["cik"].transform("size")
 
     working = working.sort_values(
         ["cik", "announcement_date", "_form_priority", "_accepted", "filing_date"]

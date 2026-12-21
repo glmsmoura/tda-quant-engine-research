@@ -1,51 +1,67 @@
 {
-  "generated_at": "2026-12-19T22:20:48+00:00",
+  "generated_at": "2026-12-21T20:39:48+00:00",
   "files": {
     "earnings_raw": {
       "path": "data/raw/sp500_earnings_announcements.csv",
       "exists": true,
+      "rows": 65730,
+      "columns": 16,
       "size_bytes": 17012160,
       "sha256": "7dc7b4b14bc8a94ec954e63a0879fd2a87b6c21448492999fb2f854ee28be602"
     },
     "earnings_clean": {
       "path": "data/processed/cleaned_earnings_data.csv",
       "exists": true,
+      "rows": 65730,
+      "columns": 16,
       "size_bytes": 17064536,
       "sha256": "90506c2a48eda5d4e765a9be998ae9a877567572215df55d1d8ace42d63a856f"
     },
     "prices_parquet": {
       "path": "data/raw/quant500_ohlcv_2003_2026.parquet",
       "exists": true,
+      "rows": 3123362,
+      "columns": 8,
       "size_bytes": 84144424,
       "sha256": "62a0abbbd2f0258ea4a2765cb192d0c890c3596876df5999f6004646e596e265"
     },
     "failed_tickers": {
       "path": "data/metadata/failed_tickers_yfinance.csv",
       "exists": true,
+      "rows": 194,
+      "columns": 1,
       "size_bytes": 830,
       "sha256": "6c0aad81231990e997b09da9275b8b30e5b3922613202b09af1510dcc2cdb284"
     },
     "market_data": {
       "path": "data/external/market_data.parquet",
       "exists": true,
+      "rows": 12063,
+      "columns": 8,
       "size_bytes": 438532,
       "sha256": "2c73023cb27db0e642e8d8fcf7697a306fa51f97cd9badb809bdeef07d8e72e3"
     },
     "prices_clean": {
       "path": "data/processed/prices_clean.parquet",
       "exists": true,
+      "rows": 3119743,
+      "columns": 10,
       "size_bytes": 84091791,
       "sha256": "a3bfbc34e5326111c42bf084eb8d5421e7719671fd444fc80d3867d07a481e5b"
     },
     "earnings_clean_parquet": {
       "path": "data/processed/earnings_clean.parquet",
       "exists": true,
+      "rows": 64754,
+      "columns": 20,
       "size_bytes": 3179230,
       "sha256": "9ad915167e2b637e9681ff0def7b4d6d2fc482c197e8eb900a524da491599054"
     },
     "labels_parquet": {
       "path": "data/processed/labels.parquet",
       "exists": true,
+      "rows": 6030,
+      "columns": 5,
       "size_bytes": 151436,
       "sha256": "13434bc009deaad715db61f468fa87eefe56f822c25af62c8b7a2df8773cd51e"
     }

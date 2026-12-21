@@ -29,9 +29,11 @@ def test_load_prices_csv_sorts_and_filters() -> None:
         "volume",
     ]
     assert frame["ticker"].tolist() == ["AAA", "AAA", "AAA", "BBB", "BBB"]
-    assert frame.groupby("ticker", observed=True)["date"].apply(
-        lambda values: values.is_monotonic_increasing
-    ).all()
+    assert (
+        frame.groupby("ticker", observed=True)["date"]
+        .apply(lambda values: values.is_monotonic_increasing)
+        .all()
+    )
 
     filtered = load_prices(
         FIXTURES / "prices_tiny.csv",
@@ -97,20 +99,18 @@ def test_fetch_market_data_normalizes_multi_symbol_frame(monkeypatch) -> None:
     import yfinance
 
     symbols = ["^GSPC", "^VIX"]
-    monkeypatch.setattr(
-        yfinance, "download", lambda *args, **kwargs: _fake_market_frame(symbols)
-    )
+    monkeypatch.setattr(yfinance, "download", lambda *args, **kwargs: _fake_market_frame(symbols))
 
     frame = fetch_market_data(symbols, start="2024-01-01", end="2024-02-01")
 
     assert len(frame) == 4
     assert sorted(frame["symbol"].unique().tolist()) == sorted(symbols)
-    assert {"date", "open", "high", "low", "close", "adj_close", "volume"}.issubset(
-        frame.columns
+    assert {"date", "open", "high", "low", "close", "adj_close", "volume"}.issubset(frame.columns)
+    assert (
+        frame.groupby("symbol", observed=True)["date"]
+        .apply(lambda values: values.is_monotonic_increasing)
+        .all()
     )
-    assert frame.groupby("symbol", observed=True)["date"].apply(
-        lambda values: values.is_monotonic_increasing
-    ).all()
     assert frame["close"].gt(0).all()
 
 
@@ -170,3 +170,63 @@ def test_market_data_save_and_load_roundtrip(tmp_path: Path) -> None:
     loaded = load_market_data(path, symbol="^VIX")
     assert len(loaded) == 1
     assert loaded["close"].iloc[0] == 14.0
+
+
+def test_fetch_market_data_raises_for_missing_requested_symbol(monkeypatch) -> None:
+    import yfinance
+
+    monkeypatch.setattr(
+        yfinance,
+        "download",
+        lambda *args, **kwargs: _fake_market_frame(["^GSPC"]),
+    )
+
+    with pytest.raises(RuntimeError, match="\\^VIX"):
+        fetch_market_data(["^GSPC", "^VIX"], start="2024-01-01", end="2024-02-01")
+
+
+def test_fetch_market_data_retries_transient_download_failure(monkeypatch) -> None:
+    import yfinance
+
+    calls: list[int] = []
+
+    def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) < 3:
+            raise ConnectionError("temporary failure")
+        return _fake_market_frame(["^GSPC"])
+
+    monkeypatch.setattr(yfinance, "download", flaky)
+
+    frame = fetch_market_data(
+        ["^GSPC"],
+        start="2024-01-01",
+        end="2024-02-01",
+        max_retries=3,
+        retry_backoff=0.0,
+    )
+
+    assert len(calls) == 3
+    assert len(frame) == 2
+
+
+def test_fetch_market_data_gives_up_after_retries(monkeypatch) -> None:
+    import yfinance
+
+    calls: list[int] = []
+
+    def always_fail(*args, **kwargs):
+        calls.append(1)
+        raise ConnectionError("permanent failure")
+
+    monkeypatch.setattr(yfinance, "download", always_fail)
+
+    with pytest.raises(RuntimeError, match="permanent failure"):
+        fetch_market_data(
+            ["^GSPC"],
+            start="2024-01-01",
+            end="2024-02-01",
+            max_retries=2,
+            retry_backoff=0.0,
+        )
+    assert len(calls) == 2

@@ -404,6 +404,7 @@ independent confirmation before being treated as evidence.
 | Date | Version | Change | Reason |
 |---|---|---|---|
 | 2026-12-19 | 1.0 | Initial plan frozen before any market TDA feature computation | Pre-registration required by project thesis |
+| 2026-12-21 | 1.0.1 | Corrected configuration drift: primary embedding/evaluation `stride = 1` with sensitivity `{5, 10}` (matches §4.1 line 369 and §6 evaluation stride); label price field explicitly `adj_close` (§2.1); finite truncation convention caps non-finite H1/H2 deaths at the filtration `thresh` and flags `truncated=True`; zero-persistence bars excluded by default via `positive_bars()` (§4.2). No change to market results (Phase 1 only). | Align `config/parameters.yaml` with frozen protocol sections §2.1, §4.1 and §4.2; R01–R08 correctness audit |
 
 Any post-result change must be appended with date, before/after description
 and justification, and flagged as post-hoc.

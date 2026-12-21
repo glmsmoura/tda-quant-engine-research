@@ -6,6 +6,7 @@ import warnings
 
 import numpy as np
 from ripser import ripser
+from scipy.spatial.distance import pdist
 
 from tda_engine.topology.diagrams import PersistenceDiagram
 
@@ -21,12 +22,24 @@ def _validate_points(points: np.ndarray | list[list[float]]) -> np.ndarray:
     return array
 
 
-def pairwise_diameter(points: np.ndarray | list[list[float]]) -> float:
-    """Return the maximum Euclidean distance between pairs of points."""
+_METRIC_ALIASES = {"manhattan": "cityblock"}
+
+
+def _normalize_metric(metric: str) -> str:
+    if not isinstance(metric, str) or not metric:
+        raise ValueError("metric must be a non-empty string")
+    return _METRIC_ALIASES.get(metric.lower(), metric)
+
+
+def pairwise_diameter(
+    points: np.ndarray | list[list[float]],
+    *,
+    metric: str = "euclidean",
+) -> float:
+    """Return the maximum pairwise distance without an ``n x n x d`` tensor."""
     array = _validate_points(points)
-    differences = array[:, None, :] - array[None, :, :]
-    distances = np.linalg.norm(differences, axis=-1)
-    return float(np.max(distances))
+    resolved = _normalize_metric(metric)
+    return float(np.max(pdist(array, metric=resolved)))
 
 
 def _diagram_from_ripser(
@@ -52,7 +65,10 @@ def _diagram_from_ripser(
         truncated = False
     else:
         essential_count = 0
-        truncated = bool(np.any(~np.isfinite(deaths)))
+        essential = ~np.isfinite(deaths)
+        truncated = bool(np.any(essential))
+        if truncated:
+            deaths = np.where(essential, threshold, deaths)
 
     return PersistenceDiagram(
         dim=np.full(len(births), dimension, dtype=int),
@@ -73,19 +89,24 @@ def compute_persistence(
 ) -> dict[int, PersistenceDiagram]:
     """Compute Vietoris-Rips persistence diagrams for homology dims ``0..maxdim``.
 
-    The filtration threshold defaults to the point-cloud diameter, which is
-    the full finite Euclidean Vietoris-Rips complex for H0/H1. Essential H0
+    The filtration threshold defaults to the metric point-cloud diameter,
+    which is the full finite Vietoris-Rips complex for H0/H1. Essential H0
     bars are capped at the largest finite H0 death (or the threshold when no
-    finite bar exists) and counted in ``essential_h0_count``.
+    finite bar exists) and counted in ``essential_h0_count``. If a positive-
+    dimensional bar has non-finite death because ``thresh`` truncates the
+    filtration, its death is capped at ``thresh`` (the frozen finite convention
+    for descriptors) and the diagram sets ``truncated=True``. Every returned
+    diagram therefore has finite deaths and finite lifetimes.
     """
     if not isinstance(maxdim, (int, np.integer)) or maxdim < 0:
         raise ValueError("maxdim must be a non-negative integer")
     array = _validate_points(points)
-    threshold = pairwise_diameter(array) if thresh is None else float(thresh)
+    resolved_metric = _normalize_metric(metric)
+    threshold = (
+        pairwise_diameter(array, metric=resolved_metric) if thresh is None else float(thresh)
+    )
     if not np.isfinite(threshold) or threshold < 0.0:
         raise ValueError("thresh must be non-negative and finite")
-    if not isinstance(metric, str) or not metric:
-        raise ValueError("metric must be a non-empty string")
 
     with warnings.catch_warnings():
         # ripser emits this whenever n == d, even for an explicit point cloud.
@@ -94,7 +115,7 @@ def compute_persistence(
             message="The input matrix is square, but the distance_matrix flag is off.",
             category=UserWarning,
         )
-        result = ripser(array, maxdim=int(maxdim), thresh=threshold, metric=metric)
+        result = ripser(array, maxdim=int(maxdim), thresh=threshold, metric=resolved_metric)
     raw_diagrams = result["dgms"]
     diagrams: dict[int, PersistenceDiagram] = {}
     for dimension in range(int(maxdim) + 1):

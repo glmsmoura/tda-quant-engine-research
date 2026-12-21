@@ -66,9 +66,7 @@ def load_earnings(
     if missing:
         raise ValueError(f"columns must include {sorted(missing)}")
 
-    parse_dates = [
-        column for column in ("announcement_date", "filing_date") if column in selected
-    ]
+    parse_dates = [column for column in ("announcement_date", "filing_date") if column in selected]
     dtypes = {key: value for key, value in _DTYPES.items() if key in selected}
 
     frame = pd.read_csv(

@@ -1,0 +1,93 @@
+"""Fetch full Quant500 OHLCV panels from Yahoo Finance."""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+import pandas as pd
+import yfinance as yf
+from tqdm import tqdm
+
+PRICE_ORDER = ["ticker", "date", "open", "high", "low", "close", "adj_close", "volume"]
+
+
+def unique_tickers(csv_path: Path | str) -> list[str]:
+    frame = pd.read_csv(csv_path, usecols=["ticker"])
+    tickers = frame["ticker"].dropna().unique().tolist()
+    return sorted(str(ticker).strip() for ticker in tickers)
+
+
+def fetch_quant500_ohlcv(
+    *,
+    earnings_clean: Path,
+    output_parquet: Path,
+    failed_tickers_csv: Path,
+    start: str,
+    end: str,
+    batch_size: int = 50,
+    pause_seconds: float = 1.5,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Download OHLCV series for every ticker in the cleaned earnings file."""
+    tickers = unique_tickers(earnings_clean)
+    mapping = {ticker.replace(".", "-"): ticker for ticker in tickers}
+    yf_tickers = list(mapping)
+    frames: list[pd.DataFrame] = []
+    failed: list[str] = []
+
+    for offset in tqdm(range(0, len(yf_tickers), batch_size)):
+        batch = yf_tickers[offset : offset + batch_size]
+        try:
+            data = yf.download(
+                batch,
+                start=start,
+                end=end,
+                group_by="ticker",
+                auto_adjust=False,
+                threads=True,
+                progress=False,
+            )
+        except Exception as exc:
+            print(f"Error in batch {offset}: {exc}")
+            failed.extend(mapping[ticker] for ticker in batch)
+            continue
+
+        if data.empty:
+            failed.extend(mapping[ticker] for ticker in batch)
+            continue
+
+        for yf_ticker in batch:
+            original = mapping[yf_ticker]
+            if isinstance(data.columns, pd.MultiIndex):
+                if yf_ticker not in data.columns.get_level_values(0):
+                    failed.append(original)
+                    continue
+                block = data[yf_ticker]
+            else:
+                block = data
+            block = block.dropna(how="all").copy()
+            if block.empty:
+                failed.append(original)
+                continue
+            block = block.reset_index()
+            block["ticker"] = original
+            block.columns = [str(column).lower().replace(" ", "_") for column in block.columns]
+            frames.append(block)
+
+        if pause_seconds > 0:
+            time.sleep(pause_seconds)
+
+    if failed:
+        failed_tickers_csv.parent.mkdir(parents=True, exist_ok=True)
+        pd.Series(failed).to_csv(failed_tickers_csv, index=False, header=["ticker"])
+
+    if not frames:
+        return pd.DataFrame(columns=PRICE_ORDER), failed
+
+    combined = pd.concat(frames, ignore_index=True)
+    combined["date"] = pd.to_datetime(combined["date"]).dt.tz_localize(None)
+    combined["ticker"] = combined["ticker"].astype("category")
+    combined = combined[PRICE_ORDER].sort_values(["ticker", "date"]).reset_index(drop=True)
+    output_parquet.parent.mkdir(parents=True, exist_ok=True)
+    combined.to_parquet(output_parquet, engine="pyarrow", compression="snappy", index=False)
+    return combined, failed

@@ -14,8 +14,7 @@ def assert_causal(feature_fn, series: pd.Series, at: pd.Timestamp) -> None:
     full = feature_fn(series).loc[at]
     truncated = feature_fn(series.loc[:at]).loc[at]
     assert np.isclose(full, truncated), (
-        f"feature at {at} changes when data after {at} is removed "
-        f"({full!r} != {truncated!r})"
+        f"feature at {at} changes when data after {at} is removed ({full!r} != {truncated!r})"
     )
 
 

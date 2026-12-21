@@ -19,7 +19,7 @@ def simple_returns(prices: pd.Series) -> pd.Series:
     series = prices.astype(float)
     if (series <= 0).any():
         raise ValueError("prices must be strictly positive")
-    return series.pct_change().rename("return")
+    return series.pct_change(fill_method=None).rename("return")
 
 
 def realized_volatility(
@@ -34,6 +34,8 @@ def realized_volatility(
         raise ValueError("window must be >= 2")
     if annualization < 1:
         raise ValueError("annualization must be >= 1")
-    periods = window if min_periods is None else min_periods
+    periods = window if min_periods is None else int(min_periods)
+    if not 1 <= periods <= window:
+        raise ValueError("min_periods must satisfy 1 <= min_periods <= window")
     volatility = returns.rolling(window=window, min_periods=periods).std(ddof=1)
     return (volatility * np.sqrt(annualization)).rename("realized_volatility")

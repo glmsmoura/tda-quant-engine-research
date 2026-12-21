@@ -124,3 +124,13 @@ def test_label_properties(prices: list[float]) -> None:
     assert set(valid.unique()).issubset({0.0, 1.0})
     expected = (drawdown.dropna() <= -threshold).astype(float)
     assert np.array_equal(valid.to_numpy(), expected.to_numpy())
+
+
+def test_forward_drawdown_rejects_unsorted_index() -> None:
+    prices = _series([100, 95, 90, 85, 80, 85, 90, 95, 100])
+    shuffled = prices.sample(frac=1.0, random_state=7)
+
+    with pytest.raises(ValueError, match="sorted"):
+        forward_drawdown(shuffled, horizon=3)
+    with pytest.raises(ValueError, match="sorted"):
+        make_drawdown_labels(shuffled, horizon=3, threshold=0.10)

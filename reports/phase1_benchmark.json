@@ -1,0 +1,16 @@
+{
+  "h2_decision": "secondary_only",
+  "h2_oracles_passed": true,
+  "budget_seconds_per_case": 5.0,
+  "benchmarks_seconds": {
+    "sphere_n64_maxdim1": 0.002057,
+    "sphere_n64_maxdim2": 0.012847,
+    "torus_12x12_maxdim1": 0.010157,
+    "torus_12x12_maxdim2": 0.15917
+  },
+  "environment": {
+    "python": "3.12.0",
+    "ripser": "0.7.1",
+    "persim": "0.4.3"
+  }
+}

@@ -13,7 +13,10 @@ class PersistenceDiagram:
 
     Essential H0 bars may be stored with ``death = inf`` in raw backend output;
     the backend caps them explicitly and records ``essential_h0_count``.
-    ``from_triples`` accepts finite diagrams only for convenience at call sites.
+    Invariants: ``0 <= essential_h0_count <= number of H0 bars``; only the H0
+    slice preserves the count (other dimensions report 0), and ``finite()``
+    removes non-finite deaths and clears the count. ``from_triples`` accepts
+    finite diagrams with integer homology dimensions only.
     """
 
     dim: np.ndarray
@@ -52,9 +55,10 @@ class PersistenceDiagram:
             or self.essential_h0_count < 0
         ):
             raise ValueError("essential_h0_count must be a non-negative integer")
-        if self.threshold is not None and (
-            not np.isfinite(self.threshold) or self.threshold < 0.0
-        ):
+        h0_bars = int(np.sum(dim == 0)) if len(dim) else 0
+        if self.essential_h0_count > h0_bars:
+            raise ValueError("essential_h0_count cannot exceed the number of H0 bars")
+        if self.threshold is not None and (not np.isfinite(self.threshold) or self.threshold < 0.0):
             raise ValueError("threshold must be non-negative and finite or None")
 
         if len(dim) > 1:
@@ -88,6 +92,8 @@ class PersistenceDiagram:
             raise ValueError("triples must have shape (n, 3)")
         if not np.all(np.isfinite(array)):
             raise ValueError("from_triples requires finite values")
+        if not np.all(array[:, 0] == np.round(array[:, 0])):
+            raise ValueError("dim values must be integers")
         return cls(
             dim=array[:, 0].astype(int),
             birth=array[:, 1],
@@ -124,6 +130,28 @@ class PersistenceDiagram:
     def finite(self) -> PersistenceDiagram:
         """Return only bars with finite death, clearing essential H0 count."""
         mask = np.isfinite(self.death)
+        return PersistenceDiagram(
+            dim=self.dim[mask],
+            birth=self.birth[mask],
+            death=self.death[mask],
+            essential_h0_count=0,
+            truncated=self.truncated,
+            threshold=self.threshold,
+        )
+
+    def positive_bars(self, min_lifetime: float = 0.0) -> PersistenceDiagram:
+        """Return finite bars whose lifetime is strictly above ``min_lifetime``.
+
+        This is the frozen descriptor convention: zero-persistence bars are
+        excluded by default (``min_lifetime = 0.0``), so an empty or
+        zero-persistence-only diagram yields an empty descriptor view and every
+        descriptor is zero. Metadata ``essential_h0_count`` is cleared because
+        the descriptor view contains finite bars only.
+        """
+        if not np.isfinite(min_lifetime) or min_lifetime < 0.0:
+            raise ValueError("min_lifetime must be non-negative and finite")
+        lifetimes = self.death - self.birth
+        mask = np.isfinite(self.death) & (lifetimes > min_lifetime)
         return PersistenceDiagram(
             dim=self.dim[mask],
             birth=self.birth[mask],

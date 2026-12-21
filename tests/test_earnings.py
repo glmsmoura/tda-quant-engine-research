@@ -79,9 +79,7 @@ def test_effective_trading_date_session_mapping(make_earnings) -> None:
         earnings_row(
             event_id=5, announcement_date=pd.Timestamp("2020-01-11"), session="before_open"
         ),
-        earnings_row(
-            event_id=6, announcement_date=pd.Timestamp("2020-01-12"), session="unknown"
-        ),
+        earnings_row(event_id=6, announcement_date=pd.Timestamp("2020-01-12"), session="unknown"),
         earnings_row(
             event_id=7, announcement_date=pd.Timestamp("2020-01-20"), session="before_open"
         ),

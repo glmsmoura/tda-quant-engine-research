@@ -7,6 +7,8 @@ data:
   external: data/external
   metadata: data/metadata
 
+reports: reports
+
 files:
   earnings_raw: data/raw/sp500_earnings_announcements.csv
   earnings_clean: data/processed/cleaned_earnings_data.csv

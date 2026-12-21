@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pandas as pd
+import pytest
 
 from tda_engine.data.validate import validate_earnings, validate_prices
 from tests.conftest import earnings_row
@@ -151,10 +154,38 @@ def test_uncertain_date_is_reported(make_earnings) -> None:
 
 
 def test_filing_before_announcement_warns(make_earnings) -> None:
-    frame = make_earnings(
-        [earnings_row(filing_date=pd.Timestamp("2020-01-27"))]
-    )
+    frame = make_earnings([earnings_row(filing_date=pd.Timestamp("2020-01-27"))])
 
     report = validate_earnings(frame)
 
     assert "filing_before_announcement" in _codes(report)
+
+
+def test_nan_breaks_return_series_without_forward_fill(make_prices) -> None:
+    frame = make_prices(periods=5)
+    aaa = frame["ticker"] == "AAA"
+    dates = sorted(frame.loc[aaa, "date"].unique())
+    frame.loc[aaa & (frame["date"] == dates[2]), "adj_close"] = float("nan")
+    frame.loc[aaa & (frame["date"] == dates[3]), "adj_close"] = 1.0
+    frame.loc[aaa & (frame["date"] == dates[4]), "adj_close"] = 1.0
+
+    report = validate_prices(frame, min_history_days=2, max_abs_return=0.5)
+
+    assert {issue.code for issue in report.issues}.isdisjoint({"return_outliers"})
+
+
+def test_validation_report_is_frozen(make_prices) -> None:
+    report = validate_prices(make_prices(), min_history_days=5)
+    with pytest.raises(FrozenInstanceError):
+        report.dataset = "other"
+
+
+def test_validation_thresholds_are_independent(make_prices) -> None:
+    frame = make_prices(periods=5)
+    mask = (frame["ticker"] == "AAA") & (frame["date"] == frame["date"].max())
+    frame.loc[mask, "adj_close"] *= 1.5
+
+    report = validate_prices(frame, min_history_days=2, max_abs_return=0.6, max_ratio_jump=0.2)
+    codes = {issue.code for issue in report.issues}
+    assert "adjustment_discontinuity" in codes
+    assert "return_outliers" not in codes

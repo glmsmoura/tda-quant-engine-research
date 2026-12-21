@@ -1,5 +1,7 @@
 # Central hyperparameters for the TDA Quant Engine.
-# Values are research-informed defaults, not immutable truths.
+# Values marked as frozen protocol parameters are governed by
+# docs/ANALYSIS_PLAN.md; any change to them requires a change-log entry there.
+protocol_version: "1.0.1"
 
 data:
   # A ticker must have at least this many sessions to enter the analysis panel.
@@ -9,17 +11,23 @@ data:
   min_start_date: null
   # Absolute daily return above this value is flagged as an anomaly.
   max_abs_return: 0.5
+  # Absolute change in adj_close/close above this value is flagged separately.
+  max_ratio_jump: 0.5
   # Price field used for returns, drawdowns and topology.
   price_field: "adj_close"
 
 labels:
-  # Forward window, in trading days, used to define a drawdown event.
+  # Primary forward window, in trading days, used to define a drawdown event.
   horizon_days: 20
-  # Event when the forward drawdown is at most -drawdown_threshold.
+  # Primary event when the forward drawdown is at most -drawdown_threshold.
   drawdown_threshold: 0.07
+  # Sensitivity-only horizons reported alongside the primary horizon.
+  horizon_sensitivity: [10]
+  # Sensitivity-only thresholds reported alongside the primary threshold.
+  threshold_sensitivity: [0.05, 0.10]
 
 validation:
-  # Walk-forward configuration.
+  # Walk-forward configuration (frozen in docs/ANALYSIS_PLAN.md §6.1).
   train_years: 5
   test_months: 6
   # Gap, in trading days, between train and test.
@@ -32,8 +40,10 @@ validation:
 embedding:
   # Sliding window length, in trading days.
   window: 100
-  # Step between consecutive windows, in trading days.
-  stride: 10
+  # Primary evaluation stride, in trading days (daily per ANALYSIS_PLAN §4.1).
+  stride: 1
+  # Sensitivity-only strides reported separately from the primary stride.
+  stride_sensitivity: [5, 10]
   # Candidate embedding dimensions.
   dim_range: [3, 5]
   # Maximum delay searched by the mutual-information procedure.
