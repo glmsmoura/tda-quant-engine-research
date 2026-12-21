@@ -42,7 +42,7 @@ Working rules:
 - [x] Implement expanding walk-forward splits with purge and embargo.
 - [x] Implement realized-volatility baselines.
 - [x] Build Phase 0 reports and tracked data manifest.
-- [x] Add leakage meta-tests and pipeline tests (180 passing).
+- [x] Add leakage meta-tests and pipeline tests (see pytest for current count).
 - [x] Move large data out of Git and rewrite history to keep it out.
 - [x] Add canonical planning docs (`ANALYSIS_PLAN`, `PHASE1_PLAN`,
   `INSPIRATIONS`).
@@ -64,9 +64,9 @@ TDA results. Full details, tests and acceptance criteria are in
 
 - [x] Add and pin `ripser` and `persim` (installed `ripser 0.7.1`,
   `persim 0.4.3`).
-- [x] Extend typed config with Phase 1 settings and schema validation; add frozen feature contract.
+- [x] Extend typed config with Phase 1 settings and schema validation.
 - [x] Update stack documentation.
-- [x] Add local check command for ruff + pytest + mypy (`scripts/check.sh`, CI workflow).
+- [x] Add local check command for ruff + pytest + mypy (`scripts/check.sh`, CI workflow with pinned requirements).
 - [x] Keep Phase 0 tests and lint clean.
 
 ### P1.1 — Synthetic lab
@@ -111,7 +111,7 @@ TDA results. Full details, tests and acceptance criteria are in
   diagrams and derivative distances.
 - [ ] Trailing causal normalization (252-day median/IQR with documented
   fallback).
-- [ ] Export `reports/phase1_feature_schema.json` with tiers and NaN rules.
+- [ ] Add frozen feature contract; export `reports/phase1_feature_schema.json` with tiers and NaN rules.
 
 ### P1.6 — Baseline and CSD contract
 
@@ -138,7 +138,7 @@ TDA results. Full details, tests and acceptance criteria are in
 
 ### Phase 1 exit gates
 
-- [ ] G1 repository/dependency hygiene.
+- [x] G1 repository/dependency hygiene (Python >=3.11, pinned requirements in CI, mypy/ruff/pytest green).
 - [ ] G2 topological oracle matrix.
 - [ ] G3 embedding diagnostics.
 - [ ] G4 frozen causal feature contract.

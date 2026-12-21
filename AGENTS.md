@@ -18,7 +18,7 @@
 
 ## 2. The Quant Developer (The Code Brain)
 **Role:** Implementation and Performance Engineering.
-**Focus:** Python 3.10+, `ripser`/`persim` optimization, memory management for Vietoris-Rips complexes, and data pipeline efficiency.
+**Focus:** Python 3.11+, `ripser`/`persim` optimization, memory management for Vietoris-Rips complexes, and data pipeline efficiency.
 **Responsibility:** Write production-grade, modular code. Handle NaN values, log-returns, and ensure the pipeline is scalable.
 
 ## 3. The Financial Validator (The Market Brain)

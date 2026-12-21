@@ -2,34 +2,61 @@
 
 from __future__ import annotations
 
+import hashlib
+import importlib
+import json
 import re
 from pathlib import Path
+
+import pytest
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover
+    import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_ci_workflow_runs_required_checks_on_supported_pythons() -> None:
+def _pyproject() -> dict:
+    with (ROOT / "pyproject.toml").open("rb") as handle:
+        return tomllib.load(handle)
+
+
+def test_ci_workflow_installs_pinned_lock_and_supported_pythons() -> None:
+    pyproject = _pyproject()
+    requires_python = pyproject["project"]["requires-python"]
+    assert "3.11" in requires_python
+    assert "3.10" not in requires_python
+
     workflow = ROOT / ".github" / "workflows" / "ci.yml"
     assert workflow.exists(), "CI workflow is missing"
     text = workflow.read_text(encoding="utf-8")
 
-    assert '"3.10"' in text
-    assert '"3.12"' in text
+    matrix_match = re.search(r"python-version:\s*\[([^\]]+)\]", text)
+    assert matrix_match is not None, "CI workflow has no Python matrix"
+    versions = re.findall(r'["\']([0-9]+\.[0-9]+)["\']', matrix_match.group(1))
+    assert versions == ["3.11", "3.12"]
+
     for command in (
+        "pip install -r requirements.txt",
+        "pip install -e",
+        "pip check",
         "ruff check .",
         "ruff format --check .",
         "mypy src",
         "pytest",
     ):
         assert command in text, command
-    assert "pip install -e" in text
 
 
-def test_local_check_script_exists_and_runs_all_gates() -> None:
+def test_local_check_script_documents_pinned_install_and_runs_gates() -> None:
     script = ROOT / "scripts" / "check.sh"
     assert script.exists(), "scripts/check.sh is missing"
     text = script.read_text(encoding="utf-8")
 
+    assert "pip install -r requirements.txt" in text
+    assert "pip check" in text
     for command in (
         "ruff check .",
         "ruff format --check .",
@@ -50,20 +77,21 @@ def test_scripts_do_not_mutate_sys_path() -> None:
         assert "sys.path" not in text, f"{path.name} mutates sys.path"
 
 
-def test_console_entry_points_are_registered_and_importable() -> None:
-    from tda_engine import cli
-
-    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    scripts_section = pyproject.split("[project.scripts]", 1)[1].split("[", 1)[0]
+def test_console_entry_points_resolve_to_callables() -> None:
+    scripts = _pyproject()["project"]["scripts"]
     expected = {
-        "tda-build-dataset": "build_dataset_main",
-        "tda-fetch-market": "fetch_market_main",
-        "tda-extract-earnings": "extract_earnings_main",
-        "tda-make-manifest": "make_manifest_main",
+        "tda-build-dataset",
+        "tda-fetch-market",
+        "tda-extract-earnings",
+        "tda-fetch-ohlcv",
+        "tda-make-manifest",
     }
-    for name, function in expected.items():
-        assert name in scripts_section
-        assert callable(getattr(cli, function))
+    assert expected.issubset(set(scripts))
+
+    for name, target in scripts.items():
+        module_name, function_name = target.split(":", 1)
+        module = importlib.import_module(module_name)
+        assert callable(getattr(module, function_name)), name
 
 
 def test_gitignore_is_clean_and_data_readme_exists() -> None:
@@ -89,19 +117,49 @@ def test_data_docs_only_reference_existing_scripts_and_commands() -> None:
         assert command in text
 
 
-def test_todo_test_count_matches_collected_suite() -> None:
+def test_data_docs_mention_phase1_artifacts_and_check_script() -> None:
+    text = (ROOT / "docs" / "DATA.md").read_text(encoding="utf-8")
+    for token in (
+        "reports/phase1_benchmark.json",
+        "scripts/benchmark_topology.py",
+        "scripts/check.sh",
+    ):
+        assert token in text, token
+
+
+def test_todo_does_not_hardcode_stale_test_count() -> None:
     text = (ROOT / "TODO.md").read_text(encoding="utf-8")
-    match = re.search(r"\((\d+) passing\)", text)
-    if match is not None:
-        assert int(match.group(1)) >= 150, "TODO test count is stale"
+    assert re.search(r"\(\d+ passing\)", text) is None
+
+
+def test_todo_places_feature_contract_in_p15() -> None:
+    text = (ROOT / "TODO.md").read_text(encoding="utf-8")
+    p10 = text.split("### P1.0", 1)[1].split("### P1.1", 1)[0]
+    p15 = text.split("### P1.5", 1)[1].split("### P1.6", 1)[0]
+    assert "frozen feature contract" not in p10.lower()
+    assert "frozen feature contract" in p15.lower()
+    assert "reports/phase1_feature_schema.json" in p15
 
 
 def test_phase1_benchmark_records_h2_decision() -> None:
-    import json
-
     path = ROOT / "reports" / "phase1_benchmark.json"
     assert path.exists()
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["h2_decision"] in {"secondary_only", "off"}
     assert payload["h2_oracles_passed"] is True
     assert payload["benchmarks_seconds"]
+
+
+@pytest.mark.integration
+def test_committed_reports_provenance_is_relative_and_matches_manifest() -> None:
+    report_path = ROOT / "reports" / "data_quality.json"
+    manifest_path = ROOT / "data" / "manifest.json"
+    if not report_path.exists() or not manifest_path.exists():
+        pytest.skip("local reports/manifest snapshot not present")
+
+    payload = json.loads(report_path.read_text(encoding="utf-8"))
+    provenance = payload["provenance"]
+    recorded_path = provenance["manifest_path"]
+    assert not Path(recorded_path).is_absolute()
+    assert str(ROOT) not in recorded_path
+    assert provenance["manifest_sha256"] == hashlib.sha256(manifest_path.read_bytes()).hexdigest()

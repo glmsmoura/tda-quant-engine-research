@@ -48,7 +48,7 @@ Project references:
 
 ## Technical Stack
 
-- **Language:** Python 3.10+
+- **Language:** Python 3.11+
 - **TDA backend:** `ripser` with `persim` utilities; `giotto-tda` is not a
   project dependency.
 - **Data handling:** `pandas`, `numpy`, `pyarrow`

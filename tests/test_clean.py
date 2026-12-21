@@ -182,3 +182,77 @@ def test_exclusion_dates_use_timestamps(make_prices) -> None:
 
     assert isinstance(exclusions["first_date"].iloc[0], pd.Timestamp)
     assert isinstance(exclusions["last_date"].iloc[0], pd.Timestamp)
+
+
+def test_all_nan_ticker_is_excluded_as_missing_prices(make_prices) -> None:
+    aaa = make_prices(tickers=("AAA",), periods=10)
+    zzz = make_prices(tickers=("ZZZ",), periods=10)
+    zzz.loc[:, ["open", "high", "low", "close", "adj_close", "volume"]] = float("nan")
+    source = pd.concat([aaa, zzz], ignore_index=True)
+    zzz_dates = source.loc[source["ticker"] == "ZZZ", "date"]
+    stats: dict = {}
+
+    clean, exclusions = clean_prices(source, min_history_days=5, stats_out=stats)
+
+    assert set(clean["ticker"].unique()) == {"AAA"}
+    assert exclusions["ticker"].tolist() == ["ZZZ"]
+    row = exclusions.iloc[0]
+    assert row["reason"] == "missing_prices"
+    assert int(row["rows"]) == 10
+    assert row["first_date"] == zzz_dates.min()
+    assert row["last_date"] == zzz_dates.max()
+    assert stats["missing_price_rows"] == 10
+
+
+def test_only_all_nan_tickers_yields_empty_clean_with_flag_columns(make_prices) -> None:
+    source = make_prices(tickers=("ZZZ",), periods=5)
+    source.loc[:, ["open", "high", "low", "close", "adj_close", "volume"]] = float("nan")
+
+    clean, exclusions = clean_prices(source, min_history_days=2)
+
+    assert clean.empty
+    assert "return_outlier" in clean.columns
+    assert "ratio_discontinuity" in clean.columns
+    assert clean["return_outlier"].dtype == bool
+    assert exclusions["ticker"].tolist() == ["ZZZ"]
+    assert exclusions["reason"].tolist() == ["missing_prices"]
+    assert int(exclusions["rows"].iloc[0]) == 5
+
+
+def test_missing_prices_takes_precedence_over_insufficient_history(make_prices) -> None:
+    source = make_prices(tickers=("ZZZ",), periods=5)
+    source["close"] = float("nan")
+    source["adj_close"] = float("nan")
+
+    _, exclusions = clean_prices(source, min_history_days=100)
+
+    assert exclusions["reason"].tolist() == ["missing_prices"]
+
+
+def test_duplicate_stats_for_identical_rows(make_prices) -> None:
+    source = make_prices(tickers=("AAA",), periods=5)
+    duplicated = pd.concat([source, source.iloc[[0]]], ignore_index=True)
+    stats: dict = {}
+
+    clean, _ = clean_prices(duplicated, min_history_days=2, stats_out=stats)
+
+    assert len(clean) == len(source)
+    assert stats["duplicate_rows_removed"] == 1
+    assert stats["duplicate_conflicts"] == 0
+
+
+def test_duplicate_conflict_keeps_last_row_and_counts_conflict(make_prices) -> None:
+    source = make_prices(tickers=("AAA",), periods=5)
+    duplicate = source.iloc[[0]].copy()
+    duplicate["close"] = float(source.iloc[0]["close"]) + 50.0
+    duplicate["adj_close"] = float(source.iloc[0]["adj_close"]) + 50.0
+    combined = pd.concat([source, duplicate], ignore_index=True)
+    stats: dict = {}
+
+    clean, _ = clean_prices(combined, min_history_days=2, stats_out=stats)
+
+    key_date = source.iloc[0]["date"]
+    kept = clean.loc[clean["date"] == key_date].iloc[0]
+    assert float(kept["close"]) == float(duplicate.iloc[0]["close"])
+    assert stats["duplicate_rows_removed"] == 1
+    assert stats["duplicate_conflicts"] == 1

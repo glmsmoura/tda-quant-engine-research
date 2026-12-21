@@ -12,13 +12,15 @@
 - Return outliers flagged: 264 (threshold 0.5)
 - Adjustment-ratio discontinuities flagged: 7 (threshold 0.5)
 - Missing-price rows dropped: 0
+- Duplicate rows removed: 0
+- Duplicate conflicts: 0
 
 ## Provenance
 
 - Manifest SHA-256: `8a5e7a9570755a94c3cca38dd986c21067a881f36b996a53ff0342758ca54e4f`
-- Git commit: `f5c4be9d0d57af945309c0c37a0e87f5b4a28d15`
+- Git commit: `e6ada1289a9430759685b4633d66fc76be1edc92`
 - Command: `build_dataset.py`
-- Generated at: `2026-12-21T20:40:12+00:00`
+- Generated at: `2026-12-21T20:50:13+00:00`
 
 ## Exclusions by reason
 

@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import re
+import tomllib
 from importlib import metadata
 from pathlib import Path
 
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
-
-try:  # Python 3.11+
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover - Python 3.10 fallback
-    import tomli as tomllib  # type: ignore[no-redef]
+from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,6 +37,14 @@ def _named_specs(entries: list[str]) -> dict[str, str]:
     return parsed
 
 
+def _minimum_python(specifier: str) -> Version:
+    parsed = SpecifierSet(specifier)
+    lower_bounds = [Version(item.version) for item in parsed if item.operator in {">=", "==", "~="}]
+    if not lower_bounds:
+        raise AssertionError(f"cannot determine lower Python bound from {specifier!r}")
+    return max(lower_bounds)
+
+
 def test_dependency_sources_agree_and_are_pinned() -> None:
     project = _pyproject()["project"]
     runtime = list(project["dependencies"])
@@ -49,7 +55,7 @@ def test_dependency_sources_agree_and_are_pinned() -> None:
     assert set(requirement_specs) == set(pyproject_specs), (
         "requirements.txt and pyproject.toml must declare the same packages"
     )
-    for name in ("ripser", "persim", "mypy", "ruff", "pytest"):
+    for name in ("ripser", "persim", "mypy", "ruff", "pytest", "packaging"):
         assert name in pyproject_specs
         assert name in requirement_specs
 
@@ -59,6 +65,37 @@ def test_dependency_sources_agree_and_are_pinned() -> None:
 
     for name, spec in requirement_specs.items():
         assert "==" in spec, f"{name} must be pinned with == in requirements.txt"
+
+
+def test_project_python_floor_satisfies_all_pinned_dependencies() -> None:
+    project = _pyproject()["project"]
+    requires_python = project["requires-python"]
+    project_floor = _minimum_python(requires_python)
+    assert project_floor >= Version("3.11")
+
+    pinned = _named_specs(_requirements())
+    for entry in _requirements():
+        requirement = Requirement(entry)
+        name = _req(requirement)
+        if requirement.marker is not None and not requirement.marker.evaluate():
+            continue
+        try:
+            distribution_metadata = metadata.metadata(name)
+        except metadata.PackageNotFoundError:
+            continue
+        dependency_requires = distribution_metadata.get("Requires-Python")
+        if not dependency_requires:
+            continue
+        assert project_floor in SpecifierSet(dependency_requires), (
+            f"{name} {pinned[name]} requires Python {dependency_requires}, "
+            f"which is not satisfied by requires-python {requires_python}"
+        )
+
+
+def test_tooling_targets_match_project_python() -> None:
+    pyproject = _pyproject()
+    assert pyproject["tool"]["mypy"]["python_version"] == "3.11"
+    assert pyproject["tool"]["ruff"]["target-version"] == "py311"
 
 
 def test_pytest_markers_are_registered() -> None:

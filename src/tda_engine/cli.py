@@ -98,8 +98,12 @@ def fetch_ohlcv_main(argv: Sequence[str] | None = None) -> int:
         prog="tda-fetch-ohlcv",
         description="Fetch the full Quant500 OHLCV panel from Yahoo Finance.",
     )
-    parser.add_argument("--start", default=None)
-    parser.add_argument("--end", default=None)
+    parser.add_argument("--start", default=None, help="Start date (inclusive).")
+    parser.add_argument(
+        "--end",
+        default=None,
+        help="End date (exclusive, matching yfinance semantics).",
+    )
     args = parser.parse_args(argv)
 
     config = load_config()

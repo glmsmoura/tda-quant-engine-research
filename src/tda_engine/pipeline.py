@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -142,12 +143,13 @@ def build_provenance(config: ProjectConfig, *, command: str | None = None) -> di
     if command is None:
         argv = sys.argv or ["python"]
         command = " ".join([Path(argv[0]).name, *argv[1:]])
+    manifest_relative = Path(os.path.relpath(manifest_path, config.paths.root)).as_posix()
     return {
         "manifest_sha256": manifest_sha256,
-        "manifest_path": str(manifest_path),
+        "manifest_path": manifest_relative,
         "git_commit": _git_commit(config.paths.root),
         "command": command,
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
 
 
@@ -173,6 +175,8 @@ def _write_reports(
             "anomaly_policy": ANOMALY_POLICY,
             "anomaly_flags": anomaly_flags,
             "missing_price_rows_dropped": int(result.cleaning_stats.get("missing_price_rows", 0)),
+            "duplicate_rows_removed": int(result.cleaning_stats.get("duplicate_rows_removed", 0)),
+            "duplicate_conflicts": int(result.cleaning_stats.get("duplicate_conflicts", 0)),
             "max_abs_return": config.data.max_abs_return,
             "max_ratio_jump": config.data.max_ratio_jump,
         },
@@ -231,6 +235,9 @@ def _write_reports(
         f"(threshold {config.data.max_ratio_jump})",
         f"- Missing-price rows dropped: "
         f"{int(result.cleaning_stats.get('missing_price_rows', 0)):,}",
+        f"- Duplicate rows removed: "
+        f"{int(result.cleaning_stats.get('duplicate_rows_removed', 0)):,}",
+        f"- Duplicate conflicts: {int(result.cleaning_stats.get('duplicate_conflicts', 0)):,}",
         "",
         "## Provenance",
         "",

@@ -434,3 +434,37 @@ def test_phase0_result_is_frozen(tmp_path, make_prices) -> None:
 
     with pytest.raises(FrozenInstanceError):
         result.prices = result.prices.iloc[:0]
+
+
+def test_pipeline_provenance_manifest_path_is_relative(tmp_path, make_prices) -> None:
+    root = _write_project_root(tmp_path, make_prices)
+    (root / "data/manifest.json").write_text('{"files": {}}\n', encoding="utf-8")
+    config = load_config(root)
+
+    build_phase0_dataset(config, command="pytest-relative")
+
+    payload = json.loads((root / "reports/data_quality.json").read_text(encoding="utf-8"))
+    manifest_path = payload["provenance"]["manifest_path"]
+    assert not Path(manifest_path).is_absolute()
+    assert str(root) not in manifest_path
+    assert (config.paths.root / manifest_path).exists()
+
+
+def test_pipeline_reports_duplicate_cleaning_stats(tmp_path, make_prices) -> None:
+    root = _write_project_root(tmp_path, make_prices)
+    prices_path = root / "data/raw/prices.parquet"
+    prices = pd.read_parquet(prices_path)
+    duplicate = prices.iloc[[0]].copy()
+    duplicate["close"] = float(duplicate.iloc[0]["close"]) + 10.0
+    pd.concat([prices, duplicate], ignore_index=True).to_parquet(prices_path, index=False)
+    config = load_config(root)
+
+    build_phase0_dataset(config)
+
+    payload = json.loads((root / "reports/data_quality.json").read_text(encoding="utf-8"))
+    policy = payload["data_policy"]
+    assert policy["duplicate_rows_removed"] == 1
+    assert policy["duplicate_conflicts"] == 1
+    summary = (root / "reports/phase0_summary.md").read_text(encoding="utf-8")
+    assert "Duplicate rows removed: 1" in summary
+    assert "Duplicate conflicts: 1" in summary

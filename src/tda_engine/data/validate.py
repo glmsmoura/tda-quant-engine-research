@@ -24,7 +24,7 @@ class ValidationIssue:
 @dataclass(frozen=True)
 class ValidationReport:
     dataset: str
-    issues: list[ValidationIssue] = field(default_factory=list)
+    issues: tuple[ValidationIssue, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -39,16 +39,15 @@ class ValidationReport:
         *,
         count: int = 0,
         details: dict[str, Any] | None = None,
-    ) -> None:
-        self.issues.append(
-            ValidationIssue(
-                level=level,
-                code=code,
-                message=message,
-                count=int(count),
-                details=details or {},
-            )
+    ) -> ValidationReport:
+        issue = ValidationIssue(
+            level=level,
+            code=code,
+            message=message,
+            count=int(count),
+            details=details or {},
         )
+        return ValidationReport(self.dataset, (*self.issues, issue))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -76,7 +75,7 @@ def validate_prices(
     report = ValidationReport("prices")
     missing = set(PRICE_COLUMNS).difference(frame.columns)
     if missing:
-        report.add(
+        report = report.add(
             "error",
             "missing_columns",
             "Required price columns are missing.",
@@ -86,18 +85,18 @@ def validate_prices(
         return report
 
     if frame.empty:
-        report.add("error", "empty_frame", "Price frame has no rows.")
+        report = report.add("error", "empty_frame", "Price frame has no rows.")
         return report
 
     if not pd.api.types.is_datetime64_any_dtype(frame["date"]):
-        report.add("error", "invalid_date_dtype", "The date column is not datetime64.")
+        report = report.add("error", "invalid_date_dtype", "The date column is not datetime64.")
         return report
 
     critical = ["ticker", "date", "close", "adj_close"]
     nan_counts = frame[critical].isna().sum()
     total_nan = int(nan_counts.sum())
     if total_nan:
-        report.add(
+        report = report.add(
             "error",
             "nan_critical_columns",
             "NaN values found in critical columns.",
@@ -107,7 +106,7 @@ def validate_prices(
 
     duplicates = int(frame.duplicated(["ticker", "date"]).sum())
     if duplicates:
-        report.add(
+        report = report.add(
             "error",
             "duplicate_ticker_date",
             "Duplicated (ticker, date) rows found.",
@@ -116,7 +115,7 @@ def validate_prices(
 
     nonpositive = int((frame[["close", "adj_close"]] <= 0).any(axis=1).sum())
     if nonpositive:
-        report.add(
+        report = report.add(
             "error",
             "nonpositive_prices",
             "Non-positive close or adjusted close values found.",
@@ -125,7 +124,7 @@ def validate_prices(
 
     weekends = int((frame["date"].dt.weekday >= 5).sum())
     if weekends:
-        report.add(
+        report = report.add(
             "warning",
             "weekend_rows",
             "Rows dated on weekends found.",
@@ -134,7 +133,7 @@ def validate_prices(
 
     negative_volume = int((frame["volume"] < 0).sum())
     if negative_volume:
-        report.add(
+        report = report.add(
             "warning",
             "negative_volume",
             "Negative volume values found.",
@@ -149,7 +148,7 @@ def validate_prices(
         ).sum()
     )
     if ohlc_violations:
-        report.add(
+        report = report.add(
             "warning",
             "ohlc_inconsistency",
             "OHLC values violate high/low ordering.",
@@ -162,7 +161,7 @@ def validate_prices(
         .reset_index(drop=True)
         .equals(sorted_frame[["ticker", "date"]])
     ):
-        report.add(
+        report = report.add(
             "warning",
             "unsorted_rows",
             "Rows are not sorted by (ticker, date).",
@@ -171,7 +170,7 @@ def validate_prices(
     counts = sorted_frame.groupby("ticker", observed=True).size()
     short = counts[counts < min_history_days]
     if len(short):
-        report.add(
+        report = report.add(
             "info",
             "short_history",
             "Tickers below the minimum history threshold.",
@@ -180,7 +179,7 @@ def validate_prices(
         )
 
     if price_field not in sorted_frame.columns:
-        report.add(
+        report = report.add(
             "error",
             "missing_price_field",
             f"Configured price field '{price_field}' is missing.",
@@ -193,7 +192,7 @@ def validate_prices(
     outliers = returns.abs() > max_abs_return
     if int(outliers.sum()):
         examples = sorted_frame.loc[outliers, ["ticker", "date", price_field]].head(10)
-        report.add(
+        report = report.add(
             "warning",
             "return_outliers",
             "Daily returns above the anomaly threshold.",
@@ -217,7 +216,7 @@ def validate_prices(
     ratio_jumps = ratio_changes.abs() > max_ratio_jump
     if int(ratio_jumps.sum()):
         examples = sorted_frame.loc[ratio_jumps, ["ticker", "date"]].head(10)
-        report.add(
+        report = report.add(
             "warning",
             "adjustment_discontinuity",
             "Large jumps in the adjusted-close / close ratio.",
@@ -230,7 +229,7 @@ def validate_prices(
             },
         )
 
-    report.add(
+    report = report.add(
         "info",
         "dataset_summary",
         "Price dataset summary.",
@@ -251,7 +250,7 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
     required = {"cik", "ticker", "announcement_date", "session", "date_uncertain", "form"}
     missing = required.difference(frame.columns)
     if missing:
-        report.add(
+        report = report.add(
             "error",
             "missing_columns",
             "Required earnings columns are missing.",
@@ -261,11 +260,11 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
         return report
 
     if frame.empty:
-        report.add("error", "empty_frame", "Earnings frame has no rows.")
+        report = report.add("error", "empty_frame", "Earnings frame has no rows.")
         return report
 
     if not pd.api.types.is_datetime64_any_dtype(frame["announcement_date"]):
-        report.add(
+        report = report.add(
             "error",
             "invalid_date_dtype",
             "announcement_date is not datetime64.",
@@ -276,7 +275,7 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
     nan_counts = frame[critical].isna().sum()
     total_nan = int(nan_counts.sum())
     if total_nan:
-        report.add(
+        report = report.add(
             "error",
             "nan_critical_columns",
             "NaN values found in critical earnings columns.",
@@ -286,7 +285,7 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
 
     ticker_date_dupes = int(frame.duplicated(["ticker", "announcement_date"]).sum())
     if ticker_date_dupes:
-        report.add(
+        report = report.add(
             "info",
             "duplicate_ticker_date",
             "Filings sharing ticker and announcement date (expected for amendments).",
@@ -295,7 +294,7 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
 
     cik_date_dupes = int(frame.duplicated(["cik", "announcement_date"]).sum())
     if cik_date_dupes:
-        report.add(
+        report = report.add(
             "info",
             "duplicate_cik_date",
             "Filings sharing CIK and announcement date.",
@@ -304,7 +303,7 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
 
     unknown_session = int((frame["session"] == "unknown").sum())
     if unknown_session:
-        report.add(
+        report = report.add(
             "warning",
             "unknown_session",
             "Announcements with unknown trading session.",
@@ -313,7 +312,7 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
 
     uncertain = int((frame["date_uncertain"] == "yes").sum())
     if uncertain:
-        report.add(
+        report = report.add(
             "info",
             "uncertain_dates",
             "Announcements flagged as date-uncertain.",
@@ -323,14 +322,14 @@ def validate_earnings(frame: pd.DataFrame) -> ValidationReport:
     if "filing_date" in frame.columns:
         filing_before = int((frame["filing_date"] < frame["announcement_date"]).sum())
         if filing_before:
-            report.add(
+            report = report.add(
                 "warning",
                 "filing_before_announcement",
                 "Filing date precedes announcement date.",
                 count=filing_before,
             )
 
-    report.add(
+    report = report.add(
         "info",
         "dataset_summary",
         "Earnings dataset summary.",

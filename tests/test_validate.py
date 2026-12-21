@@ -189,3 +189,17 @@ def test_validation_thresholds_are_independent(make_prices) -> None:
     codes = {issue.code for issue in report.issues}
     assert "adjustment_discontinuity" in codes
     assert "return_outliers" not in codes
+
+
+def test_validation_report_add_returns_new_report_without_mutating_original(make_prices) -> None:
+    report = validate_prices(make_prices(), min_history_days=5)
+    original_issues = report.issues
+    original_codes = [issue.code for issue in original_issues]
+
+    updated = report.add("info", "extra_issue", "Additional issue.")
+
+    assert report.issues is original_issues
+    assert [issue.code for issue in report.issues] == original_codes
+    assert isinstance(report.issues, tuple)
+    assert [issue.code for issue in updated.issues] == [*original_codes, "extra_issue"]
+    assert updated.to_dict()["issues"][-1]["code"] == "extra_issue"

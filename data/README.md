@@ -16,3 +16,12 @@ Verify integrity at any time:
 ```bash
 python scripts/make_data_manifest.py --check
 ```
+
+## Report provenance
+
+Generated reports in `reports/` include a `provenance` block with the relative
+`manifest_path`, `manifest_sha256`, base `git_commit`, `command` and
+`generated_at`. The commit and timestamp are informational snapshots of
+generation time, not byte-for-byte reproducibility guarantees; regenerate with
+`tda-build-dataset` and verify data integrity with
+`python scripts/make_data_manifest.py --check`.

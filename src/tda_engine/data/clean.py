@@ -64,22 +64,31 @@ def clean_prices(
     price_field: str = "adj_close",
     stats_out: dict[str, Any] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Sort, de-duplicate and filter OHLCV data.
+    """Sort, de-duplicate and filter OHLCV data, documenting every exclusion.
 
-    Tickers are excluded when they have too little history, start after
-    ``min_start_date`` (when provided), or contain non-positive prices. Rows
-    with missing ``close``/``adj_close`` are treated as absent sessions and
-    dropped individually; they do not exclude the whole ticker. Rows with
-    extreme returns or suspicious adjustment jumps are **kept** but flagged via
-    ``return_outlier`` and ``ratio_discontinuity``; the default downstream policy
-    is ``keep_flagged`` (see :func:`apply_anomaly_policy`).
+    Rows are sorted by ``(ticker, date)`` with a stable merge sort; duplicate
+    ``(ticker, date)`` rows are resolved deterministically with ``keep="last"``
+    (the last row in input order after sorting). Rows with missing
+    ``close``/``adj_close`` are treated as absent sessions and dropped
+    individually; they do not exclude a ticker that still has valid rows.
+
+    Tickers are excluded with the following precedence:
+    ``missing_prices`` when no row has both ``close`` and ``adj_close``;
+    otherwise ``insufficient_history`` when fewer than ``min_history_days``
+    valid rows remain; otherwise ``late_listing`` when the first valid date is
+    after ``min_start_date``; otherwise ``invalid_prices`` when any non-null
+    price is non-positive. Rows with extreme returns or suspicious adjustment
+    jumps are **kept** but flagged via ``return_outlier`` and
+    ``ratio_discontinuity``; the default downstream policy is
+    ``keep_flagged`` (see :func:`apply_anomaly_policy`).
 
     Returns
     -------
     (clean_frame, exclusions)
-        ``exclusions`` has one row per excluded ticker with the reason and the
-        observed date range. If ``stats_out`` is supplied, it is populated with
-        ``missing_price_rows`` (rows dropped for missing prices).
+        ``exclusions`` has one row per excluded ticker with the reason, the
+        observed row count and date range. If ``stats_out`` is supplied, it is
+        populated with ``missing_price_rows``, ``duplicate_rows_removed`` and
+        ``duplicate_conflicts`` (duplicate groups whose values disagree).
     """
     missing = set(PRICE_COLUMNS).difference(frame.columns)
     if missing:
@@ -90,14 +99,29 @@ def clean_prices(
     working = frame.loc[:, list(PRICE_COLUMNS)].copy()
     working["date"] = pd.to_datetime(working["date"])
     working["ticker"] = working["ticker"].astype(str)
-    working = working.sort_values(["ticker", "date"]).reset_index(drop=True)
+    working = working.sort_values(["ticker", "date"], kind="mergesort").reset_index(drop=True)
+
+    duplicate_rows_removed = int(working.duplicated(["ticker", "date"]).sum())
+    duplicate_conflicts = 0
+    if duplicate_rows_removed:
+        duplicate_mask = working.duplicated(["ticker", "date"], keep=False)
+        value_columns = [column for column in PRICE_COLUMNS if column not in {"ticker", "date"}]
+        for _, group in working.loc[duplicate_mask].groupby(["ticker", "date"], observed=True):
+            if any(group[column].nunique(dropna=False) > 1 for column in value_columns):
+                duplicate_conflicts += 1
     working = working.drop_duplicates(["ticker", "date"], keep="last").reset_index(drop=True)
 
-    missing_mask = working[["close", "adj_close"]].isna().any(axis=1)
+    working["_has_prices"] = working[["close", "adj_close"]].notna().all(axis=1)
+    working["_invalid_close"] = working["close"].notna() & (working["close"] <= 0)
+    working["_invalid_adj"] = working["adj_close"].notna() & (working["adj_close"] <= 0)
+    working["_valid_date"] = working["date"].where(working["_has_prices"])
+
+    missing_mask = ~working["_has_prices"]
     missing_rows = int(missing_mask.sum())
-    working = working.loc[~missing_mask].reset_index(drop=True)
     if stats_out is not None:
         stats_out["missing_price_rows"] = missing_rows
+        stats_out["duplicate_rows_removed"] = duplicate_rows_removed
+        stats_out["duplicate_conflicts"] = duplicate_conflicts
 
     threshold = pd.Timestamp(min_start_date) if min_start_date is not None else None
     if working.empty:
@@ -105,8 +129,10 @@ def clean_prices(
             columns=[
                 "ticker",
                 "rows",
+                "valid_rows",
                 "first_date",
                 "last_date",
+                "valid_first_date",
                 "invalid_prices",
                 "invalid_adj",
             ]
@@ -116,10 +142,12 @@ def clean_prices(
             working.groupby("ticker", observed=True)
             .agg(
                 rows=("date", "size"),
+                valid_rows=("_has_prices", "sum"),
                 first_date=("date", "min"),
                 last_date=("date", "max"),
-                invalid_prices=("close", lambda values: int((values <= 0).sum())),
-                invalid_adj=("adj_close", lambda values: int((values <= 0).sum())),
+                valid_first_date=("_valid_date", "min"),
+                invalid_prices=("_invalid_close", "sum"),
+                invalid_adj=("_invalid_adj", "sum"),
             )
             .reset_index()
         )
@@ -128,9 +156,12 @@ def clean_prices(
     kept: list[str] = []
     for row in stats.itertuples(index=False):
         reason: str | None = None
-        if row.rows < min_history_days:
+        valid_rows = int(row.valid_rows)
+        if valid_rows == 0:
+            reason = "missing_prices"
+        elif valid_rows < min_history_days:
             reason = "insufficient_history"
-        elif threshold is not None and row.first_date > threshold:
+        elif threshold is not None and pd.Timestamp(row.valid_first_date) > threshold:
             reason = "late_listing"
         elif row.invalid_prices or row.invalid_adj:
             reason = "invalid_prices"
@@ -149,8 +180,9 @@ def clean_prices(
             )
         )
 
-    clean = working[working["ticker"].isin(kept)].copy()
-    clean = clean.sort_values(["ticker", "date"]).reset_index(drop=True)
+    valid = working.loc[working["_has_prices"]]
+    clean = valid.loc[valid["ticker"].isin(kept), list(PRICE_COLUMNS)].copy()
+    clean = clean.sort_values(["ticker", "date"], kind="mergesort").reset_index(drop=True)
 
     if clean.empty:
         clean["return_outlier"] = pd.Series(dtype=bool)

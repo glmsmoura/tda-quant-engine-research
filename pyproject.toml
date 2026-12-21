@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "tda-engine"
 version = "0.1.0"
 description = "Topological Data Analysis engine for market regime and crash early-warning research."
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.24",
     "pandas>=2.0",
@@ -27,7 +27,7 @@ dev = [
     "hypothesis>=6.0",
     "ruff>=0.6",
     "mypy>=1.10",
-    "tomli>=2.0; python_version < '3.11'",
+    "packaging>=24.0",
 ]
 
 [project.scripts]
@@ -55,13 +55,13 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.11"
 ignore_missing_imports = true
 disallow_untyped_defs = true
 warn_unused_ignores = true
