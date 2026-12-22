@@ -52,7 +52,8 @@ Project references:
 1. **Time-delay embedding:** Takens' theorem maps a one-dimensional return
    series into a point cloud in `R^d` using delay `tau`.
 2. **Persistent homology:** Vietoris-Rips filtrations track birth and death of
-   connected components (H0) and loops (H1); H2 is secondary pending benchmark.
+   connected components (H0) and loops (H1); H2 is `secondary_only` per the
+   recorded benchmark and stays outside the primary feature block.
 3. **Feature extraction:** persistence landscapes, persistent entropy, Betti
    curves, diagram geometry and homological derivatives between consecutive
    windows.
@@ -63,11 +64,12 @@ Project references:
 ## Technical Stack
 
 - **Language:** Python 3.11+
-- **TDA backend:** `ripser` with `persim` utilities; `giotto-tda` is not a
-  project dependency.
+- **TDA backend:** `ripser` is the active backend; `persim` is pinned for
+  planned P1.3 distance/vectorization utilities but is not yet used by
+  production code; `giotto-tda` is not a project dependency.
 - **Data handling:** `pandas`, `numpy`, `pyarrow`
-- **Modeling/evaluation:** `scikit-learn`, custom walk-forward and bootstrap
-  utilities
+- **Modeling/evaluation:** `scikit-learn` is pinned; walk-forward and bootstrap
+  evaluation utilities are pending P1.7 (not in the current tree).
 - **Testing:** `pytest`, `hypothesis`, `ruff`
 - **Visualization:** `matplotlib` for diagnostics only
 

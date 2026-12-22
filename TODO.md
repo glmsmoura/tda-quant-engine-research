@@ -135,7 +135,9 @@ TDA results. Full details, tests and acceptance criteria are in
 - [ ] Moving-block bootstrap for pooled metric differences.
 - [ ] Shuffled-k-fold leakage control versus purged walk-forward.
 - [ ] N0/N1 null calibration and P1/P2 planted-signal power scenarios.
-- [ ] Runtime/memory benchmark and recorded H2 decision.
+- [ ] Full Phase 1 runtime/memory benchmark for features and vectorizations;
+  the H2 backend decision is already recorded as `secondary_only` in
+  `reports/phase1_benchmark.json` (see P1.2).
 
 ### P1.8 — Reports and review
 

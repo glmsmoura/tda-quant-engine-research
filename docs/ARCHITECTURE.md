@@ -195,18 +195,24 @@ combination.
 
 Reports written under `config.paths.reports`:
 
-- `data_quality.json` — provenance, data policy and flags, both validation
-  reports, row counts, exclusions by reason, index summary, label summary;
+- `data_quality.json` — full `provenance` block (the only report with one),
+  data policy and flags, both validation reports, row counts, exclusions by
+  reason, index summary, label summary;
 - `exclusions.csv` — one row per excluded ticker (`ticker, reason, rows,
   first_date, last_date`);
 - `event_rates.csv` — config-driven sensitivity grid;
-- `phase0_summary.md` — human-readable summary and provenance block.
+- `phase0_summary.md` — human-readable summary with a partial provenance
+  section (no `manifest_path`).
 
-Provenance records `manifest_path` relative to the project root (POSIX
-format), `manifest_sha256`, base `git_commit`, `command` and `generated_at`
-(UTC). `git_commit` is the `HEAD` at generation time, i.e. the base commit
-before the commit that adds or updates a report; reports are not promised to
-be byte-for-byte reproducible across regenerations.
+The CSV reports have no provenance block. `reports/phase1_benchmark.json` is
+written separately by `scripts/benchmark_topology.py` and has no provenance
+block.
+
+The `data_quality.json` provenance records `manifest_path` relative to the
+project root (POSIX format), `manifest_sha256`, base `git_commit`, `command`
+and `generated_at` (UTC). `git_commit` is the `HEAD` at generation time, i.e.
+the base commit before the commit that adds or updates a report; reports are
+not promised to be byte-for-byte reproducible across regenerations.
 
 ### 3.7 Immutability and filesystem safety
 
@@ -215,8 +221,10 @@ raises `ValueError` when the target equals or lives below the immutable root,
 including through symlinks. The pipeline calls it for every Phase 0 output
 (`prices_clean`, `earnings_clean_parquet`, `labels_parquet`, `reports`) with
 `config.paths.data_raw` as forbidden root before creating directories or
-opening files. `data/raw/` is never modified; a test verifies raw files remain
-byte-identical after the pipeline runs.
+opening files. The Phase 0 pipeline never modifies `data/raw/`; a test
+verifies raw files remain byte-identical after the pipeline runs. Acquisition
+commands such as `tda-fetch-ohlcv` refresh their configured raw/external
+outputs from source instead of editing inputs by hand.
 
 `build_manifest` records for each file in `config/paths.yaml` under `files`
 (except the manifest itself): relative `path`, `exists`, `rows`, `columns`,

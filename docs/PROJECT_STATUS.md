@@ -13,8 +13,11 @@ Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 This document is the factual snapshot of what exists and what has been proven
 at the code baseline above. **No market TDA feature has been computed or
 interpreted**; Phase 2/3 remain blocked until all Phase 1 exit gates pass.
-The documentation tests added after this snapshot are not included in the
-test counts below; run `python -m pytest --collect-only -q` for the current
+Documentation and hygiene tests added after this code baseline (starting in
+commit `ff8d8eb`, with documentation-contract checks extended alongside this
+update) are not included in the test or formatted-file counts below. The
+`ff8d8eb` docs baseline collected 211 tests and `ruff format --check .`
+reported 69 files; run `python -m pytest --collect-only -q` for the current
 count.
 
 ## 1. Phase progress and exit gates
@@ -68,7 +71,12 @@ From `reports/data_quality.json`, `reports/phase0_summary.md` and
 | Missing-price rows dropped | 0 |
 | Duplicate rows removed / conflicts | 0 / 0 |
 | Price validation | ok=true, 0 errors, 3 warnings (OHLC inconsistency 18, return outliers 270, adjustment discontinuities 7 on raw rows) and 2 infos (short history 31, dataset summary 3,123,362 rows) |
-| Earnings validation | ok=true, 0 errors, 2 warnings (unknown session 2, filing before announcement 2) and 5 infos (duplicate ticker date 976, duplicate CIK date 976, uncertain dates 3,605, summary 65,730 rows) |
+| Earnings validation | ok=true, 0 errors, 2 warnings (unknown session 2, filing before announcement 2) and 4 infos (duplicate ticker date 976, duplicate CIK date 976, uncertain dates 3,605, summary 65,730 rows) |
+
+Raw validation runs before ticker exclusions: the 270 `return_outlier` flags
+include 6 rows from tickers later excluded by `insufficient_history`, so the
+cleaned panel retains 264 flagged `return_outlier` rows. The earnings
+validation reports 4 infos and 2 warnings on the 65,730 cleaned-CSV rows.
 
 Event-rate sensitivity grid (`reports/event_rates.csv`):
 
@@ -167,8 +175,11 @@ invariant test or structured hygiene check.
   `data/external/` and `data/metadata/` are local; only `data/manifest.json`
   and `data/README.md` are tracked. The pipeline is `write=False`-safe for
   audits and `make_data_manifest.py --check` verifies the snapshot.
-- **Tests requiring local data skip cleanly:** the two `integration` tests
-  were verified locally against the snapshot and skip when it is absent.
+- **Integration checks and local data:** `test_configured_paths_point_to_existing_inputs`
+  requires the local data snapshot and skips when it is absent; the
+  `test_committed_reports_provenance_is_relative_and_matches_manifest` check
+  uses only tracked files (`reports/data_quality.json`, `data/manifest.json`)
+  and skips only if they are absent.
 
 ## 7. Reproduction commands
 

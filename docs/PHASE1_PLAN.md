@@ -181,14 +181,15 @@ schema JSON during P1.2/P1.5.
 - Validation: `0 <= birth <= death` (within float tolerance), finite values
   after convention handling, non-empty dims restricted to requested values.
 - `ripser` returns H0 essential bars with infinite death. **Fixed convention:**
-  cap essential H0 death at the maximum finite finite-bar death in that H0
-  diagram (if none, at the point-cloud diameter). Record essential counts in
-  metadata; never silently mix raw and capped diagrams.
-- H1/H2 with truncated filtration: in Phase 1 we run ripser with a threshold
-  equal to the point-cloud diameter (full finite complex for Euclidean points)
-  so H1/H2 bars are finite; if a backend ever returns an infinite death, mark
-  the diagram `truncated=True` and emit a documented NaN for descriptors that
-  require finite lifetime rather than inventing a cap.
+  cap essential H0 death at the maximum finite-bar H0 death in that diagram
+  (or at the filtration `threshold`, whose default is the point-cloud diameter,
+  when no finite H0 bar exists). Record essential counts in metadata; never
+  silently mix raw and capped diagrams.
+- H1/H2 with truncated filtration: in Phase 1 we run ripser with a filtration
+  `threshold` (default equal to the point-cloud diameter, the full finite
+  complex for Euclidean points) so H1/H2 bars are finite; if a backend returns
+  a non-finite H1/H2 death, cap it at `threshold` and set `truncated=True`
+  rather than emitting NaN or leaving an infinite lifetime.
 - Empty diagram is valid: all finite norms/counts are `0.0`; distances to empty
   follow the standard diagonal matching convention; entropy is `0.0`.
 - Descriptor formulas:

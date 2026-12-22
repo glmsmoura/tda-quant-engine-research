@@ -1,9 +1,10 @@
 # Testing Guide
 
-Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`). The suite is the
-primary enforcement mechanism for the project's invariants: test-first
-development, causal features, oracle-checked topology, documented data
-cleaning and repository hygiene. Related documents:
+Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`; documentation and
+hygiene tests added from `ff8d8eb` onward). The suite is the primary
+enforcement mechanism for the project's invariants: test-first development,
+causal features, oracle-checked topology, documented data cleaning and
+repository hygiene. Related documents:
 [README.md](../README.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [PROJECT_STATUS.md](PROJECT_STATUS.md), [PHASE1_PLAN.md](PHASE1_PLAN.md).
 
@@ -19,13 +20,14 @@ cleaning and repository hygiene. Related documents:
   with known topology and closed-form expectations (see
   [PHASE1_PLAN.md](PHASE1_PLAN.md) Section 6).
 - **No data snapshot required for unit tests:** unit tests use synthetic
-  fixtures; only `integration`-marked tests inspect local inputs and they skip
-  cleanly when the snapshot is absent.
+  fixtures; the `integration`-marked config check inspects local inputs and
+  skips cleanly when the snapshot is absent, while the integration provenance
+  check uses only tracked files.
 
 ## 2. Running the suite
 
 ```bash
-# Full suite (includes integration tests; they skip if local snapshot is absent)
+# Full suite (includes integration tests; the config check skips if local data is absent)
 python -m pytest -q
 
 # Unit suite only (no local data snapshot)
@@ -53,7 +55,8 @@ bash scripts/check.sh
 - `filterwarnings = ["error::FutureWarning"]` — pandas/numpy future
   warnings fail tests.
 - Registered markers:
-  - `integration`: requires the local data snapshot on disk;
+  - `integration`: requires the local data snapshot or tracked report files on
+    disk;
   - `slow`: long-running calibration or power tests;
   - `benchmark`: runtime and memory benchmark tests.
   Only `integration` is applied to tests today; `slow` and `benchmark` are
@@ -71,9 +74,11 @@ Two tests are marked `integration`:
   `manifest_path` and a `manifest_sha256` matching `data/manifest.json`;
   skips only if those tracked files are absent.
 
-Both pass on a clean checkout when the tracked files exist (the provenance
-test uses only tracked files); the full suite is therefore safe to run in CI
-without large data.
+The config-path check skips when the local snapshot is absent, while the
+provenance check uses only tracked files (`reports/data_quality.json` and
+`data/manifest.json`) and skips only if those files are absent. The full suite
+is therefore safe to run in CI without large data: in a checkout without the
+local snapshot, the integration selection reports 1 passed and 1 skipped.
 
 ## 3. CI workflow
 

@@ -8,8 +8,10 @@ from pathlib import Path
 def ensure_not_within(path: Path | str, forbidden_root: Path | str, *, label: str) -> Path:
     """Reject any output path located inside an immutable directory.
 
-    ``data/raw/`` is immutable by project contract; all writers call this guard
-    before creating directories or opening files.
+    The Phase 0 pipeline calls this guard before creating directories or
+    opening files so derived outputs never overwrite immutable raw inputs.
+    Acquisition commands such as ``tda-fetch-ohlcv`` refresh their configured
+    outputs from source rather than being routed through this guard.
     """
     resolved = Path(path).resolve()
     forbidden = Path(forbidden_root).resolve()
