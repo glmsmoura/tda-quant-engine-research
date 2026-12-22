@@ -9,24 +9,38 @@ is deliberately falsifiable and may be rejected.
 
 ## Current Status
 
+Status snapshot 2026-12-22, code baseline commit `a8f5f4d`
+(protocol version `1.0.1`); full evidence in
+[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+
 - **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels, walk-forward splits with purge/embargo, baseline
   volatility features, reports and tests.
-- **Phase 1 (active):** build and validate the topological feature engine on
-  synthetic ground truth, freeze the causal feature contract and baselines,
-  calibrate null/planted-signal behavior, and pass the exit gates before any
-  market TDA result is computed.
+- **Phase 1 (active):** P1.0 (governance, dependencies, config) and P1.2
+  (persistence backend and diagram contract) are complete; P1.1 is partial
+  (manifolds and dynamical systems done; market-like null generators and
+  surrogates pending); P1.3–P1.8 are pending. Gate G1 passes locally with the
+  first hosted GitHub Actions run pending remote push; G2–G8 remain open.
+  The H2 benchmark decision is `secondary_only`. No market TDA result has been
+  computed or interpreted.
 - **Phase 2/3 (later):** market feature generation, purged walk-forward
   evaluation, negative controls, episode lead/lag diagnostics and final report.
 
 Project references:
 
+- [README.md](README.md) — overview, quickstart, CLI reference and doc index.
 - [TODO.md](TODO.md) — phase roadmap, active work packages and exit gates.
 - [AGENTS.md](AGENTS.md) — role definitions and interaction protocol.
 - [docs/ANALYSIS_PLAN.md](docs/ANALYSIS_PLAN.md) — pre-registered hypothesis,
   metrics, baselines, splits, episodes and decision rules.
 - [docs/PHASE1_PLAN.md](docs/PHASE1_PLAN.md) — active engineering and
   validation plan.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module map, data flow,
+  contracts, configuration and CLI reference.
+- [docs/TESTING.md](docs/TESTING.md) — test commands, markers, CI workflow and
+  per-file test map.
+- [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) — status snapshot, quality
+  evidence, Phase 0 numbers, H2 decision and R01–R36 audit register.
 - [docs/INSPIRATIONS.md](docs/INSPIRATIONS.md) — related-work survey and design
   lessons.
 - [docs/DATA.md](docs/DATA.md) — data layout and provenance.

@@ -1,0 +1,201 @@
+# Project Status Snapshot
+
+Snapshot date: 2026-12-22
+Code baseline: commit `a8f5f4d` (`fix: warn on stale OHLCV output and trim fetch pacing`)
+Protocol version: `1.0.1`
+Phases: Phase 0 complete; Phase 1 active (P1.0 and P1.2 complete, P1.1 partial,
+P1.3–P1.8 pending)
+Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
+[TODO.md](../TODO.md), [ARCHITECTURE.md](ARCHITECTURE.md),
+[TESTING.md](TESTING.md), [DATA.md](DATA.md),
+[ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [PHASE1_PLAN.md](PHASE1_PLAN.md).
+
+This document is the factual snapshot of what exists and what has been proven
+at the code baseline above. **No market TDA feature has been computed or
+interpreted**; Phase 2/3 remain blocked until all Phase 1 exit gates pass.
+The documentation tests added after this snapshot are not included in the
+test counts below; run `python -m pytest --collect-only -q` for the current
+count.
+
+## 1. Phase progress and exit gates
+
+| Item | Status | Notes |
+|---|---|---|
+| Phase 0 — data foundation | Complete | Cleaning, earnings alignment, labels, splits, volatility baseline, reports, manifest, leakage tests. |
+| P1.0 — governance, dependencies, config | Complete | Python >= 3.11; exact `requirements.txt` pins; typed config with schema validation; ruff/format/mypy/pytest gates; CI workflow and `scripts/check.sh`. |
+| P1.1 — synthetic lab | Partial | Manifolds (`synthetic/manifolds.py`) and dynamical systems (`synthetic/dynamics.py`) complete. Remaining: market-like null generators (i.i.d., GARCH-t, volatility-only/topology-only planted signals with forward-drawdown labels) and surrogates (phase randomization, IAAFT, block bootstrap, GARCH-t). |
+| P1.2 — persistence backend | Complete | `PersistenceDiagram` contract, `ripser` wrapper, H0 essential cap, H1 truncation convention, oracle/invariance tests, H2 sphere/torus oracles and benchmark decision. |
+| P1.3 — vectorizations and distances | Pending | Not implemented. |
+| P1.4 — Takens embedding and diagnostics | Pending | Not implemented. |
+| P1.5 — topological feature contract | Pending | Schema `reports/phase1_feature_schema.json` not exported yet. |
+| P1.6 — baseline and CSD contract | Pending | Not implemented. |
+| P1.7 — calibration, controls, benchmark | Pending | Not implemented. |
+| P1.8 — reports and review | Pending | Not implemented. |
+| G1 — repository/dependency hygiene | Passed locally | Python >= 3.11, pinned requirements, mypy/ruff/pytest green, manifest check OK. First GitHub Actions run pending initial remote push. |
+| G2–G8 — topology, embedding, contract, baselines, calibration, runtime, review | Pending | G8 is the three-role review and Phase 1 report sign-off. |
+
+## 2. Quality gate evidence at the baseline
+
+Verified locally at commit `a8f5f4d`:
+
+| Gate | Result |
+|---|---|
+| `python -m pytest -q` | 205 passed (2 integration tests included; 1 benign pytest deprecation warning from a third-party plugin) |
+| `python -m pytest -q -m "not integration"` | 203 passed, 2 deselected |
+| `ruff check .` | All checks passed |
+| `ruff format --check .` | 65 files already formatted |
+| `mypy src` | Success: no issues found in 27 source files |
+| `python -m pip check` | No broken requirements |
+| Installed pins vs `requirements.txt` | Exact match (numpy 1.26.4, pandas 3.0.6, scipy 1.17.1, scikit-learn 1.3.2, pyarrow 25.0.1, PyYAML 6.0.3, yfinance 1.8.0, tqdm 4.69.1, ripser 0.7.1, persim 0.4.3, matplotlib 3.11.2, pytest 9.2.0, hypothesis 6.177.1, ruff 0.17.8, mypy 2.5.0, packaging 25.0) |
+| `python scripts/make_data_manifest.py --check` | Manifest check OK (exit 0) |
+| `bash scripts/check.sh` | Green end to end |
+
+## 3. Phase 0 data snapshot
+
+From `reports/data_quality.json`, `reports/phase0_summary.md` and
+`data/manifest.json`:
+
+| Metric | Value |
+|---|---|
+| Clean price rows (`prices_clean.parquet`) | 3,119,743 |
+| Clean earnings rows (`earnings_clean.parquet`) | 64,754 |
+| Excluded tickers | 31 (all `insufficient_history`) |
+| Raw/processed reconciliation | 65,730 raw earnings rows → 64,754 clean parquet rows (976 duplicate filings collapsed); 3,123,362 raw price rows → 3,119,743 clean rows; 194 download-failed tickers (metadata) vs 31 cleaning exclusions — see [DATA.md](DATA.md) |
+| Index | ^GSPC, 6,030 observations, 2003-01-02 to 2026-12-18 |
+| Primary label (H=20, delta=7%) | Event rate 8.75% (8.752%), 526 events among 6,010 valid rows |
+| Return outlier flags kept | 264 (threshold 0.5) |
+| Adjustment-ratio discontinuity flags kept | 7 (threshold 0.5) |
+| Missing-price rows dropped | 0 |
+| Duplicate rows removed / conflicts | 0 / 0 |
+| Price validation | ok=true, 0 errors, 3 warnings (OHLC inconsistency 18, return outliers 270, adjustment discontinuities 7 on raw rows) and 2 infos (short history 31, dataset summary 3,123,362 rows) |
+| Earnings validation | ok=true, 0 errors, 2 warnings (unknown session 2, filing before announcement 2) and 5 infos (duplicate ticker date 976, duplicate CIK date 976, uncertain dates 3,605, summary 65,730 rows) |
+
+Event-rate sensitivity grid (`reports/event_rates.csv`):
+
+| Horizon | Threshold | Event rate | Events | Valid |
+|---|---|---|---|---|
+| 10 | 0.05 | 7.82% | 471 | 6,020 |
+| 10 | 0.07 | 3.62% | 218 | 6,020 |
+| 10 | 0.10 | 1.79% | 108 | 6,020 |
+| 20 | 0.05 | 15.59% | 937 | 6,010 |
+| 20 | 0.07 | 8.75% | 526 | 6,010 |
+| 20 | 0.10 | 3.86% | 232 | 6,010 |
+
+Report provenance (`reports/data_quality.json`): `manifest_path` =
+`data/manifest.json` (relative), `manifest_sha256` =
+`8a5e7a9570755a94c3cca38dd986c21067a881f36b996a53ff0342758ca54e4f`, base
+`git_commit` = `e6ada1289a9430759685b4633d66fc76be1edc92`, `command` =
+`build_dataset.py`, `generated_at` = `2026-12-21T20:50:13+00:00`.
+`git_commit` and `generated_at` are informational snapshots; see
+[DATA.md](DATA.md) for the regeneration policy.
+
+## 4. Phase 1 benchmark and H2 decision
+
+From `reports/phase1_benchmark.json` (produced by
+`scripts/benchmark_topology.py`):
+
+- `h2_decision`: `secondary_only`
+- `h2_oracles_passed`: `true` (sphere n=64 and torus 12×12 H2 oracles pass)
+- `budget_seconds_per_case`: 5.0
+- Timings (seconds): `sphere_n64_maxdim1` 0.002057,
+  `sphere_n64_maxdim2` 0.012847, `torus_12x12_maxdim1` 0.010157,
+  `torus_12x12_maxdim2` 0.15917
+- Recorded environment: Python 3.12.0, ripser 0.7.1, persim 0.4.3
+
+H2 is therefore supported by the backend and oracles but stays out of the
+primary feature block (secondary/exploratory only).
+
+## 5. Audit register R01–R36
+
+The risk audit was closed in commits `e6ada12` (R01–R30), `9dce4c2`
+(R31–R36) and `a8f5f4d` (follow-up fetch hygiene). Every item has an
+invariant test or structured hygiene check.
+
+| ID | Issue | Resolution | Protecting tests |
+|---|---|---|---|
+| R01 | Protocol/config drift (`stride=10` vs frozen daily stride) | `stride: 1` primary with `stride_sensitivity: [5, 10]`; config matches ANALYSIS_PLAN | `test_config.py` |
+| R02 | Index built from `close` instead of `adj_close` | `build_index_level` uses configured `price_field` (`adj_close`) with explicit `close` fallback | `test_pipeline.py` |
+| R03 | Positional label assembly misaligned with market dates | Label frame assembled by date index (`pd.concat(axis=1)`) | `test_pipeline.py` |
+| R04 | Hardcoded event-rate grid | Grid derived from `LabelConfig` primary + sensitivity values | `test_config.py`, `test_pipeline.py` |
+| R05 | Non-finite H1/H2 deaths mishandled | Non-finite deaths capped at filtration `thresh`; `truncated=True` recorded | `topology/test_backend.py` |
+| R06 | `from_triples` accepted non-finite/non-integer rows | Finite values and integer homology dimensions enforced | `topology/test_diagrams.py` |
+| R07 | Essential H0 bars not tracked/validated | Essential H0 capped and counted; `0 <= count <= H0 bars`; only H0 slice preserves count | `topology/test_backend.py`, `topology/test_diagrams.py` |
+| R08 | Zero-persistence bars in descriptor views | Frozen `positive_bars(min_lifetime=0.0)` excludes zero-persistence bars | `topology/test_diagrams.py` |
+| R09 | Config test coupled to local data snapshot | Test marked `integration` and skips cleanly when snapshot absent | `test_config.py` |
+| R10 | Missing automated CI | GitHub Actions workflow (Python 3.11/3.12) and local `scripts/check.sh` | `test_project_hygiene.py` |
+| R11 | Dependency drift between pyproject/requirements | Single pinned `requirements.txt`; structured agreement/pin test | `test_phase1_packaging.py` |
+| R12 | Static typing not enforced | Strict mypy config on `src`, clean at baseline | `test_phase1_packaging.py`, `scripts/check.sh` |
+| R13 | Legacy root scripts remained | Removed; console entry points in `tda_engine.cli` registered in pyproject | `test_project_hygiene.py`, `test_cli.py` |
+| R14 | Scripts mutated `sys.path` | Thin wrappers import package entry points; no `sys.path` edits | `test_project_hygiene.py` |
+| R15 | `pct_change` could forward-fill NaN | All calls use `fill_method=None` | `test_validate.py`, `test_volatility.py` |
+| R16 | Anomaly flags had no explicit downstream policy | `apply_anomaly_policy` (`keep_flagged` default / `exclude`), flags recorded in reports | `test_clean.py`, `test_pipeline.py` |
+| R17 | A single NaN row excluded whole ticker | Per-row NaN drop (`missing_price_rows`), ticker kept if valid rows remain | `test_clean.py` |
+| R18 | Config schema accepted invalid values | Type/range validation for all parameter sections and required paths | `test_config.py` |
+| R19 | Reports lacked reproducible provenance | Provenance block with relative manifest path, hash, commit, command, timestamp | `test_pipeline.py`, `test_project_hygiene.py` |
+| R20 | Manifest had no verification mode | `check_manifest` / `--check` verifies hash, size/shape and existence | `test_manifest.py` |
+| R21 | Reports path hardcoded | `paths.reports` configured in `paths.yaml` and used by pipeline | `test_pipeline.py` |
+| R22 | No guard against writing into `data/raw/` | `ensure_not_within` called for all Phase 0 outputs; raw files verified byte-identical | `test_pipeline.py` |
+| R23 | Governance contradiction on protocol version/change control | `protocol_version: "1.0.1"` and dated changelog entry in ANALYSIS_PLAN | `test_config.py` |
+| R24 | `pairwise_diameter` allocated n×n×d tensor | `scipy.spatial.distance.pdist` used instead | `topology/test_backend.py` |
+| R25 | H2 untested/undecided | Sphere/torus H2 oracle tests; benchmark decision `secondary_only` recorded | `topology/test_backend.py`, `test_project_hygiene.py` |
+| R26 | Market fetch silently skipped missing symbols / no retry | Retry with backoff; missing requested symbols raise `RuntimeError`; `end` documented exclusive | `test_io.py` |
+| R27 | `.gitignore` typos and missing data README | Cleaned `.gitignore` (`.hypothesis/` added); `data/README.md` added | `test_project_hygiene.py` |
+| R28 | Realized-volatility edge validation missing | `min_periods` validated (`1 <= min_periods <= window`) and tested | `test_volatility.py` |
+| R29 | Packaging/docs drift (Python floor, tooling targets, pins) | pyproject, Python >= 3.11 floor, tool targets and docs aligned; structured packaging tests | `test_phase1_packaging.py`, docs hygiene tests |
+| R30 | Typing/frozen contract details | Frozen `Phase0Result`, typed config/pipeline, `Exclusion` timestamps | `test_pipeline.py`, `test_clean.py` (full report immutability completed in R36) |
+| R31 | All-NaN ticker disappeared without exclusion record | Stats computed before NaN drop; `missing_prices` precedence recorded in exclusions; empty clean frame keeps flag columns | `test_clean.py` |
+| R32 | Extracted fetch/raw modules untested and unhardened | Unit tests for `earnings_raw`/`ohlcv_fetch`/CLI; retry/backoff, logging, failed-ticker CSV, stale-parquet warning, pause only between batches | `test_earnings_raw.py`, `test_ohlcv_fetch.py`, `test_cli.py` |
+| R33 | CI never validated pinned environment; pins require Python >= 3.11 | Python >= 3.11 across pyproject/CI/docs; CI installs `requirements.txt`, editable dev, `pip check`; `packaging` explicit dev pin | `test_phase1_packaging.py`, `test_project_hygiene.py` |
+| R34 | Hygiene tests weaker than names (loose count, missing entry point) | TODO has no hardcoded count; entry points derived from pyproject including `tda-fetch-ohlcv` | `test_project_hygiene.py` |
+| R35 | Absolute manifest provenance path and stale DATA.md documentation | Relative POSIX `manifest_path`; provenance regeneration documented; DATA.md includes Phase 1 artifacts/commands and snapshot reconciliation | `test_pipeline.py`, `test_project_hygiene.py` |
+| R36 | Partial `ValidationReport` immutability, silent duplicates, misplaced TODO item | `issues` tuple and functional `add()`; duplicate removed/conflict stats in reports; TODO feature contract moved to P1.5 | `test_validate.py`, `test_clean.py`, `test_project_hygiene.py` |
+| Follow-up (`a8f5f4d`) | Residual fetch details: stale parquet, dead branch, trailing sleep | Stale output warning; unreachable empty branch removed; pause only between batches; G1 wording notes pending remote push | `test_ohlcv_fetch.py` |
+
+## 6. Known limitations and operational notes
+
+- **Phase 1 incomplete:** P1.1 market-like nulls/surrogates and P1.3–P1.8 are
+  not implemented; no embedding, vectorization, feature schema, baseline/CSD
+  contract, calibration lab or Phase 1 report exists yet.
+- **CI hosted run pending:** no `git remote` is configured, so GitHub Actions
+  has not executed yet; all gates are verified locally with the same commands.
+- **H2 is secondary only:** benchmark supports H2 correctness but the primary
+  contract remains the two-feature H1 block in ANALYSIS_PLAN §4.
+- **Report provenance is informational:** `git_commit` is the base commit
+  before the report commit and `generated_at` changes on regeneration; reports
+  are not byte-for-byte reproducible by design.
+- **Large data is not in Git:** `data/raw/`, `data/processed/`,
+  `data/external/` and `data/metadata/` are local; only `data/manifest.json`
+  and `data/README.md` are tracked. The pipeline is `write=False`-safe for
+  audits and `make_data_manifest.py --check` verifies the snapshot.
+- **Tests requiring local data skip cleanly:** the two `integration` tests
+  were verified locally against the snapshot and skip when it is absent.
+
+## 7. Reproduction commands
+
+```bash
+# Environment
+python -m pip install -r requirements.txt
+python -m pip install -e ".[dev]"
+python -m pip check
+
+# Quality gates
+bash scripts/check.sh
+
+# Audit the dataset in memory (no writes) and verify data integrity
+tda-build-dataset --no-write
+python scripts/make_data_manifest.py --check
+
+# Recompute the topology benchmark / H2 decision (writes report)
+python scripts/benchmark_topology.py
+```
+
+## 8. Next steps
+
+1. Complete P1.1: market-like null generators and surrogates with oracle
+   tests.
+2. Implement P1.3 (vectorizations, distances, closed-form oracles) and P1.4
+   (Takens embedding, AMI/FNN diagnostics, causal windows).
+3. Freeze the feature contract and baseline contract (P1.5–P1.6), then run
+   calibration/controls/benchmark (P1.7) and Phase 1 report/review (P1.8).
+4. Push to a GitHub remote to get the first hosted CI confirmation (G1 note)
+   and close G2–G8 before any Phase 2 market TDA work.

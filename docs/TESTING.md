@@ -1,0 +1,140 @@
+# Testing Guide
+
+Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`). The suite is the
+primary enforcement mechanism for the project's invariants: test-first
+development, causal features, oracle-checked topology, documented data
+cleaning and repository hygiene. Related documents:
+[README.md](../README.md), [ARCHITECTURE.md](ARCHITECTURE.md),
+[PROJECT_STATUS.md](PROJECT_STATUS.md), [PHASE1_PLAN.md](PHASE1_PLAN.md).
+
+## 1. Philosophy and workflow
+
+- **Test-first always:** before changing behavior, write or update the test
+  that encodes the intended invariant, run it to observe the expected failure,
+  implement the change, then run the full suite and lint. Never leave the
+  suite red and never weaken an existing test to force a pass.
+- **Causality is tested:** truncation, future-poisoning and leakage checks
+  guard features and labels.
+- **Oracle first:** persistence primitives are validated against point clouds
+  with known topology and closed-form expectations (see
+  [PHASE1_PLAN.md](PHASE1_PLAN.md) Section 6).
+- **No data snapshot required for unit tests:** unit tests use synthetic
+  fixtures; only `integration`-marked tests inspect local inputs and they skip
+  cleanly when the snapshot is absent.
+
+## 2. Running the suite
+
+```bash
+# Full suite (includes integration tests; they skip if local snapshot is absent)
+python -m pytest -q
+
+# Unit suite only (no local data snapshot)
+python -m pytest -q -m "not integration"
+
+# A single file or test
+python -m pytest tests/test_pipeline.py -q
+
+# Complete local quality gate
+bash scripts/check.sh
+```
+
+`scripts/check.sh` runs, in order:
+
+1. `python -m pip check`
+2. `python -m ruff check .`
+3. `python -m ruff format --check .`
+4. `python -m mypy src`
+5. `python -m pytest -q -m "not integration"`
+6. `python -m pytest -q`
+
+### Pytest configuration (`pyproject.toml`)
+
+- `testpaths = ["tests"]`, `pythonpath = ["src"]`, `addopts = "-ra"`.
+- `filterwarnings = ["error::FutureWarning"]` — pandas/numpy future
+  warnings fail tests.
+- Registered markers:
+  - `integration`: requires the local data snapshot on disk;
+  - `slow`: long-running calibration or power tests;
+  - `benchmark`: runtime and memory benchmark tests.
+  Only `integration` is applied to tests today; `slow` and `benchmark` are
+  reserved for later Phase 1 work packages.
+
+### Integration tests
+
+Two tests are marked `integration`:
+
+- `tests/test_config.py::test_configured_paths_point_to_existing_inputs` —
+  verifies that configured paths resolve to real local files; calls
+  `pytest.skip` when the snapshot is missing.
+- `tests/test_project_hygiene.py::test_committed_reports_provenance_is_relative_and_matches_manifest`
+  — verifies the tracked `reports/data_quality.json` provenance has a relative
+  `manifest_path` and a `manifest_sha256` matching `data/manifest.json`;
+  skips only if those tracked files are absent.
+
+Both pass on a clean checkout when the tracked files exist (the provenance
+test uses only tracked files); the full suite is therefore safe to run in CI
+without large data.
+
+## 3. CI workflow
+
+`.github/workflows/ci.yml` runs on pushes to `master`/`main` and on pull
+requests, on `ubuntu-latest`, with a matrix of Python `3.11` and `3.12`:
+
+1. checkout and setup-python;
+2. upgrade pip and `python -m pip install -r requirements.txt`;
+3. `python -m pip install -e ".[dev]"`;
+4. `python -m pip check`;
+5. `ruff check .`;
+6. `ruff format --check .`;
+7. `mypy src`;
+8. `pytest -q -m "not integration"`;
+9. `pytest -q`.
+
+The workflow has not run on GitHub yet because no remote is configured; the
+first push will provide the first hosted confirmation. Local runs execute the
+same commands through `scripts/check.sh`.
+
+## 4. Fixtures and helpers
+
+- `tests/conftest.py` provides `make_prices` (synthetic business-day OHLCV
+  factory for one or more tickers) and `make_earnings` (earnings frame
+  factory), plus the `earnings_row` helper matching the 16-column source
+  schema.
+- `tests/fixtures/prices_tiny.csv` and `tests/fixtures/earnings_tiny.csv` are
+  small fixtures used by loader/alignment tests.
+
+## 5. Test suite map
+
+| File | Invariants protected |
+|---|---|
+| `test_clean.py` | Ticker inclusion/exclusion precedence (`missing_prices` → `insufficient_history` → `late_listing` → `invalid_prices`), inclusive `min_history_days` boundary, non-positive price rejection, deterministic sort and duplicate handling with conflict counts, independent return/ratio anomaly thresholds and `keep_flagged`/`exclude` policies, isolated NaN row drop without excluding a ticker, all-NaN ticker yields empty frame with flag columns, frozen input, exclusion timestamps. |
+| `test_cli.py` | `tda-extract-earnings` and `tda-fetch-ohlcv` success paths, output logging, `--help`, and documentation that `--end` is exclusive. |
+| `test_config.py` | Frozen protocol defaults (`stride=1`, `adj_close`, labels, splits, embedding), configured paths reporting, legacy YAML fallback defaults, missing/invalid path keys and invalid schema values rejected, optional integration check that configured inputs exist. |
+| `test_earnings.py` | `dedup_earnings` prefers original `8-K` over amendments, ties by earliest accepted, preserves `n_filings`; `effective_trading_date` session mapping (`before_open`/`during_session` same day, `after_close` next session, weekend roll-forward, unknown conservative) and missing trading days error. |
+| `test_earnings_raw.py` | Raw comment-prefixed CSV parser skips comments/short rows/invalid CIK rows, strips company quotes, writes all 16 columns; raises when no header exists. |
+| `test_io.py` | Price CSV/Parquet loading, sorting, filters, missing files/columns; earnings string identifiers/dates; multi-symbol and flat market-frame normalization, placeholder row removal, save/load roundtrip, missing explicit symbol error, transient download retry and retry exhaustion. |
+| `test_labels.py` | Forward drawdown V-shape math, binary labels, incomplete forward window is `NaN` not zero, label at `t` ignores prices after `t + horizon` (leakage), price inside window changes label, monotonic threshold property, invalid arguments rejected, duplicate/unsorted/negative levels rejected, Hypothesis property tests. |
+| `test_leakage.py` | Causal-checker meta-tests: causal features pass; centered rolling and shifted negative features are caught; constant path passes safely. |
+| `test_manifest.py` | Manifest records rows and columns, `--check` accepts matching files while ignoring timestamp, detects tampered content and missing manifest. |
+| `test_ohlcv_fetch.py` | `unique_tickers` strips/sorts/deduplicates; batch retry and missing-symbol failure CSV; empty response exhausting retries; exhausted failures mark batches failed; total failure with existing output warns and leaves parquet untouched; `pause_seconds` sleeps only between batches. |
+| `test_phase1_packaging.py` | Dependency sources agree and every requirement is `==` pinned; ripser/persim exact pins; project Python floor >= 3.11 satisfies all installed pinned distributions; mypy/ruff target 3.11; pytest markers registered; strict mypy flags enabled; topology dependencies importable with exact versions. |
+| `test_pipeline.py` | End-to-end Phase 0 writes processed files/reports; external index preferred; `--no-write` mode; index uses adjusted close with explicit close fallback; index-based label alignment with shuffled market dates; config-driven event-rate grid and all-NaN rate; provenance fields and relative `manifest_path`; custom reports directory; raw files left byte-identical; writes inside `raw` refused; anomaly policy/cleaning stats in reports (including duplicate stats); frozen `Phase0Result`. |
+| `test_project_hygiene.py` | CI workflow installs pinned requirements, checks `pip check`, supports Python 3.11/3.12 and runs all gates; `scripts/check.sh` documents pinned install and gates; legacy root scripts removed; scripts don't mutate `sys.path`; all console entry points resolve; clean `.gitignore` and `data/README.md`; `DATA.md` references existing commands and Phase 1 artifacts; TODO has no stale hardcoded test count and feature contract is in P1.5; H2 benchmark artifact recorded; integration provenance check; documentation pack exists/links, README covers entry points/docs, Phase 1 plan status is in progress, project status matches tracked reports, data docs reconcile snapshot numbers, architecture covers every module and this testing guide lists every suite. |
+| `test_splits.py` | Walk-forward folds ordered and non-overlapping, purge/embargo gap measured in trading days, expanding/rolling train starts, short/empty dates yield no folds, invalid parameters raise. |
+| `test_validate.py` | Price validation errors (missing column, critical NaN, duplicate ticker/date, non-positive prices) and warnings/infos (weekend rows, short history, return outliers, adjustment discontinuity, OHLC violations, unsorted rows); earnings validation warnings/infos; NaN breaks return series without forward fill; thresholds independent; frozen report and functional `add()` that does not mutate original issues. |
+| `test_volatility.py` | Log/simple returns known values, realized volatility window math and annualization, zero volatility for constant returns, invalid inputs rejected, `simple_returns` does not forward-fill NaN, `min_periods` validated. |
+| `test_backend.py` (`tests/topology/`) | Topological oracles and properties: square H1 closed form, H0 essential cap, two-point H0 equals distance, triangle no H1, pentagon/circle/two circles H1 counts, clusters merge separation and no H1, translation/rotation invariance, scaling multiplies coordinates, deterministic output, pairwise diameter, identical points, invalid cloud/arguments errors, truncation caps H1 death at threshold and sets `truncated`, default oracles not truncated, sphere/torus H2 oracles, non-default Manhattan metric. |
+| `test_diagrams.py` (`tests/topology/`) | `PersistenceDiagram` empty/zero-size, `from_triples` sorting/validation and non-integer dim rejection, `for_dimension`, `finite()` clearing infinite deaths, invalid/mismatched inputs rejected, essential-H0 count invariants and metadata propagation (`finite`, `for_dimension`), `positive_bars` drops zero-persistence bars and zero-only diagrams become empty. |
+| `test_dynamics.py` (`tests/synthetic/`) | Periodic sine definition, seeded white noise calibration, AR(1) positive autocorrelation, non-stationary phi rejected, Lorenz/Rossler deterministic bounded/non-constant trajectories, parameter validation. |
+| `test_manifolds.py` (`tests/synthetic/`) | Geometry oracles for square corners, circle radius/spacing, polygon vertices, separated circles, figure-eight lobes, seeded Gaussian clusters, annulus band bounds, torus parameterization, sphere radius, uniform square bounds, noisy circle proximity, degenerate cloud, generator input validation. |
+
+## 6. Adding tests
+
+1. Identify the invariant (data policy, causality, oracle value, contract
+   validation, CLI behavior, documentation drift).
+2. Add the test first and run it to confirm the expected failure.
+3. Implement the smallest change that satisfies it.
+4. Run `bash scripts/check.sh`; keep the suite and quality gates green.
+5. If the test needs local data, mark it `@pytest.mark.integration` and skip
+   cleanly when the snapshot is absent; never require network access in
+   default unit tests.

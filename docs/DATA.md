@@ -4,10 +4,11 @@ Large data files are intentionally **not tracked by Git**. They live under `data
 and are documented here plus in `data/manifest.json` (SHA-256 checksums, byte sizes,
 row and column counts). See also [`data/README.md`](../data/README.md).
 
-Related project documents: [CONTEXT.md](../CONTEXT.md),
-[TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
+Related project documents: [README.md](../README.md),
+[CONTEXT.md](../CONTEXT.md), [TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
 [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
-[INSPIRATIONS.md](INSPIRATIONS.md).
+[ARCHITECTURE.md](ARCHITECTURE.md), [TESTING.md](TESTING.md),
+[PROJECT_STATUS.md](PROJECT_STATUS.md), [INSPIRATIONS.md](INSPIRATIONS.md).
 
 ## Layout
 
@@ -48,6 +49,39 @@ python -m pip install -e ".[dev]"
 python -m pip check
 ```
 
+## Snapshot reconciliation (raw → processed)
+
+Counts below are from `data/manifest.json` and
+`reports/data_quality.json` for the local snapshot documented in this
+repository's status report:
+
+| Manifest entry | Path | Rows × columns | Notes |
+|---|---|---|---|
+| `earnings_raw` | `data/raw/sp500_earnings_announcements.csv` | 65,730 × 16 | Immutable comment-prefixed raw CSV (header plus caveats). |
+| `earnings_clean` | `data/processed/cleaned_earnings_data.csv` | 65,730 × 16 | Parsed output of `tda-extract-earnings`; 808 companies. Same row count as raw because the manifest also counts only non-comment data rows (header excluded) and all snapshot data rows passed the parser filters. |
+| `prices_parquet` | `data/raw/quant500_ohlcv_2003_2026.parquet` | 3,123,362 × 8 | Raw Quant500 OHLCV panel: 614 tickers, 2003-01-02 → 2026-12-16. |
+| `failed_tickers` | `data/metadata/failed_tickers_yfinance.csv` | 194 × 1 | Yahoo Finance download failures (delisted/missing symbols). **Not** the same as cleaning exclusions: these tickers never entered the raw panel. |
+| `market_data` | `data/external/market_data.parquet` | 12,063 × 8 | External series: `^GSPC` 6,030 rows and `^VIX` 6,033 rows, 2003-01-02 → 2026-12-18. |
+| `prices_clean` | `data/processed/prices_clean.parquet` | 3,119,743 × 10 | Cleaned panel after dropping missing rows and excluding 31 tickers (all `insufficient_history`). Keeps 264 `return_outlier` and 7 `ratio_discontinuity` flags; 0 missing-price rows dropped; 0 duplicate rows removed and 0 conflicts. |
+| `earnings_clean_parquet` | `data/processed/earnings_clean.parquet` | 64,754 × 20 | Deduplicated/effective-trading-date aligned announcements; 976 duplicate `(cik, announcement_date)` filings collapsed from the 65,730 cleaned CSV rows. |
+| `labels_parquet` | `data/processed/labels.parquet` | 6,030 × 5 | Columns: `date`, `index_name`, `index_level`, `forward_drawdown`, `label`; `^GSPC` 2003-01-02 → 2026-12-18; event rate 8.75% (526 events / 6,010 valid rows). |
+
+Why the numbers differ:
+
+- **Raw earnings vs processed parquet:** `65,730` cleaned CSV rows collapse to
+  `64,754` rows after `dedup_earnings` collapses multiple filings sharing
+  `(cik, announcement_date)` (976 rows); `effective_trading_date` then maps
+  each announcement to a trading session.
+- **Raw prices vs clean prices:** `3,123,362` raw rows drop to `3,119,743`
+  clean rows because 31 tickers with fewer than 500 sessions are excluded as
+  `insufficient_history` (3,619 excluded rows, matching the difference; see
+  `reports/exclusions.csv` and `reports/data_quality.json`). No missing-price
+  rows were dropped and no duplicate rows were removed in this snapshot.
+- **Failed tickers vs excluded tickers:** `194` tickers failed to download
+  from Yahoo Finance and never entered the raw panel; `31` tickers were
+  present in the raw panel but excluded by cleaning rules. The analyses use
+  the 583 remaining tickers plus `^GSPC`/`^VIX`.
+
 ## Sources
 
 | File | Source | Notes |
@@ -55,7 +89,11 @@ python -m pip check
 | `sp500_earnings_announcements.csv` | quant500.com / SEC EDGAR 8-K item 2.02 | Original file with header caveats; do not edit |
 | `cleaned_earnings_data.csv` | `tda-extract-earnings` | 65,730 filings, 808 companies, 2003-04-25 → 2026-12-16 |
 | `quant500_ohlcv_2003_2026.parquet` | yfinance via `tda-fetch-ohlcv` | 3,123,362 rows, 614 tickers, 2003-01-02 → 2026-12-16 |
-| `failed_tickers_yfinance.csv` | `tda-fetch-ohlcv` | 194 delisted/missing tickers |
+| `failed_tickers_yfinance.csv` | `tda-fetch-ohlcv` | 194 delisted/missing tickers (download failures, distinct from 31 cleaning exclusions) |
+| `market_data.parquet` | `tda-fetch-market` / `scripts/fetch_market_data.py` | 12,063 rows (`^GSPC` 6,030, `^VIX` 6,033), 2003-01-02 → 2026-12-18 |
+| `prices_clean.parquet` | `tda-build-dataset` / `scripts/build_dataset.py` | 3,119,743 rows, 10 columns (583 tickers after 31 cleaning exclusions) |
+| `earnings_clean.parquet` | `tda-build-dataset` / `scripts/build_dataset.py` | 64,754 rows, 20 columns (deduplicated, trading-date aligned) |
+| `labels.parquet` | `tda-build-dataset` / `scripts/build_dataset.py` | 6,030 rows, 5 columns (`date`, `index_name`, `index_level`, `forward_drawdown`, `label`) |
 
 ## Canonical commands
 

@@ -1,10 +1,12 @@
 # Project Roadmap — TDA Quant Engine
 
-Last aligned: 2026-12-19
-Status: Phase 0 complete; Phase 1 planned and ready to start.
+Last aligned: 2026-12-22
+Status: Phase 1 active — P1.0 and P1.2 complete, P1.1 partial, G1 passed
+locally; P1.3–P1.8 pending. No market TDA result before G2–G8.
 
 Project references:
 
+- [README.md](README.md) — overview, quickstart, CLI reference and doc index.
 - [CONTEXT.md](CONTEXT.md) — project orientation, current status and stack.
 - [AGENTS.md](AGENTS.md) — role definitions and interaction protocol.
 - [docs/ANALYSIS_PLAN.md](docs/ANALYSIS_PLAN.md) — frozen pre-registered
@@ -12,6 +14,12 @@ Project references:
   evaluation, metrics, episodes and falsifiability criteria.
 - [docs/PHASE1_PLAN.md](docs/PHASE1_PLAN.md) — active Phase 1 engineering and
   validation plan, including work packages, oracle matrix and exit gates.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module map, contracts,
+  configuration and CLI reference.
+- [docs/TESTING.md](docs/TESTING.md) — test commands, CI workflow and test
+  suite map.
+- [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) — status snapshot, quality
+  evidence, Phase 0 numbers, H2 decision and R01–R36 audit register.
 - [docs/INSPIRATIONS.md](docs/INSPIRATIONS.md) — survey of related projects,
   datasets, forums and papers, with lessons borrowed and rejected.
 - [docs/DATA.md](docs/DATA.md) — data layout, provenance and reproduction

@@ -2,12 +2,19 @@
 
 ## Project references
 
+- [README.md](README.md) — overview, quickstart, CLI reference and doc index.
 - [CONTEXT.md](CONTEXT.md) — project orientation, current status and stack.
 - [TODO.md](TODO.md) — phase roadmap, active work packages and exit gates.
 - [docs/ANALYSIS_PLAN.md](docs/ANALYSIS_PLAN.md) — frozen pre-registered
   protocol and falsifiability criteria.
 - [docs/PHASE1_PLAN.md](docs/PHASE1_PLAN.md) — active Phase 1 engineering and
   validation plan.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — module map, contracts,
+  configuration and CLI reference.
+- [docs/TESTING.md](docs/TESTING.md) — test commands, markers, CI workflow and
+  test suite map.
+- [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) — status snapshot, quality
+  evidence, H2 decision and R01–R36 audit register.
 - [docs/INSPIRATIONS.md](docs/INSPIRATIONS.md) — related-work survey.
 - [docs/DATA.md](docs/DATA.md) — data layout and provenance.
 

@@ -163,3 +163,106 @@ def test_committed_reports_provenance_is_relative_and_matches_manifest() -> None
     assert not Path(recorded_path).is_absolute()
     assert str(ROOT) not in recorded_path
     assert provenance["manifest_sha256"] == hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+
+
+REQUIRED_DOCS = (
+    "README.md",
+    "docs/ARCHITECTURE.md",
+    "docs/TESTING.md",
+    "docs/PROJECT_STATUS.md",
+)
+
+
+def test_required_project_docs_exist_and_are_linked() -> None:
+    for relative in REQUIRED_DOCS:
+        assert (ROOT / relative).is_file(), f"missing project document: {relative}"
+    for name in ("CONTEXT.md", "TODO.md"):
+        text = (ROOT / name).read_text(encoding="utf-8")
+        for relative in REQUIRED_DOCS:
+            assert relative in text, f"{name} does not link {relative}"
+
+
+def test_readme_documents_entry_points_and_doc_index() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    for name in _pyproject()["project"]["scripts"]:
+        assert name in text, f"README.md does not document entry point {name}"
+    for relative in (
+        "docs/ARCHITECTURE.md",
+        "docs/TESTING.md",
+        "docs/PROJECT_STATUS.md",
+        "docs/ANALYSIS_PLAN.md",
+        "docs/PHASE1_PLAN.md",
+        "docs/DATA.md",
+        "docs/INSPIRATIONS.md",
+        "AGENTS.md",
+        "CONTEXT.md",
+        "TODO.md",
+    ):
+        assert relative in text, f"README.md does not link {relative}"
+
+
+def test_phase1_plan_header_reflects_in_progress_status() -> None:
+    text = (ROOT / "docs" / "PHASE1_PLAN.md").read_text(encoding="utf-8")
+    assert "Status: **planned**" not in text
+    assert "72 passing tests" not in text
+    assert "Status: **in progress**" in text
+
+
+def test_project_status_matches_tracked_reports() -> None:
+    status = (ROOT / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")
+    quality = json.loads((ROOT / "reports" / "data_quality.json").read_text(encoding="utf-8"))
+    benchmark = json.loads((ROOT / "reports" / "phase1_benchmark.json").read_text(encoding="utf-8"))
+    expected = (
+        f"{quality['rows']['prices_clean']:,}",
+        f"{quality['rows']['earnings_clean']:,}",
+        f"{quality['rows']['excluded_tickers']:,}",
+        f"{quality['labels']['n_events']:,}",
+        f"{quality['labels']['n_valid']:,}",
+        f"{quality['labels']['event_rate']:.2%}",
+        f"{quality['index']['observations']:,}",
+        quality["index"]["name"],
+        quality["index"]["start"],
+        quality["index"]["end"],
+        benchmark["h2_decision"],
+        "R01",
+        "R36",
+        "G1",
+        "G8",
+    )
+    for token in expected:
+        assert token in status, f"PROJECT_STATUS.md missing tracked value {token}"
+
+
+def test_data_docs_reconcile_raw_and_processed_snapshot() -> None:
+    text = (ROOT / "docs" / "DATA.md").read_text(encoding="utf-8")
+    manifest = json.loads((ROOT / "data" / "manifest.json").read_text(encoding="utf-8"))
+    quality = json.loads((ROOT / "reports" / "data_quality.json").read_text(encoding="utf-8"))
+    files = manifest["files"]
+    expected = (
+        f"{files['earnings_raw']['rows']:,}",
+        f"{files['earnings_clean_parquet']['rows']:,}",
+        f"{files['prices_parquet']['rows']:,}",
+        f"{files['prices_clean']['rows']:,}",
+        f"{files['failed_tickers']['rows']:,}",
+        f"{files['market_data']['rows']:,}",
+        f"{quality['rows']['excluded_tickers']:,}",
+    )
+    for token in expected:
+        assert token in text, f"docs/DATA.md missing snapshot value {token}"
+
+
+def test_architecture_documents_every_module_and_testing_lists_every_suite() -> None:
+    architecture = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    modules = sorted(
+        path.relative_to(ROOT / "src" / "tda_engine").as_posix()
+        for path in (ROOT / "src" / "tda_engine").rglob("*.py")
+        if path.name != "__init__.py"
+    )
+    for module in modules:
+        assert module in architecture, f"docs/ARCHITECTURE.md does not cover {module}"
+
+    testing = (ROOT / "docs" / "TESTING.md").read_text(encoding="utf-8")
+    for path in sorted((ROOT / "tests").rglob("test_*.py")):
+        assert path.name in testing, f"docs/TESTING.md does not cover tests/{path.name}"
+    for token in ("integration", "slow", "benchmark", "scripts/check.sh"):
+        assert token in testing

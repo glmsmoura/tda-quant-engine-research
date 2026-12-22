@@ -1,15 +1,18 @@
 # Phase 1 Plan — Topological Feature Engine and Synthetic Validation Lab
 
-Status: **planned** (implementation starts after this plan is reviewed)
+Status: **in progress** (P1.0 and P1.2 complete, P1.1 partial; see
+[PROJECT_STATUS.md](PROJECT_STATUS.md))
 Version: 1.0
 Date: 2026-12-19
 Pre-requisites: Phase 0 complete (data pipeline, labels, walk-forward splits,
-72 passing tests), `docs/ANALYSIS_PLAN.md` frozen, `docs/INSPIRATIONS.md`.
+205 tests at Phase 1 kickoff), `docs/ANALYSIS_PLAN.md` frozen,
+`docs/INSPIRATIONS.md`.
 
-Related project documents: [CONTEXT.md](../CONTEXT.md),
-[TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
+Related project documents: [README.md](../README.md),
+[CONTEXT.md](../CONTEXT.md), [TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
 [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [INSPIRATIONS.md](INSPIRATIONS.md),
-[DATA.md](DATA.md).
+[ARCHITECTURE.md](ARCHITECTURE.md), [TESTING.md](TESTING.md),
+[PROJECT_STATUS.md](PROJECT_STATUS.md), [DATA.md](DATA.md).
 
 ---
 
@@ -50,7 +53,7 @@ prices/earnings           Takens + AMI/FNN diagnostics     ^GSPC + Quant500
 labels (H=20, 7%)         topology + baseline feature      purged walk-forward
 walk-forward splits       contract + causal normalizer     baseline vs +TDA
 volatility baseline       synthetic oracle lab             episode lead/lag
-72 tests                  null/surrogate calibration       negative result allowed
+205 tests (baseline)      null/surrogate calibration       negative result allowed
 ```
 
 Phase 1 must not consume market labels to tune features. Synthetic data and

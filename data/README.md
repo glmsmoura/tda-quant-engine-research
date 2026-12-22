@@ -2,7 +2,9 @@
 
 This directory holds data files that are intentionally excluded from Git because
 they are large or third-party. See [docs/DATA.md](../docs/DATA.md) for sources,
-layout, provenance and the exact refresh commands.
+layout, raw-to-processed reconciliation, provenance and the exact refresh
+commands, and [README.md](../README.md) /
+[docs/PROJECT_STATUS.md](../docs/PROJECT_STATUS.md) for the project snapshot.
 
 - `raw/` is **immutable**: never edit files in place; refresh from source and
   regenerate `manifest.json` only after review.

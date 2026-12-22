@@ -1,0 +1,373 @@
+# Architecture and Contracts
+
+Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`). This document
+describes how the code currently in `src/tda_engine/` is structured, which
+invariants it enforces and which parts of the Phase 1 plan are not implemented
+yet. Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
+[TESTING.md](TESTING.md), [PROJECT_STATUS.md](PROJECT_STATUS.md),
+[DATA.md](DATA.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
+[ANALYSIS_PLAN.md](ANALYSIS_PLAN.md).
+
+## 1. Scope and layering
+
+The package implements the Phase 0 data foundation plus the Phase 1 synthetic
+laboratory and persistence backend (P1.0 and P1.2 complete; P1.1 partial).
+There is **no** market TDA feature extraction, Takens embedding, vectorization,
+baseline/CSD contract or evaluation harness in the code yet; those belong to
+P1.3–P1.8 and must not be started on market data before the Phase 1 exit gates
+pass.
+
+Layers, from inputs to outputs:
+
+```text
+config/parameters.yaml + config/paths.yaml
+        │  config.py (typed, validated)
+        ▼
+io/ (prices, earnings, market, manifest, safety)
+        │
+        ▼
+data/ (validate → clean → earnings dedup/alignment → labels → splits)
+features/volatility.py (baseline volatility)
+        │
+        ▼
+pipeline.py (Phase 0 assembly, index level, event rates, reports)
+        │
+        ▼
+data/processed/*.parquet, reports/*, cli.py console entry points
+
+synthetic/ (manifolds + dynamical systems)
+        │
+        ▼
+topology/diagrams.py (PersistenceDiagram contract)
+        │
+        ▼
+topology/backend.py (ripser wrapper + truncation conventions)
+```
+
+## 2. Module reference
+
+| Module | Responsibility | Key public API |
+|---|---|---|
+| `config.py` | Load and validate YAML configuration into frozen dataclasses. | `load_config`, `ProjectConfig`, `PathsConfig`, `PROTOCOL_VERSION = "1.0.1"` |
+| `pipeline.py` | Assemble the Phase 0 dataset, labels, event-rate grid, reports and provenance. | `build_phase0_dataset`, `Phase0Result`, `build_index_level`, `event_rate_grid`, `event_rate_table`, `build_provenance` |
+| `cli.py` | Console entry points for dataset preparation, fetching and manifest tooling. | `build_dataset_main`, `fetch_market_main`, `extract_earnings_main`, `fetch_ohlcv_main`, `make_manifest_main` |
+| `io/prices.py` | Load and filter OHLCV prices from Parquet or CSV. | `PRICE_COLUMNS`, `load_prices` |
+| `io/earnings.py` | Load earnings announcements with string identifiers and parsed dates. | `EARNINGS_COLUMNS`, `load_earnings` |
+| `io/market.py` | Fetch/load/save external series (`^GSPC`, `^VIX`) with retries. | `MARKET_COLUMNS`, `fetch_market_data`, `load_market_data`, `save_market_data` |
+| `io/manifest.py` | Build and verify `data/manifest.json` (SHA-256, size, rows, columns). | `build_manifest`, `write_manifest`, `check_manifest`, `ManifestCheck`, `sha256` |
+| `io/safety.py` | Reject output paths located inside immutable directories. | `ensure_not_within` |
+| `data/validate.py` | Structural and statistical validation reports for prices and earnings. | `validate_prices`, `validate_earnings`, `ValidationReport`, `ValidationIssue` |
+| `data/clean.py` | Sort, deduplicate, filter and audit the OHLCV panel; anomaly flags and policy. | `clean_prices`, `apply_anomaly_policy`, `Exclusion`, `ANOMALY_POLICY` |
+| `data/earnings.py` | Collapse amended filings and map announcements to effective trading dates. | `dedup_earnings`, `effective_trading_date` |
+| `data/earnings_raw.py` | Parse the comment-prefixed Quant500 raw announcements CSV. | `extract_earnings_data`, `FIELDNAMES` |
+| `data/labels.py` | Forward drawdown and binary crash labels with incomplete-window NaN. | `forward_drawdown`, `make_drawdown_labels` |
+| `data/splits.py` | Expanding/rolling walk-forward folds with purge and embargo. | `WalkForwardSplit`, `Fold` |
+| `data/ohlcv_fetch.py` | Batch Yahoo Finance OHLCV download with retries and failed-ticker audit. | `unique_tickers`, `fetch_quant500_ohlcv`, `PRICE_ORDER` |
+| `features/volatility.py` | Baseline return and realized-volatility features. | `log_returns`, `simple_returns`, `realized_volatility` |
+| `synthetic/manifolds.py` | Deterministic point clouds with known topology. | `circle`, `regular_polygon`, `unit_square`, `two_circles`, `annulus`, `figure_eight`, `gaussian_clusters`, `torus`, `sphere`, `uniform_square`, `degenerate_cloud`, `noisy_circle` |
+| `synthetic/dynamics.py` | Deterministic time series and chaotic systems. | `periodic_series`, `white_noise`, `ar1_series`, `lorenz_attractor`, `rossler_attractor` |
+| `topology/diagrams.py` | Frozen persistence-diagram data contract and filtering conventions. | `PersistenceDiagram` |
+| `topology/backend.py` | Vietoris-Rips persistence via `ripser` with explicit finite-bar rules. | `compute_persistence`, `pairwise_diameter` |
+
+## 3. Data contracts and conventions
+
+### 3.1 Price schema and cleaning
+
+`PRICE_COLUMNS` is the ordered 8-column schema
+`ticker, date, open, high, low, close, adj_close, volume`.
+`load_prices` sorts by `(ticker, date)`, keeps `ticker` as a plain string and
+treats `start`/`end` as inclusive.
+
+`clean_prices` returns `PRICE_COLUMNS` plus two boolean flag columns,
+`return_outlier` and `ratio_discontinuity` (10 columns). Rules, in execution
+order:
+
+1. Require all `PRICE_COLUMNS` and the configured `price_field`.
+2. Sort stably by `(ticker, date)` with merge sort.
+3. Resolve duplicate `(ticker, date)` rows deterministically with
+   `keep="last"` and count:
+   - `duplicate_rows_removed`: total duplicate rows dropped;
+   - `duplicate_conflicts`: duplicate groups whose non-key columns disagree.
+4. Rows with missing `close` or `adj_close` are treated as absent sessions and
+   dropped individually (`missing_price_rows` in `stats_out`); they do not
+   exclude a ticker that still has valid rows.
+5. Tickers are excluded with explicit precedence and one `Exclusion` record
+   (`ticker`, `reason`, `rows`, `first_date`, `last_date`):
+   1. `missing_prices` — no row has both `close` and `adj_close`;
+   2. `insufficient_history` — fewer than `min_history_days` valid rows;
+   3. `late_listing` — first valid date is after `min_start_date` (when set);
+   4. `invalid_prices` — any non-null `close` or `adj_close` is non-positive.
+6. Remaining rows are sorted again; per-ticker returns use
+   `pct_change(fill_method=None)` on `price_field` and flag
+   `|return| > max_abs_return`.
+7. The `adj_close / close` ratio is differenced per ticker with
+   `pct_change(fill_method=None)` and flags `|change| > max_ratio_jump`.
+
+Anomaly rows are **kept and flagged** by default (`ANOMALY_POLICY =
+"keep_flagged"`). `apply_anomaly_policy` supports `keep_flagged` (copy
+unchanged) and `exclude` (drop flagged rows); any other value raises
+`ValueError`. Flags are retained in reports so downstream panels can decide
+explicitly; the snapshot has 264 `return_outlier` and 7
+`ratio_discontinuity` rows.
+
+`No forward filling` is a hard rule across the codebase: every `pct_change`
+call passes `fill_method=None`, and tests verify that a NaN breaks the return
+series instead of repeating the previous value.
+
+### 3.2 Earnings raw parser and alignment
+
+`extract_earnings_data` reads the raw CSV line by line, verifies that a
+non-comment header exists, and writes 16 columns (`FIELDNAMES`): `cik`,
+`ticker`, `company`, `announcement_date`, `session`, `time_et`, `filing_date`,
+`accepted_raw`, `time_convention`, `date_source`, `date_uncertain`, `form`,
+`items`, `rule`, `accession_number`, `sec_url`. Rows shorter than 16 cells or
+without a digit/`000`-prefixed CIK are skipped; quotes are stripped from
+`company`.
+
+`dedup_earnings` collapses multiple filings into one row per
+`(cik, announcement_date)`: original `8-K` rows are preferred over amendments
+(`8-K/A`), ties break by earliest `accepted_raw` and then `filing_date`, and
+`n_filings` preserves how many source filings were collapsed. For the tracked
+snapshot, 65,730 cleaned-CSV filings collapse to 64,754 rows.
+
+`effective_trading_date` maps each announcement to the first session it can
+affect: `before_open` and `during_session` map to the same session,
+`after_close` maps to the next session, weekend/holiday dates roll forward,
+and unknown sessions are treated conservatively as same-day roll-forward.
+Rows past the last trading day get `effective_date = NaT` with
+`effective_date_missing = True`.
+
+### 3.3 Labels
+
+`forward_drawdown(index, horizon)` computes
+`min(P[t+1..t+horizon]) / P[t] - 1`; the last `horizon` observations are
+`NaN` because their forward window is incomplete and must never be treated as
+non-events. The function rejects non-positive levels, duplicate dates and
+unsorted indices. `make_drawdown_labels` returns `1.0` when
+`drawdown <= -threshold`, `0.0` otherwise and `NaN` for incomplete windows,
+with `threshold` strictly in `(0, 1)`.
+
+### 3.4 Walk-forward splits
+
+`WalkForwardSplit` produces positional `Fold` records (`fold`, train/test
+dates and indices) for sorted unique observation dates. `purge_days =
+horizon_days + embargo_days` (20 label-horizon days plus 20 embargo days for
+the frozen protocol, i.e. 40 trading-day gap) is removed between training and
+test indices. `expanding=True` keeps the first date as train start;
+`expanding=False` uses a rolling `train_years` window. Folds are ordered,
+non-overlapping and require at least `min_train_days` training observations.
+
+### 3.5 Validation reports
+
+`validate_prices` and `validate_earnings` return an immutable
+`ValidationReport` whose `issues` is a `tuple[ValidationIssue, ...]`;
+`report.add(...)` returns a new report and never mutates the original.
+Issue levels are `error`, `warning`, `info`; `report.ok` is true when no issue
+has level `error`. Price checks cover missing columns/fields, empty frames,
+date dtype, NaN in critical columns, duplicate `(ticker, date)`, non-positive
+prices, weekend rows, negative volume, OHLC ordering, unsorted rows, short
+history, return outliers, adjustment-ratio discontinuities and a dataset
+summary. Earnings checks cover required columns, empty frame, date dtype,
+critical NaN, duplicate ticker/CIK dates (info), unknown session, uncertain
+dates, filing-before-announcement and a summary.
+
+### 3.6 Index level, event rates and Phase 0 reports
+
+`build_phase0_dataset` runs: load prices/earnings → validate raw inputs →
+clean prices → deduplicate earnings → align earnings to cleaned trading days →
+build index level → labels → event-rate grid → optional writes.
+
+`build_index_level` prefers the external `^GSPC` file (`market_data`): it uses
+`price_field` (default `adj_close`), falls back explicitly to `close` only if
+the configured field is absent, drops NaN holiday placeholders and keeps the
+last duplicate date. If the external file is unavailable, it falls back to an
+equal-weight proxy named `EW_PROXY` built from mean daily returns; the proxy is
+documented as survivorship-biased and is a Phase 0 convenience only.
+
+`event_rate_grid` derives sorted horizons and thresholds from the union of the
+primary label settings and their sensitivity lists. `event_rate_table` reports
+`horizon_days`, `threshold`, `event_rate`, `n_events`, `n_valid` for every
+combination.
+
+`Phase0Result` is frozen and contains prices, earnings, exclusions,
+`index_level`, labels, event rates, both validation reports and
+`cleaning_stats`.
+
+Reports written under `config.paths.reports`:
+
+- `data_quality.json` — provenance, data policy and flags, both validation
+  reports, row counts, exclusions by reason, index summary, label summary;
+- `exclusions.csv` — one row per excluded ticker (`ticker, reason, rows,
+  first_date, last_date`);
+- `event_rates.csv` — config-driven sensitivity grid;
+- `phase0_summary.md` — human-readable summary and provenance block.
+
+Provenance records `manifest_path` relative to the project root (POSIX
+format), `manifest_sha256`, base `git_commit`, `command` and `generated_at`
+(UTC). `git_commit` is the `HEAD` at generation time, i.e. the base commit
+before the commit that adds or updates a report; reports are not promised to
+be byte-for-byte reproducible across regenerations.
+
+### 3.7 Immutability and filesystem safety
+
+`ensure_not_within(target, forbidden_root, label=...)` resolves paths and
+raises `ValueError` when the target equals or lives below the immutable root,
+including through symlinks. The pipeline calls it for every Phase 0 output
+(`prices_clean`, `earnings_clean_parquet`, `labels_parquet`, `reports`) with
+`config.paths.data_raw` as forbidden root before creating directories or
+opening files. `data/raw/` is never modified; a test verifies raw files remain
+byte-identical after the pipeline runs.
+
+`build_manifest` records for each file in `config/paths.yaml` under `files`
+(except the manifest itself): relative `path`, `exists`, `rows`, `columns`,
+`size_bytes` and `sha256` (for CSV files, comment-prefixed lines and the
+header are handled explicitly). `check_manifest` verifies file existence,
+hash and shape but ignores `generated_at`, returning `ManifestCheck(ok,
+problems)`. `--check` exits non-zero when drift is detected.
+
+## 4. Configuration schema
+
+`load_config(root=None)` reads `config/parameters.yaml` and
+`config/paths.yaml` and returns a frozen `ProjectConfig`. Missing optional
+parameter keys fall back to defaults; missing required path keys raise
+`ValueError`. Validation rules:
+
+- `data.min_history_days >= 1`; `max_abs_return > 0`; `max_ratio_jump > 0`;
+  `price_field` non-empty.
+- `labels.horizon_days >= 1`; `drawdown_threshold` in `(0, 1)`;
+  sensitivity horizons `>= 1`; sensitivity thresholds in `(0, 1)`.
+- `validation.train_years >= 1`; `test_months >= 1`; `embargo_days >= 0`;
+  `min_train_days >= 1`.
+- `embedding.window >= 2`; `stride >= 1`; stride sensitivity `>= 1`;
+  `dim_range` has two integers with `1 <= low <= high`; `max_delay >= 1`.
+- `topology.homology_dimensions` non-empty, non-negative, sorted, unique and
+  contiguous from `0`.
+- `market.symbols` non-empty; `market.index_symbol` non-empty.
+- `paths.yaml` must contain sections `data` (keys `raw`, `processed`,
+  `external`, `metadata`) and `files` (keys `earnings_raw`, `earnings_clean`,
+  `prices_parquet`, `failed_tickers`, `market_data`, `prices_clean`,
+  `earnings_clean_parquet`, `labels_parquet`, `manifest`); `reports` defaults
+  to `reports`.
+- `protocol_version` must be non-empty; current value is `"1.0.1"`.
+
+Frozen protocol values in `config/parameters.yaml`: primary `stride: 1` with
+sensitivity `[5, 10]`, `price_field: "adj_close"`, label `horizon_days: 20`,
+`drawdown_threshold: 0.07`, sensitivity grid horizons `[10]` and thresholds
+`[0.05, 0.10]`, validation `train_years: 5`, `test_months: 6`,
+`embargo_days: 20`, `expanding: true`, `min_train_days: 252`, embedding
+`window: 100`, `dim_range: [3, 5]`, `max_delay: 20`, homology dimensions
+`[0, 1]`.
+
+## 5. Persistence diagrams and backend
+
+### 5.1 `PersistenceDiagram` contract (`topology/diagrams.py`)
+
+Arrays `dim`, `birth` and `death` must be 1D of equal length. Dim values must
+be integer and non-negative; birth must be finite and non-negative; death
+must be finite or `+inf`; `birth <= death`; NaN and `-inf` deaths are
+rejected. `essential_h0_count` must be a non-negative integer not exceeding
+the number of H0 bars; `threshold` is `None` or finite non-negative. Rows are
+sorted deterministically by `(dim, birth, death)`.
+
+Methods and metadata:
+
+- `empty(**kwargs)` — zero-sized diagram with optional metadata.
+- `from_triples(triples)` — finite diagrams only; accepts integer-valued
+  homology dimensions, rejects non-finite values.
+- `n_features`, `is_empty`, `lifetimes()` (`death - birth`).
+- `for_dimension(d)` — sub-diagram; only the H0 slice preserves
+  `essential_h0_count`; `truncated` and `threshold` are propagated.
+- `finite()` — keeps finite deaths and clears `essential_h0_count`.
+- `positive_bars(min_lifetime=0.0)` — keeps finite bars with lifetime strictly
+  greater than `min_lifetime` (default `0.0`), dropping zero-persistence bars;
+  clears `essential_h0_count`. This is the frozen descriptor convention:
+  empty or zero-persistence-only diagrams yield an empty view and zero
+  descriptors.
+
+### 5.2 Backend conventions (`topology/backend.py`)
+
+`compute_persistence(points, maxdim=1, thresh=None, metric="euclidean")`
+validates finite 2D points (`n >= 2`, `d >= 1`), `maxdim >= 0`, and resolves
+the metric alias `manhattan -> cityblock`. The default filtration threshold is
+the point-cloud diameter computed with `scipy.spatial.distance.pdist` (no
+`n x n x d` tensor; `pairwise_diameter` exposes the same helper). It returns
+`dict[int, PersistenceDiagram]` for every dimension `0..maxdim`:
+
+- **H0:** essential bars (`death = +inf` from `ripser`) are capped at the
+  largest finite H0 death (or at `threshold` when no finite H0 death exists)
+  and counted in `essential_h0_count`; `truncated` stays `False`.
+- **H1/H2 and above:** any non-finite death caused by a finite `thresh` is
+  capped at `threshold` and the diagram sets `truncated=True`. Every returned
+  diagram therefore has finite deaths and finite lifetimes.
+- `pairwise_diameter` returns the maximum pairwise distance and is `0.0` for
+  identical points; identical clouds produce no positive H1 bars.
+- A square input matrix triggers a benign `ripser` warning that the wrapper
+  filters; invalid points, metrics, thresholds or `maxdim` raise `ValueError`.
+
+The H2 benchmark (`scripts/benchmark_topology.py` →
+`reports/phase1_benchmark.json`) passed small-cloud sphere/torus H2 oracles
+and recorded `h2_decision = "secondary_only"`; H2 is not part of the primary
+feature block.
+
+## 6. Synthetic generators
+
+`topology` and `Phase 1` validation use deterministic generators:
+
+- `manifolds.py`: `circle` (`n >= 3`), `regular_polygon`, `unit_square` (four
+  cyclic corners), `two_circles` (separation > 2 * radius), `annulus` (area-
+  uniform sampling), `figure_eight`, `gaussian_clusters` (seeded),
+  `torus` (`n_major`, `n_minor >= 3`, `major_radius > minor_radius > 0`),
+  `sphere` (Fibonacci lattice), `uniform_square`, `degenerate_cloud` (copies
+  of one point, zero diameter) and `noisy_circle`.
+- `dynamics.py`: `periodic_series` (sampled sine), `white_noise`, `ar1_series`
+  (stationary `|phi| < 1`, burn-in), `lorenz_attractor` and
+  `rossler_attractor` (fixed-step RK4 with burn-in, deterministic seeds or
+  initial states). All validate their parameters and raise `ValueError` on
+  invalid input.
+
+## 7. IO fetching behavior
+
+- `io/market.py::fetch_market_data`: downloads requested symbols via
+  `yfinance` with `group_by="ticker"`, `auto_adjust=False` by default,
+  retries transient failures up to `max_retries` with exponential backoff
+  from `retry_backoff`, normalizes columns to lowercase underscore names,
+  flattens a long frame (`symbol, date, open, high, low, close, adj_close,
+  volume`), drops all-NaN placeholder rows and raises `RuntimeError` naming
+  any missing symbol or `ValueError` on invalid arguments. `end` is passed to
+  yfinance and is therefore exclusive.
+- `data/ohlcv_fetch.py::fetch_quant500_ohlcv`: reads tickers from the cleaned
+  earnings CSV (`unique_tickers` strips, sorts and deduplicates), maps `.`
+  to `-` for Yahoo symbols and back, downloads batches with the same
+  retry/backoff pattern, sleeps `pause_seconds` only **between** batches,
+  records failed/missing tickers to `failed_tickers_csv`, and writes the panel
+  with ordered columns `PRICE_ORDER` (`ticker` categorical, timezone-naive
+  `date`, sorted by `(ticker, date)`). If no rows are fetched and an existing
+  `output_parquet` exists, it is left untouched and a warning is logged that
+  it may be stale.
+
+## 8. CLI entry points
+
+Registered in `pyproject.toml` under `[project.scripts]` and implemented in
+`cli.py`:
+
+| Command | Arguments | Behavior |
+|---|---|---|
+| `tda-build-dataset` | `--no-write` | Runs `build_phase0_dataset`; with `--no-write` computes in memory and reports no paths written. |
+| `tda-fetch-market` | `--start`, `--end` (exclusive), `--symbols ...` | Fetches configured symbols and saves long Parquet to `paths.market_data`. |
+| `tda-extract-earnings` | none | Parses raw CSV to cleaned CSV; prints row/company counts. |
+| `tda-fetch-ohlcv` | `--start`, `--end` (exclusive) | Downloads the Quant500 OHLCV panel and failed-ticker CSV. |
+| `tda-make-manifest` | `--check` | Writes `data/manifest.json` or verifies it (exit 1 on drift). |
+
+Thin wrapper scripts in `scripts/` call these entry points without mutating
+`sys.path`; `scripts/benchmark_topology.py` runs the H2 benchmark and
+`scripts/benchmark_topology.py --output PATH` writes the JSON artifact.
+
+## 9. What is not implemented yet
+
+The following Phase 1 work packages remain open and have no modules in the
+current tree: vectorizations and distances (P1.3), Takens embedding, AMI/FNN
+diagnostics and causal windows (P1.4), frozen topological feature contract and
+schema export (P1.5), baseline/CSD/GARCH contract (P1.6), evaluation/metrics,
+moving-block bootstrap, null/planted calibration and negative controls (P1.7),
+and Phase 1 reports/sign-off (P1.8). Market-like null generators and surrogates
+from P1.1 are also still pending.
