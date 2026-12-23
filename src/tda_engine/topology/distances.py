@@ -12,14 +12,15 @@ import numpy as np
 from persim import bottleneck
 from scipy.optimize import linear_sum_assignment
 
-from tda_engine.topology.diagrams import PersistenceDiagram
-from tda_engine.topology.vectorize import (
+from tda_engine.topology._diagram_helpers import (
     _bar_array,
+    _integrate_abs_linear_power,
     _sorted_layers,
     _tent_breakpoints,
     _validate_p_value,
-    persistence_entropy,
 )
+from tda_engine.topology.diagrams import PersistenceDiagram
+from tda_engine.topology.vectorize import persistence_entropy
 
 
 def _comparable_bars(
@@ -144,17 +145,14 @@ def _integrate_landscape_difference(
             d1 = layer_difference(float(t1))
             total += width / 3.0 * float(np.sum(d0 * d0 + d0 * d1 + d1 * d1))
     else:
-        nodes, weights = np.polynomial.legendre.leggauss(16)
         for t0, t1 in zip(breakpoints[:-1], breakpoints[1:], strict=True):
             width = float(t1 - t0)
             if width <= 0.0:
                 continue
-            midpoint = 0.5 * (t0 + t1)
-            half_width = 0.5 * width
-            for node, weight in zip(nodes, weights, strict=True):
-                t = float(midpoint + half_width * node)
-                difference = layer_difference(t)
-                total += float(half_width * weight) * float(np.sum(np.abs(difference) ** p))
+            d0 = layer_difference(float(t0))
+            d1 = layer_difference(float(t1))
+            for start, end in zip(d0, d1, strict=True):
+                total += _integrate_abs_linear_power(float(start), float(end), width, p)
     return float(total ** (1.0 / p))
 
 
@@ -234,12 +232,16 @@ def homological_derivative(
 ) -> float:
     """Consecutive-window homological derivative using ``p``-Wasserstein.
 
-    ``previous = None`` represents the first window and returns NaN.
+    ``previous = None`` represents the first window and returns NaN. The
+    finite Wasserstein exponent is validated before that early return.
     """
     if not isinstance(current, PersistenceDiagram):
         raise TypeError("current must be a PersistenceDiagram")
+    if previous is not None and not isinstance(previous, PersistenceDiagram):
+        raise TypeError("previous must be a PersistenceDiagram or None")
+    p_value = _validate_p_value(p)
+    if np.isposinf(p_value):
+        raise ValueError("p must be finite; use bottleneck_distance for p = inf")
     if previous is None:
         return float("nan")
-    if not isinstance(previous, PersistenceDiagram):
-        raise TypeError("previous must be a PersistenceDiagram or None")
-    return wasserstein_distance(previous, current, p=p)
+    return wasserstein_distance(previous, current, p=p_value)

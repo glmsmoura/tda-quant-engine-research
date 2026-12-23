@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import importlib
 import json
@@ -16,6 +17,34 @@ except ModuleNotFoundError:  # pragma: no cover
     import tomli as tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+TESTS_DIR = Path(__file__).resolve().parent
+
+
+def test_bdd_docstrings_hygiene() -> None:
+    """Given all test modules under tests/**/test_*.py.
+    When module and test_* function AST docstrings are parsed.
+    Then every module docstring starts with 'Feature:' and every test_*
+    docstring contains Given, When, and Then.
+    """
+    missing_feature: list[str] = []
+    missing_gwt: list[str] = []
+
+    for path in sorted(TESTS_DIR.rglob("test_*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        module_doc = (ast.get_docstring(tree) or "").lstrip()
+        if not module_doc.startswith("Feature:"):
+            missing_feature.append(str(path.relative_to(TESTS_DIR.parent)))
+
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith(
+                "test_"
+            ):
+                func_doc = ast.get_docstring(node) or ""
+                if not all(token in func_doc for token in ("Given", "When", "Then")):
+                    missing_gwt.append(f"{path.relative_to(TESTS_DIR.parent)}::{node.name}")
+
+    assert not missing_feature, f"Modules missing 'Feature:' docstring: {missing_feature}"
+    assert not missing_gwt, f"Test functions missing Given/When/Then: {missing_gwt}"
 
 
 def _pyproject() -> dict:

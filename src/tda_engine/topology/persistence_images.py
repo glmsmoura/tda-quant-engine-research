@@ -3,8 +3,10 @@
 Explicit fixed-grid implementation: finite positive bars ``(birth, death)``
 map to coordinates ``(birth, death - birth)`` with weighting ``linear``
 (weight = lifetime) or ``constant`` (weight = 1), then contribute isotropic
-Gaussians evaluated on a fixed grid. Empty and zero-persistence diagrams
-return finite zero arrays.
+Gaussians evaluated on a fixed grid configured by ``x_range`` and
+``y_range``. Bars outside the configured ranges are not rescaled or clipped;
+they contribute only through their Gaussian tails evaluated on that grid.
+Empty and zero-persistence diagrams return finite zero arrays.
 """
 
 from __future__ import annotations
@@ -61,7 +63,12 @@ def persistence_image(
     x_range: tuple[float, float] = (0.0, 1.0),
     y_range: tuple[float, float] = (0.0, 1.0),
 ) -> np.ndarray:
-    """Return a fixed-grid persistence image of shape ``(resolution, resolution)``."""
+    """Return a fixed-grid persistence image of shape ``(resolution, resolution)``.
+
+    The grid is fixed by ``x_range`` and ``y_range``. Bars whose coordinates
+    fall outside those ranges are not rescaled or clipped; they contribute
+    only through their Gaussian tails evaluated at the grid points.
+    """
     if not isinstance(diagram, PersistenceDiagram):
         raise TypeError("diagram must be a PersistenceDiagram")
     size = _validate_resolution(resolution)

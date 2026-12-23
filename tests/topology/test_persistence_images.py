@@ -88,6 +88,32 @@ def test_persistence_image_linear_weighting_scales_constant_weighting() -> None:
 
 
 @pytest.mark.secondary
+def test_persistence_image_out_of_range_bar_contributes_only_gaussian_tails() -> None:
+    """Given a bar outside the configured fixed image ranges.
+    When its persistence image is computed twice without rescaling the grid.
+    Then the output has the configured shape, is finite, non-negative,
+    deterministic, and keeps the Gaussian tail mass without raising.
+    """
+    diagram = PersistenceDiagram.from_triples([[1, 1.25, 2.5]])
+    kwargs = {
+        "resolution": 6,
+        "sigma": 0.5,
+        "weighting": "constant",
+        "x_range": (0.0, 1.0),
+        "y_range": (0.0, 1.0),
+    }
+
+    first = persistence_image(diagram, **kwargs)
+    second = persistence_image(diagram, **kwargs)
+
+    assert first.shape == (6, 6)
+    assert np.all(np.isfinite(first))
+    assert np.all(first >= 0.0)
+    assert np.sum(first) > 0.0
+    np.testing.assert_array_equal(first, second)
+
+
+@pytest.mark.secondary
 def test_persistence_image_rejects_invalid_parameters_and_input_types() -> None:
     """Given invalid resolution, sigma, weighting, ranges, or non-diagram
     input.

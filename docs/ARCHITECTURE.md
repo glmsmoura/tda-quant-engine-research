@@ -74,6 +74,7 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `synthetic/surrogates.py` | Spectrum/marginal-preserving surrogates, moving-block bootstrap and GARCH-t returns with explicit convergence reporting. | `phase_randomized_surrogate`, `iaaft_surrogate`, `IAAFTResult`, `moving_block_bootstrap`, `garch_t_returns` |
 | `topology/diagrams.py` | Frozen persistence-diagram data contract and filtering conventions. | `PersistenceDiagram` |
 | `topology/backend.py` | Vietoris-Rips persistence via `ripser` with explicit finite-bar rules. | `compute_persistence`, `pairwise_diameter` |
+| `topology/_diagram_helpers.py` | Private shared validation, bar-extraction, landscape-tent and analytical `|linear|^p` integration helpers (no circular imports). | Internal helpers used by `vectorize.py` and `distances.py` |
 | `topology/vectorize.py` | Exact persistence landscapes/norms, entropy, Betti curves, and diagram descriptors. | `LandscapeNorms`, `BettiSummary`, `PersistenceDescriptors`, `persistence_landscape`, `landscape_norm`, `landscape_norms`, `persistence_entropy`, `betti_curve`, `betti_summary`, `diagram_descriptors` |
 | `topology/distances.py` | Exact diagram distances and consecutive-window homological derivative. | `wasserstein_distance`, `bottleneck_distance`, `landscape_distance`, `betti_distance`, `entropy_distance`, `homological_derivative` |
 | `topology/persistence_images.py` | Secondary-tier fixed-grid persistence image vectorization. | `persistence_image`, `PERSISTENCE_IMAGE_TIER = "secondary"` |
@@ -338,6 +339,11 @@ ignored and empty diagrams yield zero descriptors/norms/curves.
   layers on a grid. `landscape_norm`/`landscape_norms` compute exact
   piecewise-linear L1/L2/Linf norms, with optional `top_k` layer restriction;
   a single tent gives `L1 = l^2/4`, `L2 = sqrt(l^3/12)`, `Linf = l/2`.
+  For arbitrary finite `p >= 1`, the `Lp` integral is analytical and exact:
+  each linear segment between breakpoints is integrated with the closed form
+  of `|linear(t)|^p` (no fixed-order numerical quadrature), and the all-layer
+  norm sums the per-tent integrals in linear time because the pointwise sum
+  of ordered layers equals the sum of tents.
 - **Entropy:** `H = -sum(p_i log p_i)` with `p_i = l_i / sum(l_j)`; zero for
   empty or single-bar diagrams and invariant under coordinate scaling.
 - **Betti:** `beta(t) = #{i: birth_i <= t < death_i}` on a strictly increasing
@@ -349,15 +355,20 @@ ignored and empty diagrams yield zero descriptors/norms/curves.
   Wasserstein-1/2 use Euclidean point distances and diagonal distance
   `lifetime / sqrt(2)`; bottleneck uses `persim` (L-infinity matching with
   diagonal distance `lifetime / 2`); landscape and Betti distances integrate
-  exact piecewise-linear/step differences; `entropy_distance` is the absolute
-  entropy difference; `homological_derivative` wraps Wasserstein and returns
-  NaN for the first window (`previous=None`). Pairwise distances scale with
+  exact piecewise-linear/step differences (landscape `Lp` for finite `p >= 1`
+  uses the same analytical `|linear|^p` closed form, including sign-changing
+  layer differences); `entropy_distance` is the absolute entropy difference;
+  `homological_derivative` wraps Wasserstein and returns NaN for the first
+  window (`previous=None`) after validating finite `p`. Pairwise distances scale with
   diagram coordinates as documented in tests (L1 `c`, L2 `c`, landscape Lp
   `c^(1+1/p)`, Betti Lp `c^(1/p)`, Linf invariant in interval width).
 - **Persistence images (secondary tier):** explicit fixed-grid Gaussian
   evaluation on coordinates `(birth, death - birth)` with `linear`
   (weight = lifetime) or `constant` weighting, configurable resolution,
-  sigma, and fixed `x_range`/`y_range`; empty diagrams produce finite zeros.
+  sigma, and fixed `x_range`/`y_range`; the grid is never rescaled or clipped
+  to the diagram, so bars outside the configured ranges contribute only via
+  their Gaussian tails evaluated on the grid; empty diagrams produce finite
+  zeros.
 
 ## 6. Synthetic generators
 

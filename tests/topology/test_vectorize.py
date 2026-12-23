@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from tda_engine.synthetic.manifolds import unit_square
+from tda_engine.topology._diagram_helpers import _integrate_abs_linear_power
 from tda_engine.topology.backend import compute_persistence
 from tda_engine.topology.diagrams import PersistenceDiagram
 from tda_engine.topology.vectorize import (
@@ -441,3 +442,88 @@ def test_vectorization_functions_reject_non_diagram_inputs() -> None:
         diagram_descriptors(object())  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="PersistenceDiagram"):
         persistence_landscape(object(), grid)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("p", [1.5, 2.5, 5.0])
+def test_single_tent_arbitrary_p_norm_matches_closed_form(p: float) -> None:
+    """Given a single H1 bar with lifetime 2.
+    When the Lp landscape norm is computed for finite non-integer and
+    integer p values.
+    Then the norm matches the closed form of the exact tent integral.
+    """
+    diagram = PersistenceDiagram.from_triples([[1, 0.0, 2.0]])
+    lifetime = 2.0
+    integral = lifetime ** (p + 1.0) / (2.0**p * (p + 1.0))
+
+    assert landscape_norm(diagram, p=p) == pytest.approx(integral ** (1.0 / p))
+
+
+@pytest.mark.parametrize("p", [1.5, 2.5, 5.0])
+def test_all_layer_norm_equals_sum_of_tent_integrals_for_arbitrary_p(p: float) -> None:
+    """Given two overlapping H1 tents with lifetimes 2 and 4.
+    When the all-layer Lp norm is computed.
+    Then its p-th power equals the sum of the exact per-tent integrals.
+    """
+    diagram = PersistenceDiagram.from_triples([[1, 0.0, 2.0], [1, 1.0, 5.0]])
+    lifetimes = np.array([2.0, 4.0])
+    total_integral = float(np.sum(lifetimes ** (p + 1.0)) / (2.0**p * (p + 1.0)))
+
+    assert landscape_norm(diagram, p=p) == pytest.approx(total_integral ** (1.0 / p))
+
+
+@pytest.mark.parametrize("p", [1.5, 2.5, 5.0])
+def test_top_k_norm_restricts_layers_with_exact_analytical_integration(p: float) -> None:
+    """Given two identical H1 bars with lifetime 2.
+    When the top-1 and top-2 Lp landscape norms are computed.
+    Then the top-1 norm equals one tent's closed form and the top-2 norm
+    equals the two-tent norm.
+    """
+    diagram = PersistenceDiagram.from_triples([[1, 0.0, 2.0], [1, 0.0, 2.0]])
+    lifetime = 2.0
+    single_integral = lifetime ** (p + 1.0) / (2.0**p * (p + 1.0))
+
+    assert landscape_norm(diagram, p=p, top_k=1) == pytest.approx(single_integral ** (1.0 / p))
+    assert landscape_norm(diagram, p=p, top_k=2) == pytest.approx(
+        (2.0 * single_integral) ** (1.0 / p)
+    )
+    assert landscape_norms(diagram, top_k=1).l2 == pytest.approx(
+        landscape_norm(diagram, p=2.0, top_k=1)
+    )
+
+
+@pytest.mark.parametrize(
+    ("value0", "value1", "width", "p"),
+    [
+        (2.0, 2.0, 0.5, 1.5),
+        (0.0, 0.0, 0.5, 2.5),
+        (0.0, 2.0, 0.5, 2.5),
+        (2.0, 0.0, 0.5, 5.0),
+        (-2.0, 2.0, 0.5, 1.5),
+        (-1.0, 3.0, 0.25, 2.5),
+        (0.5, 0.5, 0.5, 100.0),
+        (0.0, 0.5, 0.5, 100.0),
+    ],
+)
+def test_integrate_abs_linear_power_matches_closed_forms(
+    value0: float, value1: float, width: float, p: float
+) -> None:
+    """Given endpoint values, width, and exponent p.
+    When the internal absolute-linear-power integrator is called.
+    Then equal values, zeros, opposite signs, and large p match their exact
+    analytical integrals without overflow or instability.
+    """
+    x = abs(value0)
+    y = abs(value1)
+    if x == 0.0 and y == 0.0:
+        expected = 0.0
+    elif value0 * value1 < 0.0:
+        expected = width * (x ** (p + 1.0) + y ** (p + 1.0)) / ((p + 1.0) * (x + y))
+    elif x == y:
+        expected = width * x**p
+    else:
+        low, high = sorted((x, y))
+        expected = width * (high ** (p + 1.0) - low ** (p + 1.0)) / ((p + 1.0) * (high - low))
+
+    assert _integrate_abs_linear_power(value0, value1, width, p) == pytest.approx(
+        expected, rel=1e-12, abs=1e-15
+    )

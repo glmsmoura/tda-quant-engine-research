@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 import pytest
+from scipy.integrate import quad
 
 from tda_engine.topology.diagrams import PersistenceDiagram
 from tda_engine.topology.distances import (
@@ -21,6 +22,7 @@ from tda_engine.topology.distances import (
     landscape_distance,
     wasserstein_distance,
 )
+from tda_engine.topology.vectorize import persistence_landscape
 
 
 def _h1(*pairs: tuple[float, float]) -> PersistenceDiagram:
@@ -309,6 +311,65 @@ def test_homological_derivative_wraps_wasserstein_and_nan_for_first_window() -> 
     )
     with pytest.raises(TypeError, match="PersistenceDiagram"):
         homological_derivative(previous, object())  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("p", [1.5, 2.5, 5.0])
+def test_landscape_distance_sign_changing_layers_matches_quad_oracle(p: float) -> None:
+    """Given diagrams whose landscape layer differences change sign.
+    When the Lp landscape distance is computed for finite non-integer p.
+    Then the result matches an independent high-precision scipy quad oracle.
+    """
+    left = _h1((0.0, 2.0), (1.0, 4.0))
+    right = _h1((0.5, 3.0))
+
+    def integrand(t: float) -> float:
+        left_layers = persistence_landscape(left, [t], max_layers=2)
+        right_layers = persistence_landscape(right, [t], max_layers=2)
+        difference = np.abs(left_layers - right_layers)
+        return float(np.sum(difference**p))
+
+    expected_integral, _ = quad(integrand, 0.0, 4.0, epsabs=1e-12, epsrel=1e-12, limit=500)
+    expected = expected_integral ** (1.0 / p)
+
+    assert landscape_distance(left, right, p=p) == pytest.approx(expected, rel=1e-9)
+
+
+@pytest.mark.parametrize("p", [1.5, 2.5, 5.0])
+def test_landscape_distance_identical_and_large_p_are_stable(p: float) -> None:
+    """Given identical diagrams and diagrams with large p.
+    When the Lp landscape distance is computed.
+    Then identical diagrams give zero and large p remains finite and symmetric.
+    """
+    left = _h1((0.0, 2.0), (1.0, 4.0))
+    right = _h1((0.5, 3.0))
+
+    assert landscape_distance(left, left, p=p) == pytest.approx(0.0)
+    forward = landscape_distance(left, right, p=40.0)
+    backward = landscape_distance(right, left, p=40.0)
+    assert np.isfinite(forward)
+    assert forward >= 0.0
+    assert forward == pytest.approx(backward)
+
+
+def test_homological_derivative_validates_p_even_for_first_window() -> None:
+    """Given previous=None and invalid or infinite Wasserstein exponents p.
+    When homological_derivative is called.
+    Then ValueError is raised before the NaN early return, while valid p still
+    returns NaN and valid previous windows match Wasserstein.
+    """
+    current = _h1((0.5, 2.0))
+    previous = _h1((0.0, 1.0))
+
+    assert math.isnan(homological_derivative(None, current, p=2.0))
+    for p in (0, -1, np.nan, np.inf):
+        with pytest.raises(ValueError, match="p"):
+            homological_derivative(None, current, p=p)
+    for p in (0, -1, np.nan, np.inf):
+        with pytest.raises(ValueError, match="p"):
+            homological_derivative(previous, current, p=p)
+    assert homological_derivative(previous, current, p=2.0) == pytest.approx(
+        wasserstein_distance(previous, current, p=2.0)
+    )
 
 
 def test_distances_handle_zero_persistence_and_duplicate_bars() -> None:
