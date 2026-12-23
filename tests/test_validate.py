@@ -1,4 +1,4 @@
-"""Tests for price and earnings validation rules."""
+"""Feature: Price and earnings validation rules."""
 
 from __future__ import annotations
 
@@ -16,6 +16,10 @@ def _codes(report) -> set[str]:
 
 
 def test_valid_prices_pass(make_prices) -> None:
+    """Given a valid two-ticker price panel with 20 rows.
+    When validated with a minimum history of 5 days.
+    Then the report is ok and includes a dataset summary of 2 tickers and 20 rows.
+    """
     report = validate_prices(make_prices(), min_history_days=5)
 
     assert report.ok
@@ -26,6 +30,10 @@ def test_valid_prices_pass(make_prices) -> None:
 
 
 def test_missing_price_column_is_an_error(make_prices) -> None:
+    """Given a price panel missing the adj_close column.
+    When validated.
+    Then the report is not ok and reports missing_columns.
+    """
     report = validate_prices(make_prices().drop(columns=["adj_close"]))
 
     assert not report.ok
@@ -33,6 +41,10 @@ def test_missing_price_column_is_an_error(make_prices) -> None:
 
 
 def test_nan_critical_column_is_an_error(make_prices) -> None:
+    """Given a price panel with a NaN close value.
+    When validated.
+    Then the report is not ok and reports nan_critical_columns.
+    """
     frame = make_prices()
     frame.loc[0, "close"] = float("nan")
 
@@ -43,6 +55,10 @@ def test_nan_critical_column_is_an_error(make_prices) -> None:
 
 
 def test_duplicate_ticker_date_is_an_error(make_prices) -> None:
+    """Given a price panel containing one duplicated ticker-date row.
+    When validated.
+    Then the report is not ok and reports duplicate_ticker_date with count 1.
+    """
     frame = make_prices()
     frame = pd.concat([frame, frame.iloc[[0]]], ignore_index=True)
 
@@ -54,6 +70,10 @@ def test_duplicate_ticker_date_is_an_error(make_prices) -> None:
 
 
 def test_nonpositive_price_is_an_error(make_prices) -> None:
+    """Given a price panel with a zero adj_close value.
+    When validated.
+    Then the report is not ok and reports nonpositive_prices.
+    """
     frame = make_prices()
     frame.loc[0, "adj_close"] = 0.0
 
@@ -64,6 +84,10 @@ def test_nonpositive_price_is_an_error(make_prices) -> None:
 
 
 def test_weekend_rows_warn(make_prices) -> None:
+    """Given a price panel containing a Saturday row for ticker CCC.
+    When validated.
+    Then the report remains ok and includes a weekend_rows issue.
+    """
     frame = make_prices(periods=3)
     weekend = frame.iloc[[0]].copy()
     weekend["ticker"] = "CCC"
@@ -77,6 +101,10 @@ def test_weekend_rows_warn(make_prices) -> None:
 
 
 def test_short_history_is_reported_as_info(make_prices) -> None:
+    """Given a three-period panel validated against a five-day minimum history.
+    When validated.
+    Then short_history is reported as an info issue with count 2 for AAA and BBB.
+    """
     report = validate_prices(make_prices(periods=3), min_history_days=5)
 
     issue = next(issue for issue in report.issues if issue.code == "short_history")
@@ -86,6 +114,10 @@ def test_short_history_is_reported_as_info(make_prices) -> None:
 
 
 def test_return_outlier_is_flagged(make_prices) -> None:
+    """Given AAA prices tripled at the latest date across all OHLC fields.
+    When validated.
+    Then return_outliers is flagged with at least one occurrence and examples.
+    """
     frame = make_prices(periods=5)
     mask = (frame["ticker"] == "AAA") & (frame["date"] == frame["date"].max())
     for column in ["open", "high", "low", "close", "adj_close"]:
@@ -99,6 +131,10 @@ def test_return_outlier_is_flagged(make_prices) -> None:
 
 
 def test_adjustment_discontinuity_is_flagged(make_prices) -> None:
+    """Given AAA adj_close tripled at the latest date.
+    When validated.
+    Then adjustment_discontinuity is reported.
+    """
     frame = make_prices(periods=5)
     mask = (frame["ticker"] == "AAA") & (frame["date"] == frame["date"].max())
     frame.loc[mask, "adj_close"] *= 3.0
@@ -109,6 +145,10 @@ def test_adjustment_discontinuity_is_flagged(make_prices) -> None:
 
 
 def test_ohlc_violation_warns(make_prices) -> None:
+    """Given an OHLC row whose high is below its low.
+    When validated.
+    Then ohlc_inconsistency is reported.
+    """
     frame = make_prices(periods=5)
     frame.loc[0, "high"] = frame.loc[0, "low"] - 1.0
 
@@ -118,12 +158,20 @@ def test_ohlc_violation_warns(make_prices) -> None:
 
 
 def test_unsorted_rows_warn(make_prices) -> None:
+    """Given price rows in reverse date order.
+    When validated.
+    Then unsorted_rows is reported.
+    """
     report = validate_prices(make_prices().iloc[::-1], min_history_days=5)
 
     assert "unsorted_rows" in _codes(report)
 
 
 def test_valid_earnings_pass(make_earnings) -> None:
+    """Given a valid earnings announcements frame.
+    When validated.
+    Then the report is ok and includes a dataset_summary issue.
+    """
     report = validate_earnings(make_earnings())
 
     assert report.ok
@@ -131,6 +179,10 @@ def test_valid_earnings_pass(make_earnings) -> None:
 
 
 def test_duplicate_earnings_are_reported_as_info(make_earnings) -> None:
+    """Given duplicate earnings rows for the same ticker and date.
+    When validated.
+    Then duplicate_ticker_date is reported as info with count 1.
+    """
     frame = make_earnings([earnings_row(), earnings_row(form="8-K/A")])
 
     report = validate_earnings(frame)
@@ -141,12 +193,20 @@ def test_duplicate_earnings_are_reported_as_info(make_earnings) -> None:
 
 
 def test_unknown_session_warns(make_earnings) -> None:
+    """Given an earnings row with session marked unknown.
+    When validated.
+    Then unknown_session is reported.
+    """
     report = validate_earnings(make_earnings([earnings_row(session="unknown")]))
 
     assert "unknown_session" in _codes(report)
 
 
 def test_uncertain_date_is_reported(make_earnings) -> None:
+    """Given an earnings row with date_uncertain set to yes.
+    When validated.
+    Then uncertain_dates is reported with count 1.
+    """
     report = validate_earnings(make_earnings([earnings_row(date_uncertain="yes")]))
 
     issue = next(issue for issue in report.issues if issue.code == "uncertain_dates")
@@ -154,6 +214,10 @@ def test_uncertain_date_is_reported(make_earnings) -> None:
 
 
 def test_filing_before_announcement_warns(make_earnings) -> None:
+    """Given an earnings row whose filing date precedes the announcement.
+    When validated.
+    Then filing_before_announcement is reported.
+    """
     frame = make_earnings([earnings_row(filing_date=pd.Timestamp("2020-01-27"))])
 
     report = validate_earnings(frame)
@@ -162,6 +226,10 @@ def test_filing_before_announcement_warns(make_earnings) -> None:
 
 
 def test_nan_breaks_return_series_without_forward_fill(make_prices) -> None:
+    """Given a price series with a NaN adj_close followed by constant prices.
+    When validated with a return threshold.
+    Then no return_outliers are reported because the series is not forward-filled.
+    """
     frame = make_prices(periods=5)
     aaa = frame["ticker"] == "AAA"
     dates = sorted(frame.loc[aaa, "date"].unique())
@@ -175,12 +243,20 @@ def test_nan_breaks_return_series_without_forward_fill(make_prices) -> None:
 
 
 def test_validation_report_is_frozen(make_prices) -> None:
+    """Given a validation report.
+    When attempting to assign a new dataset attribute.
+    Then a FrozenInstanceError is raised.
+    """
     report = validate_prices(make_prices(), min_history_days=5)
     with pytest.raises(FrozenInstanceError):
         report.dataset = "other"
 
 
 def test_validation_thresholds_are_independent(make_prices) -> None:
+    """Given a 1.5x adj_close jump validated with max_abs_return 0.6 and max_ratio_jump 0.2.
+    When validated.
+    Then adjustment_discontinuity is reported while return_outliers is not.
+    """
     frame = make_prices(periods=5)
     mask = (frame["ticker"] == "AAA") & (frame["date"] == frame["date"].max())
     frame.loc[mask, "adj_close"] *= 1.5
@@ -192,6 +268,11 @@ def test_validation_thresholds_are_independent(make_prices) -> None:
 
 
 def test_validation_report_add_returns_new_report_without_mutating_original(make_prices) -> None:
+    """Given a validation report.
+    When adding an info issue.
+    Then a new report is returned with the extra issue appended while the original issues
+    tuple remains unchanged.
+    """
     report = validate_prices(make_prices(), min_history_days=5)
     original_issues = report.issues
     original_codes = [issue.code for issue in original_issues]

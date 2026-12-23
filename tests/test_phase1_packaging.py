@@ -1,4 +1,8 @@
-"""Structured packaging and tooling-contract checks for Phase 1."""
+"""Feature: Phase 1 packaging and tooling-contract compliance.
+
+Validates that pyproject.toml, requirements.txt, pytest markers, mypy flags,
+and dependency pins remain consistent and importable.
+"""
 
 from __future__ import annotations
 
@@ -46,6 +50,11 @@ def _minimum_python(specifier: str) -> Version:
 
 
 def test_dependency_sources_agree_and_are_pinned() -> None:
+    """Given requirements.txt and pyproject.toml declare runtime and dev dependencies.
+    When both dependency lists are parsed into canonical package specifications.
+    Then the package sets match, key tools and topology packages are present, and every
+    requirement is pinned with == while ripser and persim agree exactly.
+    """
     project = _pyproject()["project"]
     runtime = list(project["dependencies"])
     dev = list(project["optional-dependencies"]["dev"])
@@ -68,6 +77,11 @@ def test_dependency_sources_agree_and_are_pinned() -> None:
 
 
 def test_project_python_floor_satisfies_all_pinned_dependencies() -> None:
+    """Given a project requires-python floor and pinned requirements.txt entries.
+    When the floor is checked against installed dependency Requires-Python metadata.
+    Then the floor is at least 3.11 and satisfies every applicable pinned dependency's
+    Python constraint.
+    """
     project = _pyproject()["project"]
     requires_python = project["requires-python"]
     project_floor = _minimum_python(requires_python)
@@ -93,18 +107,30 @@ def test_project_python_floor_satisfies_all_pinned_dependencies() -> None:
 
 
 def test_tooling_targets_match_project_python() -> None:
+    """Given the pyproject tooling configuration.
+    When mypy python_version and ruff target-version are inspected.
+    Then both target Python 3.11.
+    """
     pyproject = _pyproject()
     assert pyproject["tool"]["mypy"]["python_version"] == "3.11"
     assert pyproject["tool"]["ruff"]["target-version"] == "py311"
 
 
 def test_pytest_markers_are_registered() -> None:
+    """Given the pytest markers configured in pyproject.toml.
+    When marker names are extracted.
+    Then integration, slow, and benchmark markers are all registered.
+    """
     markers = _pyproject()["tool"]["pytest"]["ini_options"].get("markers", [])
     names = {marker.split(":", 1)[0].strip() for marker in markers}
     assert {"integration", "slow", "benchmark"}.issubset(names)
 
 
 def test_mypy_strict_flags_are_enabled() -> None:
+    """Given the mypy settings in pyproject.toml.
+    When the strictness flags are read.
+    Then disallow_untyped_defs, warn_unused_ignores, and check_untyped_defs are all enabled.
+    """
     mypy = _pyproject()["tool"]["mypy"]
     assert mypy["disallow_untyped_defs"] is True
     assert mypy["warn_unused_ignores"] is True
@@ -112,6 +138,10 @@ def test_mypy_strict_flags_are_enabled() -> None:
 
 
 def test_topology_dependencies_are_importable() -> None:
+    """Given the installed topological data analysis dependencies.
+    When persim and ripser are imported and their metadata versions read.
+    Then both import successfully with ripser version 0.7.1 and persim version 0.4.3.
+    """
     import persim  # noqa: F401
     import ripser  # noqa: F401
 

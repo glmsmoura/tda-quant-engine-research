@@ -1,4 +1,7 @@
-"""Tests for synthetic dynamical systems."""
+"""Feature: Synthetic dynamical system generators.
+
+Tests for synthetic dynamical systems.
+"""
 
 from __future__ import annotations
 
@@ -15,6 +18,10 @@ from tda_engine.synthetic.dynamics import (
 
 
 def test_periodic_series_matches_sine_definition() -> None:
+    """Given periodic_series with n=12, period=4, amplitude=2.0, and phase pi/2.
+    When the series is generated.
+    Then it has shape (12,), matches the sine formula, and repeats with period 4.
+    """
     values = periodic_series(n=12, period=4, amplitude=2.0, phase=np.pi / 2)
 
     assert values.shape == (12,)
@@ -24,6 +31,11 @@ def test_periodic_series_matches_sine_definition() -> None:
 
 
 def test_white_noise_is_seeded_and_calibrated() -> None:
+    """Given white_noise calls with n=2000 and seeds 11, 11, and 12.
+    When the series are generated.
+    Then matching seeds are identical, different seeds differ, and the sample has near-zero
+    mean and unit-scale standard deviation.
+    """
     first = white_noise(n=2000, seed=11)
     second = white_noise(n=2000, seed=11)
     other = white_noise(n=2000, seed=12)
@@ -36,6 +48,11 @@ def test_white_noise_is_seeded_and_calibrated() -> None:
 
 
 def test_ar1_series_recovers_positive_autocorrelation() -> None:
+    """Given ar1_series with n=5000, phi=0.8, sigma=1.0, and seed=4.
+    When the series is generated twice.
+    Then it has shape (5000,), is reproducible, shows lag-1 correlation near 0.8 within
+    0.08, and has standard deviation above 1.0.
+    """
     values = ar1_series(n=5000, phi=0.8, sigma=1.0, seed=4)
 
     assert values.shape == (5000,)
@@ -46,6 +63,10 @@ def test_ar1_series_recovers_positive_autocorrelation() -> None:
 
 
 def test_ar1_rejects_nonstationary_parameter() -> None:
+    """Given ar1_series with phi equal to 1.0 or -1.0.
+    When the series is requested.
+    Then ValueError is raised for each nonstationary parameter.
+    """
     with pytest.raises(ValueError):
         ar1_series(n=100, phi=1.0)
     with pytest.raises(ValueError):
@@ -53,6 +74,11 @@ def test_ar1_rejects_nonstationary_parameter() -> None:
 
 
 def test_lorenz_attractor_is_deterministic_and_bounded() -> None:
+    """Given lorenz_attractor with n=300, dt=0.01, and burn_in=1000.
+    When the attractor is generated twice.
+    Then both runs are identical, shape (300, 3), finite, nonconstant per axis, nonnegative
+    in z, and bounded in x and y.
+    """
     first = lorenz_attractor(n=300, dt=0.01, burn_in=1000)
     second = lorenz_attractor(n=300, dt=0.01, burn_in=1000)
 
@@ -66,6 +92,11 @@ def test_lorenz_attractor_is_deterministic_and_bounded() -> None:
 
 
 def test_rossler_attractor_is_deterministic_and_nonconstant() -> None:
+    """Given rossler_attractor with n=300, dt=0.02, and burn_in=1000.
+    When the attractor is generated twice.
+    Then both runs are identical, shape (300, 3), finite, nonconstant per axis, and
+    nonnegative in z.
+    """
     first = rossler_attractor(n=300, dt=0.02, burn_in=1000)
     second = rossler_attractor(n=300, dt=0.02, burn_in=1000)
 
@@ -77,6 +108,11 @@ def test_rossler_attractor_is_deterministic_and_nonconstant() -> None:
 
 
 def test_dynamics_input_validation() -> None:
+    """Given invalid dynamics parameters such as zero period, zero sample count, negative
+    sigma, zero dt, or negative burn_in.
+    When the generator is called.
+    Then ValueError is raised for each invalid argument.
+    """
     with pytest.raises(ValueError):
         periodic_series(n=10, period=0)
     with pytest.raises(ValueError):

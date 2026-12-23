@@ -23,6 +23,12 @@ repository hygiene. Related documents:
   fixtures; the `integration`-marked config check inspects local inputs and
   skips cleanly when the snapshot is absent, while the integration provenance
   check uses only tracked files.
+- **BDD scenarios in plain pytest:** every test module opens with a
+  `Feature: ...` summary, and every `test_*` function documents its behavior
+  as `Given ... / When ... / Then ...` in the function docstring. Scenarios
+  describe observable behavior rather than implementation steps; plain pytest
+  is used deliberately instead of adding a Gherkin runner or duplicating
+  feature files and step definitions.
 
 ### Structural invariants vs statistical calibration
 

@@ -1,4 +1,4 @@
-"""Tests for baseline volatility features."""
+"""Feature: baseline return and realized-volatility features."""
 
 from __future__ import annotations
 
@@ -14,6 +14,10 @@ from tda_engine.features.volatility import (
 
 
 def test_log_returns_known_values() -> None:
+    """Given a price series of 100, 110, and 99.
+    When log_returns is computed.
+    Then the first return is NaN and the next two equal log(1.1) and log(0.9).
+    """
     prices = pd.Series([100.0, 110.0, 99.0])
 
     returns = log_returns(prices)
@@ -24,6 +28,10 @@ def test_log_returns_known_values() -> None:
 
 
 def test_simple_returns_known_values() -> None:
+    """Given a price series of 100, 110, and 99.
+    When simple_returns is computed.
+    Then the second return is approximately 0.10 and the third approximately -0.10.
+    """
     prices = pd.Series([100.0, 110.0, 99.0])
 
     returns = simple_returns(prices)
@@ -33,6 +41,11 @@ def test_simple_returns_known_values() -> None:
 
 
 def test_realized_volatility_window_math() -> None:
+    """Given alternating positive and negative 0.01 returns.
+    When realized_volatility is computed with window 2 and annualization 252.
+    Then the first value is NaN and later values equal sqrt(252) times the sample standard
+    deviation of a two-value window.
+    """
     returns = pd.Series([0.01, -0.01, 0.01, -0.01])
 
     volatility = realized_volatility(returns, window=2, annualization=252)
@@ -43,6 +56,10 @@ def test_realized_volatility_window_math() -> None:
 
 
 def test_realized_volatility_is_zero_for_constant_returns() -> None:
+    """Given ten identical 0.005 returns.
+    When realized_volatility is computed with window 3 and annualization 252.
+    Then every value from the third observation onward is approximately 0.0.
+    """
     returns = pd.Series([0.005] * 10)
 
     volatility = realized_volatility(returns, window=3, annualization=252)
@@ -51,6 +68,11 @@ def test_realized_volatility_is_zero_for_constant_returns() -> None:
 
 
 def test_invalid_inputs_raise() -> None:
+    """Given non-positive prices, a negative price, a too-small window, or zero annualization.
+    When the return and volatility helpers are called with those invalid inputs.
+    Then each call raises ValueError, with window and annualization messages where
+    applicable.
+    """
     with pytest.raises(ValueError):
         log_returns(pd.Series([100.0, 0.0]))
     with pytest.raises(ValueError):
@@ -62,6 +84,11 @@ def test_invalid_inputs_raise() -> None:
 
 
 def test_simple_returns_do_not_forward_fill_nan() -> None:
+    """Given prices containing a NaN in the middle of the series.
+    When simple_returns is computed.
+    Then the first return and returns touching the NaN are NaN while the second return is
+    approximately 0.10.
+    """
     prices = pd.Series([100.0, 110.0, np.nan, 99.0])
 
     returns = simple_returns(prices)
@@ -73,6 +100,11 @@ def test_simple_returns_do_not_forward_fill_nan() -> None:
 
 
 def test_realized_volatility_rejects_invalid_min_periods() -> None:
+    """Given three returns and a window of 3.
+    When realized_volatility is called with min_periods 0 or 4, then with min_periods 1.
+    Then 0 and 4 raise ValueError mentioning min_periods while min_periods 1 returns a
+    length-3 series.
+    """
     returns = pd.Series([0.01, -0.01, 0.02])
 
     with pytest.raises(ValueError, match="min_periods"):

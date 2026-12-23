@@ -1,4 +1,6 @@
-"""Tests for synthetic market-like generators."""
+"""Feature: Synthetic market-like return generators provide reproducible, calibrated market
+paths with controllable regimes, crashes, and planted topology.
+"""
 
 from __future__ import annotations
 
@@ -202,6 +204,13 @@ def _expected_event_mask(crash_mask: np.ndarray, *, horizon: int) -> np.ndarray:
 
 
 def test_iid_gaussian_market_matches_moments_event_rate_and_is_seeded() -> None:
+    """Given seeded Gaussian iid_market simulations (n=12000, sigma=0.01) including a repeated
+    seed and a different seed.
+    When generating the paths and inspecting returns, labels, and moments.
+    Then the simulation contract holds, seed 0 is reproducible, another seed differs, means
+    and variance match Gaussian bounds, event rates stay within bounds, and lag-1
+    autocorrelation is below 0.05.
+    """
     n = CALIBRATION_N
     sigma = 0.01
     simulations = [
@@ -239,6 +248,11 @@ def test_iid_gaussian_market_matches_moments_event_rate_and_is_seeded() -> None:
 
 
 def test_iid_student_t_market_is_heavier_tailed_and_reproducible() -> None:
+    """Given iid_market with distribution='student_t', df=4.0, n=2000, seed=11 called twice.
+    When generating the paths.
+    Then the simulation contract holds, returns are reproducible and finite, excess kurtosis
+    exceeds 1.0, and the event rate lies between 0.02 and 0.25.
+    """
     simulation = iid_market(n=2000, sigma=0.01, distribution="student_t", df=4.0, seed=11)
     repeated = iid_market(n=2000, sigma=0.01, distribution="student_t", df=4.0, seed=11)
     _assert_simulation_contract(simulation, n=2000)
@@ -251,6 +265,13 @@ def test_iid_student_t_market_is_heavier_tailed_and_reproducible() -> None:
 
 
 def test_iid_student_t_market_matches_standardized_moments_and_event_rates() -> None:
+    """Given six seeded student-t iid_market runs (n=12000, sigma=0.01, df=5.0) plus a repeated
+    seed-0 run.
+    When checking contracts, moments, kurtosis, reproducibility, and event rates.
+    Then each run satisfies the contract, mean and variance fall within standardized bounds,
+    excess kurtosis exceeds 3.0, event rates and their mean stay within bounds, and seeded
+    outputs are reproducible.
+    """
     n = CALIBRATION_N
     sigma = 0.01
     df = 5.0
@@ -289,6 +310,12 @@ def test_iid_student_t_market_matches_standardized_moments_and_event_rates() -> 
 
 
 def test_garch_t_market_shows_volatility_clustering() -> None:
+    """Given two garch_t_market(n=2500, seed=5) calls.
+    When generating returns and inspecting squared-return and return autocorrelations.
+    Then the contract holds, seeded returns are reproducible and finite, squared lag-1
+    autocorrelation exceeds 0.12, absolute return lag-1 autocorrelation is below 0.15, and
+    the event rate lies between 0.02 and 0.25.
+    """
     first = garch_t_market(n=2500, seed=5)
     second = garch_t_market(n=2500, seed=5)
     _assert_simulation_contract(first, n=2500)
@@ -303,6 +330,13 @@ def test_garch_t_market_shows_volatility_clustering() -> None:
 
 
 def test_garch_t_market_shares_garch_t_returns_defaults_and_calibration() -> None:
+    """Given garch_t_market calibrated at n=20000 with explicit omega/alpha/beta and df=5.0, a
+    default n=500 seed=4 run, and direct garch_t_returns calls.
+    When comparing generated returns against garch_t_returns and checking calibration
+    moments.
+    Then the contract holds, returns exactly match garch_t_returns with matching parameters
+    and defaults, and unconditional variance and mean remain within their bounds.
+    """
     n = GARCH_CALIBRATION_N
     omega = GARCH_CALIBRATION_OMEGA
     alpha = GARCH_CALIBRATION_ALPHA
@@ -346,6 +380,11 @@ def test_garch_t_market_shares_garch_t_returns_defaults_and_calibration() -> Non
 
 
 def test_garch_t_market_event_rates_are_bounded_across_seeds() -> None:
+    """Given six seeded garch_t_market(n=12000) simulations.
+    When computing event rates across seeds.
+    Then each simulation satisfies the contract, every per-seed event rate lies in the GARCH
+    bounds, and the mean event rate lies in the mean bounds.
+    """
     n = CALIBRATION_N
     simulations = [garch_t_market(n=n, seed=seed) for seed in CALIBRATION_SEEDS]
     for simulation in simulations:
@@ -356,6 +395,13 @@ def test_garch_t_market_event_rates_are_bounded_across_seeds() -> None:
 
 
 def test_volatility_planted_market_has_observable_regimes_and_predictable_crashes() -> None:
+    """Given two volatility_planted_market(n=1800, seed=13) calls.
+    When inspecting regimes, returns, labels, and repeated outputs.
+    Then the contract with regime holds, results are reproducible, regime share is between
+    0.03 and 0.45, stressed volatility exceeds 1.5x calm, stressed mean is below calm mean,
+    event rate is within 0.03-0.30, and event/non-event trailing volatility ratio exceeds
+    1.25.
+    """
     simulation = volatility_planted_market(n=P2_N, seed=13)
     repeated = volatility_planted_market(n=P2_N, seed=13)
     _assert_simulation_contract(simulation, n=P2_N, expect_regime=True)
@@ -378,6 +424,12 @@ def test_volatility_planted_market_has_observable_regimes_and_predictable_crashe
 
 
 def test_volatility_planted_market_supports_pure_volatility_regime() -> None:
+    """Given five seeded volatility_planted_market(n=1800, crash_drift=0.0) runs.
+    When pooling regime, return, and event statistics across runs.
+    Then each run satisfies the contract with regime, stressed volatility exceeds 1.5x calm,
+    stressed mean is compatible with zero within four standard errors, at least one event
+    occurs, and the pooled event/non-event trailing volatility ratio exceeds 1.25.
+    """
     simulations = [
         volatility_planted_market(n=P2_N, crash_drift=0.0, seed=seed)
         for seed in PURE_VOLATILITY_SEEDS
@@ -412,6 +464,11 @@ def test_volatility_planted_market_supports_pure_volatility_regime() -> None:
 
 
 def test_volatility_planted_market_event_rates_are_bounded_across_seeds() -> None:
+    """Given eight seeded volatility_planted_market(n=1800) runs.
+    When collecting event rates and regime shares across seeds.
+    Then every run satisfies the contract with regime, all event rates and regime shares lie
+    within P2 bounds, and the mean event rate lies within its mean bounds.
+    """
     n = P2_N
     rates: list[float] = []
     shares: list[float] = []
@@ -431,6 +488,15 @@ def test_volatility_planted_market_event_rates_are_bounded_across_seeds() -> Non
 def test_topology_planted_market_matches_baseline_moments_and_places_cycles_before_crashes() -> (
     None
 ):
+    """Given two topology_planted_market(n=1400, seed=9) calls.
+    When examining regimes, crash mask, returns, labels, cycle coefficients, and event
+    timing.
+    Then the contract with regime and crash holds, outputs are reproducible, five 60-day
+    lead regimes end at five 1-day crashes with no overlap, event rate is within 0.04-0.15,
+    high-regime std and lag-1 autocorrelation are within 0.15 of calm non-crash values, the
+    4-day cycle appears in high regime but not calm, at least 90% of events fall within 20
+    days before a crash, and event volatility ratio is below 1.15.
+    """
     simulation = topology_planted_market(n=1400, seed=9)
     repeated = topology_planted_market(n=1400, seed=9)
     _assert_simulation_contract(simulation, n=1400, expect_regime=True, expect_crash=True)
@@ -482,6 +548,12 @@ def test_topology_planted_market_matches_baseline_moments_and_places_cycles_befo
 
 
 def test_p1_lacks_volatility_baseline_separation_where_p2_has_it() -> None:
+    """Given one topology_planted_market(n=1400, seed=9) and one
+    volatility_planted_market(n=1800, seed=13).
+    When comparing their event/non-event trailing volatility ratios.
+    Then P1's ratio is below 1.15, P2's ratio exceeds 1.25, and P2 exceeds P1 by more than
+    0.5.
+    """
     p1 = topology_planted_market(n=P1_N, seed=9)
     p2 = volatility_planted_market(n=P2_N, seed=13)
     p1_ratio = _event_vol_ratio(p1)
@@ -493,6 +565,15 @@ def test_p1_lacks_volatility_baseline_separation_where_p2_has_it() -> None:
 
 
 def test_topology_planted_market_restarts_cycle_phase_for_non_multiple_windows() -> None:
+    """Given topology_planted_market(n=900) with lead_days=35, crash_days=2, and spacing=150,
+    all non-multiples of the 4-day cycle.
+    When generating and inspecting lead/crash runs, per-window cycle fits, labels, and event
+    rates.
+    Then the contract with regime and crash holds, six lead and six crash runs match their
+    lengths and adjacency without overlap, each lead window shows the 4-day sine cycle with
+    near-zero cosine component, at least 85% of events occur within 20 days before a crash,
+    and event rate is within 0.02-0.25.
+    """
     n = 900
     lead_days = 35
     spacing = 150
@@ -544,6 +625,12 @@ def test_topology_planted_market_restarts_cycle_phase_for_non_multiple_windows()
 
 
 def test_topology_planted_market_event_rates_are_bounded_across_seeds() -> None:
+    """Given eight seeded topology_planted_market(n=1400) runs.
+    When checking regime and crash counts and event rates across seeds.
+    Then each run satisfies the contract with regime and crash, has exactly 300 regime days
+    and 5 crash days, every event rate lies within P1 bounds, and the mean rate lies within
+    its bounds.
+    """
     n = P1_N
     rates: list[float] = []
     for seed in PLANTED_SEEDS:
@@ -560,6 +647,11 @@ def test_topology_planted_market_event_rates_are_bounded_across_seeds() -> None:
 
 
 def test_iid_market_validates_df_only_for_student_t() -> None:
+    """Given iid_market called as Gaussian with df=1.5, and as student_t with df=2.0 or NaN.
+    When generating the Gaussian path and requesting the invalid student-t paths.
+    Then the Gaussian simulation satisfies the contract with n=100, while invalid student-t
+    df values raise ValueError mentioning df.
+    """
     simulation = iid_market(n=100, distribution="gaussian", df=1.5, seed=1)
     _assert_simulation_contract(simulation, n=100)
 
@@ -582,6 +674,11 @@ def test_iid_market_validates_df_only_for_student_t() -> None:
     ],
 )
 def test_iid_market_validates_inputs(kwargs: dict[str, object], message: str) -> None:
+    """Given invalid iid_market arguments among n=0, sigma=0, unknown distribution,
+    start_price=0, horizon=0, or threshold=0.
+    When calling iid_market with those arguments.
+    Then a ValueError matching the offending parameter name is raised.
+    """
     with pytest.raises(ValueError, match=message):
         iid_market(**kwargs)  # type: ignore[arg-type]
 
@@ -598,11 +695,22 @@ def test_iid_market_validates_inputs(kwargs: dict[str, object], message: str) ->
     ],
 )
 def test_garch_t_market_validates_parameters(kwargs: dict[str, object], message: str) -> None:
+    """Given invalid garch_t_market parameters among omega, alpha, beta, alpha+beta>=1, or df
+    outside valid bounds.
+    When constructing garch_t_market with those arguments.
+    Then a ValueError matching the offending parameter name or constraint is raised.
+    """
     with pytest.raises(ValueError, match=message):
         garch_t_market(n=100, **kwargs)  # type: ignore[arg-type]
 
 
 def test_planted_market_generators_validate_parameters() -> None:
+    """Given invalid volatility_planted_market or topology_planted_market parameters such as
+    calm_sigma, crash_sigma, crash_drift, persistences, noise_sigma, cycle_amplitude,
+    cycle_period, lead_days, crash_days, crash_size, first_crash, or spacing.
+    When calling the planted generators with each invalid argument.
+    Then a ValueError naming the offending parameter is raised in every case.
+    """
     with pytest.raises(ValueError, match="calm_sigma"):
         volatility_planted_market(n=100, calm_sigma=-0.01)
     with pytest.raises(ValueError, match="crash_sigma"):

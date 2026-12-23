@@ -1,4 +1,7 @@
-"""Tests for configuration loading and protocol alignment."""
+"""Feature: Configuration loading, defaults, and protocol alignment.
+
+Tests for configuration loading and protocol alignment.
+"""
 
 from __future__ import annotations
 
@@ -90,6 +93,11 @@ def _parameters_payload() -> dict:
 
 
 def test_load_config_matches_frozen_protocol_defaults() -> None:
+    """Given the repository's default configuration files.
+    When load_config is called with no root override.
+    Then all frozen protocol defaults for data, labels, validation, embedding, topology, and
+    market are loaded.
+    """
     config = load_config()
 
     assert config.protocol_version == "1.0.1"
@@ -117,6 +125,10 @@ def test_load_config_matches_frozen_protocol_defaults() -> None:
 
 
 def test_load_config_reports_path_in_config(tmp_path: Path) -> None:
+    """Given a config root with a custom reports path.
+    When load_config is called on that root.
+    Then the resolved config reports path matches root/custom_reports.
+    """
     conf = _parameters_payload()
     paths = _paths_payload()
     paths["reports"] = "custom_reports"
@@ -128,7 +140,13 @@ def test_load_config_reports_path_in_config(tmp_path: Path) -> None:
 
 
 def test_load_config_legacy_yaml_without_new_keys(tmp_path: Path) -> None:
-    """Old Phase 0 YAML lacks stride_sensitivity and protocol_version."""
+    """Given old Phase 0 YAML lacks stride_sensitivity and protocol_version, as well as
+    max_ratio_jump, sensitivity keys, and reports.
+    When load_config loads the legacy config root.
+    Then protocol_version defaults to 1.0.1, embedding stride_sensitivity defaults to (5,
+    10), data max_ratio_jump defaults to 0.5, label sensitivities default to (10,) and
+    (0.05, 0.10), and reports defaults to root/reports.
+    """
     conf = _parameters_payload()
     conf.pop("protocol_version")
     conf["embedding"].pop("stride_sensitivity")
@@ -151,6 +169,10 @@ def test_load_config_legacy_yaml_without_new_keys(tmp_path: Path) -> None:
 
 
 def test_load_config_rejects_missing_required_paths_key(tmp_path: Path) -> None:
+    """Given a paths config missing the prices_parquet file key.
+    When load_config is called on that root.
+    Then it raises ValueError naming prices_parquet.
+    """
     paths = _paths_payload()
     paths["files"].pop("prices_parquet")
     root = _write_config_root(tmp_path, parameters=_parameters_payload(), paths=paths)
@@ -161,6 +183,11 @@ def test_load_config_rejects_missing_required_paths_key(tmp_path: Path) -> None:
 
 @pytest.mark.integration
 def test_configured_paths_point_to_existing_inputs() -> None:
+    """Given the default configured input paths and a local data snapshot.
+    When load_config is loaded and the snapshot exists.
+    Then prices, cleaned earnings, failed tickers, and manifest paths all exist (otherwise
+    the test skips).
+    """
     config = load_config()
     targets = [
         config.paths.prices_parquet,
@@ -197,6 +224,10 @@ def test_configured_paths_point_to_existing_inputs() -> None:
 def test_load_config_rejects_invalid_schema_values(
     tmp_path: Path, section: str, key: str, value: object, match: str
 ) -> None:
+    """Given a parameters config with one schema-invalid value in a section key.
+    When load_config is called on that root.
+    Then it raises ValueError matching the invalid key.
+    """
     conf = _parameters_payload()
     conf[section][key] = value
     root = _write_config_root(tmp_path, parameters=conf, paths=_paths_payload())
@@ -206,6 +237,10 @@ def test_load_config_rejects_invalid_schema_values(
 
 
 def test_load_config_rejects_missing_required_data_path(tmp_path: Path) -> None:
+    """Given a paths config missing the data.processed entry.
+    When load_config is called on that root.
+    Then it raises ValueError naming processed.
+    """
     paths = _paths_payload()
     paths["data"].pop("processed")
     root = _write_config_root(tmp_path, parameters=_parameters_payload(), paths=paths)

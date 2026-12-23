@@ -1,4 +1,7 @@
-"""Tests for raw earnings CSV extraction."""
+"""Feature: Raw earnings CSV extraction and validation.
+
+Tests for raw earnings CSV extraction.
+"""
 
 from __future__ import annotations
 
@@ -43,6 +46,12 @@ def _valid_values(**overrides: str) -> list[str]:
 
 
 def test_extract_earnings_skips_comments_short_and_invalid_rows(tmp_path: Path) -> None:
+    """Given a raw earnings CSV with comments, quoted commas, short rows, and invalid or empty
+    CIKs.
+    When extract_earnings_data runs.
+    Then only the two valid rows are written with the expected FIELDNAMES, unquoted company
+    value, and summary counts.
+    """
     source = tmp_path / "raw_earnings.csv"
     destination = tmp_path / "clean" / "earnings.csv"
     lines = [
@@ -75,6 +84,10 @@ def test_extract_earnings_skips_comments_short_and_invalid_rows(tmp_path: Path) 
 
 
 def test_extract_earnings_raises_without_header(tmp_path: Path) -> None:
+    """Given a raw earnings file containing only comments and blank lines.
+    When extract_earnings_data runs.
+    Then it raises ValueError about the missing header.
+    """
     source = tmp_path / "no_header.csv"
     destination = tmp_path / "clean.csv"
     source.write_text("# comment only\n\n# still comment\n", encoding="utf-8")

@@ -1,4 +1,7 @@
-"""Tests for console entry points."""
+"""Feature: Console entry points for earnings extraction and OHLCV fetching.
+
+Tests for console entry points.
+"""
 
 from __future__ import annotations
 
@@ -22,6 +25,11 @@ def _fake_config(tmp_path: Path) -> SimpleNamespace:
 
 
 def test_extract_earnings_main_success(tmp_path: Path, monkeypatch, capsys) -> None:
+    """Given a fake config and patched earnings extraction returning summary counts.
+    When extract_earnings_main is called with no arguments.
+    Then it returns 0, passes configured raw and clean paths to extraction, and prints the
+    counts.
+    """
     config = _fake_config(tmp_path)
     calls: list[tuple[Path, Path]] = []
 
@@ -43,6 +51,10 @@ def test_extract_earnings_main_success(tmp_path: Path, monkeypatch, capsys) -> N
 
 
 def test_extract_earnings_main_help(capsys) -> None:
+    """Given the extract_earnings_main CLI.
+    When invoked with --help.
+    Then it exits with code 0 and prints usage text.
+    """
     with pytest.raises(SystemExit) as excinfo:
         cli.extract_earnings_main(["--help"])
 
@@ -51,6 +63,12 @@ def test_extract_earnings_main_help(capsys) -> None:
 
 
 def test_fetch_ohlcv_main_success(tmp_path: Path, monkeypatch, capsys) -> None:
+    """Given a fake config and patched OHLCV fetch returning a 12-row frame and one failed
+    ticker.
+    When fetch_ohlcv_main is called with explicit start and end dates.
+    Then it returns 0, passes configured paths and date range to the fetcher, and prints the
+    counts.
+    """
     config = _fake_config(tmp_path)
     captured: dict = {}
 
@@ -80,6 +98,10 @@ def test_fetch_ohlcv_main_success(tmp_path: Path, monkeypatch, capsys) -> None:
 
 
 def test_fetch_ohlcv_main_help_documents_exclusive_end(capsys) -> None:
+    """Given the fetch_ohlcv_main CLI.
+    When invoked with --help.
+    Then it exits with code 0 and documents that the end date is exclusive.
+    """
     with pytest.raises(SystemExit) as excinfo:
         cli.fetch_ohlcv_main(["--help"])
 

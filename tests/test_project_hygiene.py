@@ -1,4 +1,4 @@
-"""Repository hygiene, tooling and documentation contract tests."""
+"""Feature: Repository hygiene, tooling and documentation contract tests."""
 
 from __future__ import annotations
 
@@ -24,6 +24,11 @@ def _pyproject() -> dict:
 
 
 def test_ci_workflow_installs_pinned_lock_and_supported_pythons() -> None:
+    """Given pyproject.toml and the CI workflow.
+    When Python support and CI commands are inspected.
+    Then requires-python includes 3.11 and excludes 3.10, the matrix is 3.11 and 3.12, and
+    the pinned install and quality gate commands are present.
+    """
     pyproject = _pyproject()
     requires_python = pyproject["project"]["requires-python"]
     assert "3.11" in requires_python
@@ -51,6 +56,11 @@ def test_ci_workflow_installs_pinned_lock_and_supported_pythons() -> None:
 
 
 def test_local_check_script_documents_pinned_install_and_runs_gates() -> None:
+    """Given scripts/check.sh.
+    When its contents are inspected.
+    Then it contains the pinned requirements install, pip check, and the ruff, pytest and
+    mypy gate commands.
+    """
     script = ROOT / "scripts" / "check.sh"
     assert script.exists(), "scripts/check.sh is missing"
     text = script.read_text(encoding="utf-8")
@@ -67,17 +77,29 @@ def test_local_check_script_documents_pinned_install_and_runs_gates() -> None:
 
 
 def test_legacy_root_scripts_are_removed() -> None:
+    """Given the repository root.
+    When legacy script paths are checked.
+    Then fetch_ohlcv_data.py and extract_earnings_data.py do not exist.
+    """
     assert not (ROOT / "fetch_ohlcv_data.py").exists()
     assert not (ROOT / "extract_earnings_data.py").exists()
 
 
 def test_scripts_do_not_mutate_sys_path() -> None:
+    """Given every Python script in scripts/.
+    When its contents are searched.
+    Then none of them contain a sys.path mutation.
+    """
     for path in sorted((ROOT / "scripts").glob("*.py")):
         text = path.read_text(encoding="utf-8")
         assert "sys.path" not in text, f"{path.name} mutates sys.path"
 
 
 def test_console_entry_points_resolve_to_callables() -> None:
+    """Given the console scripts declared in pyproject.toml.
+    When each entry point is imported.
+    Then the expected entry points are declared and every target resolves to a callable.
+    """
     scripts = _pyproject()["project"]["scripts"]
     expected = {
         "tda-build-dataset",
@@ -95,6 +117,10 @@ def test_console_entry_points_resolve_to_callables() -> None:
 
 
 def test_gitignore_is_clean_and_data_readme_exists() -> None:
+    """Given .gitignore and the data directory.
+    When they are inspected.
+    Then no MyPiT ignores remain, .hypothesis/ is ignored, and data/README.md exists.
+    """
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "MyPiT" not in gitignore
     assert "mypit/" not in gitignore
@@ -103,6 +129,11 @@ def test_gitignore_is_clean_and_data_readme_exists() -> None:
 
 
 def test_data_docs_only_reference_existing_scripts_and_commands() -> None:
+    """Given docs/DATA.md.
+    When its script references and commands are checked.
+    Then legacy script names are absent, every referenced script path exists, and the
+    canonical pipeline commands are documented.
+    """
     text = (ROOT / "docs" / "DATA.md").read_text(encoding="utf-8")
 
     assert "fetch_ohlcv_data.py" not in text
@@ -118,6 +149,10 @@ def test_data_docs_only_reference_existing_scripts_and_commands() -> None:
 
 
 def test_data_docs_mention_phase1_artifacts_and_check_script() -> None:
+    """Given docs/DATA.md.
+    When it is searched for Phase 1 tooling.
+    Then the benchmark report path, benchmark script and check script are all mentioned.
+    """
     text = (ROOT / "docs" / "DATA.md").read_text(encoding="utf-8")
     for token in (
         "reports/phase1_benchmark.json",
@@ -128,11 +163,19 @@ def test_data_docs_mention_phase1_artifacts_and_check_script() -> None:
 
 
 def test_todo_does_not_hardcode_stale_test_count() -> None:
+    """Given TODO.md.
+    When it is searched.
+    Then it contains no hardcoded '(N passing)' test count.
+    """
     text = (ROOT / "TODO.md").read_text(encoding="utf-8")
     assert re.search(r"\(\d+ passing\)", text) is None
 
 
 def test_todo_places_feature_contract_in_p15() -> None:
+    """Given TODO.md.
+    When the P1.0 and P1.5 sections are compared.
+    Then the frozen feature contract and schema report are planned under P1.5 and not P1.0.
+    """
     text = (ROOT / "TODO.md").read_text(encoding="utf-8")
     p10 = text.split("### P1.0", 1)[1].split("### P1.1", 1)[0]
     p15 = text.split("### P1.5", 1)[1].split("### P1.6", 1)[0]
@@ -142,6 +185,10 @@ def test_todo_places_feature_contract_in_p15() -> None:
 
 
 def test_phase1_benchmark_records_h2_decision() -> None:
+    """Given reports/phase1_benchmark.json.
+    When it is parsed.
+    Then it records an acceptable H2 decision, passing H2 oracles, and benchmark timings.
+    """
     path = ROOT / "reports" / "phase1_benchmark.json"
     assert path.exists()
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -152,6 +199,10 @@ def test_phase1_benchmark_records_h2_decision() -> None:
 
 @pytest.mark.integration
 def test_committed_reports_provenance_is_relative_and_matches_manifest() -> None:
+    """Given the committed data quality report and data manifest.
+    When their provenance is checked.
+    Then the manifest path is relative and its recorded SHA-256 matches the manifest bytes.
+    """
     report_path = ROOT / "reports" / "data_quality.json"
     manifest_path = ROOT / "data" / "manifest.json"
     if not report_path.exists() or not manifest_path.exists():
@@ -174,6 +225,11 @@ REQUIRED_DOCS = (
 
 
 def test_required_project_docs_exist_and_are_linked() -> None:
+    """Given the required project documents.
+    When existence and links are checked.
+    Then all four files exist and CONTEXT.md and TODO.md each reference every required
+    document.
+    """
     for relative in REQUIRED_DOCS:
         assert (ROOT / relative).is_file(), f"missing project document: {relative}"
     for name in ("CONTEXT.md", "TODO.md"):
@@ -183,6 +239,11 @@ def test_required_project_docs_exist_and_are_linked() -> None:
 
 
 def test_readme_documents_entry_points_and_doc_index() -> None:
+    """Given README.md.
+    When its contents are inspected.
+    Then it names every declared console entry point and links every indexed documentation
+    file.
+    """
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     for name in _pyproject()["project"]["scripts"]:
         assert name in text, f"README.md does not document entry point {name}"
@@ -202,6 +263,10 @@ def test_readme_documents_entry_points_and_doc_index() -> None:
 
 
 def test_phase1_plan_header_reflects_in_progress_status() -> None:
+    """Given docs/PHASE1_PLAN.md.
+    When its status header is checked.
+    Then it reflects in-progress status and omits stale planned-status and test-count text.
+    """
     text = (ROOT / "docs" / "PHASE1_PLAN.md").read_text(encoding="utf-8")
     assert "Status: **planned**" not in text
     assert "72 passing tests" not in text
@@ -209,6 +274,10 @@ def test_phase1_plan_header_reflects_in_progress_status() -> None:
 
 
 def test_project_status_matches_tracked_reports() -> None:
+    """Given docs/PROJECT_STATUS.md and the tracked quality and benchmark reports.
+    When their values are compared.
+    Then the status document includes every formatted metric, decision, risk and gate token.
+    """
     status = (ROOT / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")
     quality = json.loads((ROOT / "reports" / "data_quality.json").read_text(encoding="utf-8"))
     benchmark = json.loads((ROOT / "reports" / "phase1_benchmark.json").read_text(encoding="utf-8"))
@@ -234,6 +303,10 @@ def test_project_status_matches_tracked_reports() -> None:
 
 
 def test_data_docs_reconcile_raw_and_processed_snapshot() -> None:
+    """Given docs/DATA.md, data/manifest.json and reports/data_quality.json.
+    When row counts are compared.
+    Then the documentation mentions every formatted manifest and quality row count.
+    """
     text = (ROOT / "docs" / "DATA.md").read_text(encoding="utf-8")
     manifest = json.loads((ROOT / "data" / "manifest.json").read_text(encoding="utf-8"))
     quality = json.loads((ROOT / "reports" / "data_quality.json").read_text(encoding="utf-8"))
@@ -252,6 +325,11 @@ def test_data_docs_reconcile_raw_and_processed_snapshot() -> None:
 
 
 def test_architecture_documents_every_module_and_testing_lists_every_suite() -> None:
+    """Given the source package and test suite.
+    When architecture and testing docs are checked.
+    Then every non-init module appears in ARCHITECTURE.md, every test file appears in
+    TESTING.md, and testing markers are documented.
+    """
     architecture = (ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
     modules = sorted(
         path.relative_to(ROOT / "src" / "tda_engine").as_posix()
@@ -273,6 +351,10 @@ def _squash(text: str) -> str:
 
 
 def test_project_status_validation_counts_match_quality_report() -> None:
+    """Given docs/PROJECT_STATUS.md and reports/data_quality.json.
+    When the earnings validation line is compared.
+    Then its warning and info counts match the quality report.
+    """
     status = (ROOT / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")
     quality = json.loads((ROOT / "reports" / "data_quality.json").read_text(encoding="utf-8"))
     earnings_line = next(line for line in status.splitlines() if "Earnings validation" in line)
@@ -284,6 +366,11 @@ def test_project_status_validation_counts_match_quality_report() -> None:
 
 
 def test_provenance_docs_scope_full_block_to_data_quality_report() -> None:
+    """Given tracked reports and project docs.
+    When provenance wording is inspected.
+    Then data_quality.json has provenance, phase1_benchmark.json does not, and the docs
+    scope provenance only to the data quality report.
+    """
     quality = json.loads((ROOT / "reports" / "data_quality.json").read_text(encoding="utf-8"))
     benchmark = json.loads((ROOT / "reports" / "phase1_benchmark.json").read_text(encoding="utf-8"))
     assert "provenance" in quality
@@ -304,6 +391,11 @@ def test_provenance_docs_scope_full_block_to_data_quality_report() -> None:
 
 
 def test_testing_guide_describes_integration_test_skip_behavior() -> None:
+    """Given TESTING.md, PROJECT_STATUS.md and README.md.
+    When integration-test messages are checked.
+    Then they describe skipping on a clean checkout with tracked files and omit stale
+    always-pass claims.
+    """
     testing = _squash((ROOT / "docs" / "TESTING.md").read_text(encoding="utf-8")).lower()
     status = _squash((ROOT / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")).lower()
     readme = _squash((ROOT / "README.md").read_text(encoding="utf-8")).lower()
@@ -322,6 +414,11 @@ def test_testing_guide_describes_integration_test_skip_behavior() -> None:
 
 
 def test_raw_guard_docs_scope_the_guard_to_the_phase0_pipeline() -> None:
+    """Given README.md and safety.py.
+    When the raw guard documentation is checked.
+    Then it is scoped to the Phase 0 pipeline including tda-fetch-ohlcv and omits
+    all-writers claims.
+    """
     readme = _squash((ROOT / "README.md").read_text(encoding="utf-8")).lower()
     safety = _squash(
         (ROOT / "src" / "tda_engine" / "io" / "safety.py").read_text(encoding="utf-8")
@@ -335,6 +432,11 @@ def test_raw_guard_docs_scope_the_guard_to_the_phase0_pipeline() -> None:
 
 
 def test_phase1_plan_matches_frozen_truncation_convention() -> None:
+    """Given docs/PHASE1_PLAN.md.
+    When the truncation convention is inspected.
+    Then it documents truncated=True capped at threshold and omits stale alternative
+    wording.
+    """
     plan = _squash((ROOT / "docs" / "PHASE1_PLAN.md").read_text(encoding="utf-8"))
     assert "rather than inventing a cap" not in plan
     assert "if none, at the point-cloud diameter" not in plan
@@ -343,6 +445,11 @@ def test_phase1_plan_matches_frozen_truncation_convention() -> None:
 
 
 def test_h2_benchmark_status_is_consistent_across_docs() -> None:
+    """Given TODO.md and CONTEXT.md.
+    When H2 benchmark status is checked.
+    Then P1.7 includes the full Phase 1 runtime/memory benchmark and report path while
+    CONTEXT.md records the secondary_only decision without stale pending wording.
+    """
     todo = (ROOT / "TODO.md").read_text(encoding="utf-8")
     context = _squash((ROOT / "CONTEXT.md").read_text(encoding="utf-8")).lower()
     assert "Runtime/memory benchmark and recorded H2 decision" not in todo
@@ -354,6 +461,11 @@ def test_h2_benchmark_status_is_consistent_across_docs() -> None:
 
 
 def test_docs_distinguish_configured_data_and_planned_stack() -> None:
+    """Given the data README, CONTEXT.md and DATA.md.
+    When setup descriptions are checked.
+    Then they distinguish configured data paths and planned Phase 2/3 panels from stale
+    claims.
+    """
     data_readme = _squash((ROOT / "data" / "README.md").read_text(encoding="utf-8")).lower()
     context = _squash((ROOT / "CONTEXT.md").read_text(encoding="utf-8")).lower()
     data_doc = _squash((ROOT / "docs" / "DATA.md").read_text(encoding="utf-8")).lower()
@@ -366,6 +478,11 @@ def test_docs_distinguish_configured_data_and_planned_stack() -> None:
 
 
 def test_project_status_explains_raw_vs_clean_outlier_count_difference() -> None:
+    """Given PROJECT_STATUS.md and the quality report.
+    When outlier counts are compared.
+    Then the raw return_outlier count exceeds the retained flags and the status explains the
+    excluded-ticker difference and retained count.
+    """
     status = _squash((ROOT / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")).lower()
     quality = json.loads((ROOT / "reports" / "data_quality.json").read_text(encoding="utf-8"))
     raw = next(
@@ -381,6 +498,11 @@ def test_project_status_explains_raw_vs_clean_outlier_count_difference() -> None
 
 
 def test_snapshot_docs_note_post_baseline_documentation_updates() -> None:
+    """Given PROJECT_STATUS.md and TESTING.md.
+    When they are inspected.
+    Then both note post-baseline documentation and hygiene test updates and TESTING.md names
+    the code baseline commit.
+    """
     status = _squash((ROOT / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8")).lower()
     testing = _squash((ROOT / "docs" / "TESTING.md").read_text(encoding="utf-8")).lower()
     assert "documentation and hygiene tests added after this code baseline" in status

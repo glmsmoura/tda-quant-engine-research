@@ -1,4 +1,7 @@
-"""Tests for earnings de-duplication and trading-date alignment."""
+"""Feature: Earnings de-duplication and trading-date alignment.
+
+Tests for earnings de-duplication and trading-date alignment.
+"""
 
 from __future__ import annotations
 
@@ -15,6 +18,12 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def test_dedup_prefers_original_8k_and_counts_filings(make_earnings) -> None:
+    """Given an original 8-K, a later amended 8-K/A for the same announcement date, and a
+    separate Q2 filing.
+    When dedup_earnings is called.
+    Then the January announcement collapses to the original 8-K with n_filings=2 and total
+    n_filings sums to 3.
+    """
     first = earnings_row(
         form="8-K/A",
         filing_date=pd.Timestamp("2020-01-29"),
@@ -46,6 +55,10 @@ def test_dedup_prefers_original_8k_and_counts_filings(make_earnings) -> None:
 
 
 def test_dedup_fixture_collapses_amended_filing() -> None:
+    """Given the earnings_tiny fixture containing an amended filing.
+    When dedup_earnings is called.
+    Then 4 rows collapse to 3, keeping the 8-K with n_filings=2 for AAPL on 2020-01-28.
+    """
     frame = load_earnings(FIXTURES / "earnings_tiny.csv")
 
     deduplicated = dedup_earnings(frame)
@@ -61,6 +74,12 @@ def test_dedup_fixture_collapses_amended_filing() -> None:
 
 
 def test_effective_trading_date_session_mapping(make_earnings) -> None:
+    """Given earnings events across before-open, during-session, after-close, weekend,
+    unknown-session, holiday, and post-horizon dates.
+    When effective_trading_date maps them onto the provided trading-day calendar.
+    Then each event maps to the expected next trading day, and events beyond the calendar
+    are marked missing with effective_date_missing=True.
+    """
     trading_days = pd.bdate_range("2020-01-06", periods=12)  # Jan 6 - Jan 21
     trading_days = trading_days[trading_days != pd.Timestamp("2020-01-20")]  # holiday
     rows = [
@@ -108,5 +127,9 @@ def test_effective_trading_date_session_mapping(make_earnings) -> None:
 
 
 def test_effective_trading_date_requires_trading_days(make_earnings) -> None:
+    """Given an earnings frame and an empty trading-day list.
+    When effective_trading_date is called.
+    Then it raises ValueError requiring at least one date.
+    """
     with pytest.raises(ValueError, match="at least one date"):
         effective_trading_date(make_earnings(), [])

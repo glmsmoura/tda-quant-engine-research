@@ -1,4 +1,8 @@
-"""Integration tests for the Phase 0 dataset builder."""
+"""Feature: Phase 0 dataset builder integration behavior.
+
+Covers dataclass wiring, index-level selection, label generation, event-rate
+tabulation, provenance reporting, and data-cleaning policy reports.
+"""
 
 from __future__ import annotations
 
@@ -149,6 +153,13 @@ def _write_project_root(
 
 
 def test_build_phase0_writes_clean_outputs_and_reports(tmp_path, make_prices) -> None:
+    """Given a temporary project root with crash-shaped prices, tiny earnings, and configured
+    paths.
+    When the Phase 0 dataset is built with writes enabled.
+    Then clean outputs and reports are written with an EW_PROXY index, 80 prices, 3
+    earnings, 40 labels, ZZZ excluded for insufficient_history, and the expected report
+    payloads and label columns.
+    """
     root = _write_project_root(tmp_path, make_prices)
     config = load_config(root)
 
@@ -202,6 +213,11 @@ def test_build_phase0_writes_clean_outputs_and_reports(tmp_path, make_prices) ->
 
 
 def test_build_phase0_prefers_external_index(tmp_path, make_prices) -> None:
+    """Given a project root whose external market file contains a NaN holiday row.
+    When the Phase 0 dataset is built.
+    Then the index is ^GSPC starting at 3000.0 with 40 levels, labels use ^GSPC, and the
+    last 3 labels are NaN.
+    """
     root = _write_project_root(tmp_path, make_prices, with_market=True)
     config = load_config(root)
 
@@ -215,6 +231,11 @@ def test_build_phase0_prefers_external_index(tmp_path, make_prices) -> None:
 
 
 def test_build_phase0_can_skip_writes(tmp_path, make_prices) -> None:
+    """Given a configured project root.
+    When the Phase 0 dataset is built with write disabled.
+    Then 80 price rows are returned while the processed directory stays empty and no reports
+    directory is created.
+    """
     root = _write_project_root(tmp_path, make_prices)
     config = load_config(root)
 
@@ -226,6 +247,10 @@ def test_build_phase0_can_skip_writes(tmp_path, make_prices) -> None:
 
 
 def test_build_index_level_uses_adjusted_close(tmp_path, make_prices) -> None:
+    """Given saved market data whose adjusted closes are 90, 91, and 92.
+    When build_index_level reads ^GSPC with price_field adj_close.
+    Then the returned name is ^GSPC and the level values are 90, 91, and 92.
+    """
     from tda_engine.pipeline import build_index_level
 
     dates = pd.bdate_range("2020-01-01", periods=3)
@@ -253,6 +278,10 @@ def test_build_index_level_uses_adjusted_close(tmp_path, make_prices) -> None:
 
 
 def test_build_index_level_falls_back_to_close(tmp_path, make_prices) -> None:
+    """Given saved market data without an adjusted close column.
+    When build_index_level reads ^GSPC with price_field adj_close.
+    Then the returned level falls back to the close values 100, 101, and 102.
+    """
     from tda_engine.pipeline import build_index_level
 
     dates = pd.bdate_range("2020-01-01", periods=3)
@@ -278,6 +307,11 @@ def test_build_index_level_falls_back_to_close(tmp_path, make_prices) -> None:
 
 
 def test_build_phase0_labels_align_by_date_with_shuffled_market(tmp_path, make_prices) -> None:
+    """Given an external market parquet whose rows have been randomly shuffled.
+    When the Phase 0 dataset is built without writing.
+    Then label dates are strictly increasing and unique, labels align with the reset index
+    level, and the last 3 labels are NaN.
+    """
     root = _write_project_root(tmp_path, make_prices, with_market=True)
     market_path = root / "data/external/market.parquet"
     market = pd.read_parquet(market_path)
@@ -295,6 +329,12 @@ def test_build_phase0_labels_align_by_date_with_shuffled_market(tmp_path, make_p
 
 
 def test_event_rate_table_uses_config_primary_labels(tmp_path, make_prices) -> None:
+    """Given a declining index series and a LabelConfig with primary horizon 5, threshold 0.06,
+    and sensitivity values.
+    When event_rate_table is called with that configuration.
+    Then the table includes horizons 3 and 5 and thresholds 0.04 and 0.06, and the primary
+    row matches drawdown labels for horizon 5 and threshold 0.06.
+    """
     from tda_engine.config import LabelConfig
     from tda_engine.pipeline import event_rate_table
 
@@ -319,6 +359,10 @@ def test_event_rate_table_uses_config_primary_labels(tmp_path, make_prices) -> N
 
 
 def test_event_rate_table_all_nan_reports_nan_rate() -> None:
+    """Given a two-day index series and a label configuration with horizon 5.
+    When event_rate_table is called.
+    Then the single row has zero valid labels, zero events, and a NaN event rate.
+    """
     from tda_engine.config import LabelConfig
     from tda_engine.pipeline import event_rate_table
 
@@ -340,6 +384,11 @@ def test_event_rate_table_all_nan_reports_nan_rate() -> None:
 
 
 def test_pipeline_reports_provenance(tmp_path, make_prices) -> None:
+    """Given a project root with an empty manifest and a custom build command name.
+    When the Phase 0 dataset is built.
+    Then data_quality provenance records the manifest SHA-256, command, git commit, and
+    timestamp, and the summary includes the provenance hash.
+    """
     root = _write_project_root(tmp_path, make_prices)
     manifest = root / "data/manifest.json"
     manifest.write_text('{"files": {}}\n', encoding="utf-8")
@@ -360,6 +409,11 @@ def test_pipeline_reports_provenance(tmp_path, make_prices) -> None:
 
 
 def test_pipeline_writes_to_configured_reports_directory(tmp_path, make_prices) -> None:
+    """Given a project root whose paths configuration redirects reports to custom_reports.
+    When the Phase 0 dataset is built.
+    Then data_quality.json appears under custom_reports and the default reports directory is
+    not created.
+    """
     root = _write_project_root(tmp_path, make_prices)
     paths_path = root / "config/paths.yaml"
     paths = yaml.safe_load(paths_path.read_text(encoding="utf-8"))
@@ -374,6 +428,10 @@ def test_pipeline_writes_to_configured_reports_directory(tmp_path, make_prices) 
 
 
 def test_pipeline_leaves_raw_data_byte_identical(tmp_path, make_prices) -> None:
+    """Given a project root with raw data files hashed before the build.
+    When the Phase 0 dataset is built.
+    Then every raw file retains the same SHA-256 hash afterward.
+    """
     root = _write_project_root(tmp_path, make_prices)
     before = {
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -391,6 +449,11 @@ def test_pipeline_leaves_raw_data_byte_identical(tmp_path, make_prices) -> None:
 
 
 def test_pipeline_refuses_output_inside_raw(tmp_path, make_prices) -> None:
+    """Given a paths configuration that places prices_clean inside data/raw.
+    When the Phase 0 dataset build is attempted.
+    Then a ValueError mentioning raw is raised and no cleaned file is written to the raw
+    directory.
+    """
     root = _write_project_root(tmp_path, make_prices)
     paths_path = root / "config/paths.yaml"
     paths = yaml.safe_load(paths_path.read_text(encoding="utf-8"))
@@ -405,6 +468,12 @@ def test_pipeline_refuses_output_inside_raw(tmp_path, make_prices) -> None:
 
 
 def test_pipeline_reports_anomaly_policy_and_cleaning_stats(tmp_path, make_prices) -> None:
+    """Given raw prices with one NaN adjusted close for ticker AAA.
+    When the Phase 0 dataset is built.
+    Then the data policy reports keep_flagged, one dropped missing-price row, the
+    return_outlier and ratio_discontinuity flags, configured thresholds, and 39 remaining
+    AAA rows.
+    """
     root = _write_project_root(tmp_path, make_prices)
     prices_path = root / "data/raw/prices.parquet"
     prices = pd.read_parquet(prices_path)
@@ -426,6 +495,10 @@ def test_pipeline_reports_anomaly_policy_and_cleaning_stats(tmp_path, make_price
 
 
 def test_phase0_result_is_frozen(tmp_path, make_prices) -> None:
+    """Given a Phase 0 build result produced without writing.
+    When an attempt is made to replace its prices attribute.
+    Then a FrozenInstanceError is raised.
+    """
     from dataclasses import FrozenInstanceError
 
     root = _write_project_root(tmp_path, make_prices)
@@ -437,6 +510,11 @@ def test_phase0_result_is_frozen(tmp_path, make_prices) -> None:
 
 
 def test_pipeline_provenance_manifest_path_is_relative(tmp_path, make_prices) -> None:
+    """Given a project root containing a data manifest and a custom build command.
+    When the Phase 0 dataset is built.
+    Then the provenance manifest_path is relative, does not include the root path, and
+    exists under the configured root.
+    """
     root = _write_project_root(tmp_path, make_prices)
     (root / "data/manifest.json").write_text('{"files": {}}\n', encoding="utf-8")
     config = load_config(root)
@@ -451,6 +529,11 @@ def test_pipeline_provenance_manifest_path_is_relative(tmp_path, make_prices) ->
 
 
 def test_pipeline_reports_duplicate_cleaning_stats(tmp_path, make_prices) -> None:
+    """Given raw prices containing a duplicated first row with a conflicting close value.
+    When the Phase 0 dataset is built.
+    Then the data policy reports one duplicate row removed and one duplicate conflict, and
+    both appear in the summary markdown.
+    """
     root = _write_project_root(tmp_path, make_prices)
     prices_path = root / "data/raw/prices.parquet"
     prices = pd.read_parquet(prices_path)
