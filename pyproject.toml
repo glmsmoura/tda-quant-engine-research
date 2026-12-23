@@ -6,28 +6,28 @@ build-backend = "setuptools.build_meta"
 name = "tda-engine"
 version = "0.1.0"
 description = "Topological Data Analysis engine for market regime and crash early-warning research."
-requires-python = ">=3.11"
+requires-python = ">=3.15"
 dependencies = [
-    "numpy>=1.24",
-    "pandas>=2.0",
-    "scipy>=1.10",
-    "scikit-learn>=1.3",
-    "pyarrow>=12.0",
-    "pyyaml>=6.0",
-    "yfinance>=0.2",
-    "tqdm>=4.65",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "scipy>=1.18.1",
+    "scikit-learn>=1.10.0",
+    "pyarrow>=27.0.0",
+    "pyyaml>=6.0.5",
+    "yfinance>=1.9.0",
+    "tqdm>=4.70.2",
     "ripser==0.7.1",
     "persim==0.4.3",
-    "matplotlib>=3.7",
+    "matplotlib>=3.11.2",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.0",
-    "hypothesis>=6.0",
-    "ruff>=0.6",
-    "mypy>=1.10",
-    "packaging>=24.0",
+    "pytest>=9.2.0",
+    "hypothesis>=6.177.3",
+    "ruff>=0.17.8",
+    "mypy>=2.5.0",
+    "packaging>=26.4",
 ]
 
 [project.scripts]
@@ -46,6 +46,7 @@ pythonpath = ["src"]
 addopts = "-ra"
 filterwarnings = [
     "error::FutureWarning",
+    "ignore:.*invalid escape sequence.*:SyntaxWarning:persim.*",
 ]
 markers = [
     "integration: requires the local data snapshot on disk",
@@ -56,13 +57,13 @@ markers = [
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py315"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.mypy]
-python_version = "3.11"
+python_version = "3.15"
 ignore_missing_imports = true
 disallow_untyped_defs = true
 warn_unused_ignores = true

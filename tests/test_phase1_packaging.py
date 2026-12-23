@@ -79,13 +79,13 @@ def test_dependency_sources_agree_and_are_pinned() -> None:
 def test_project_python_floor_satisfies_all_pinned_dependencies() -> None:
     """Given a project requires-python floor and pinned requirements.txt entries.
     When the floor is checked against installed dependency Requires-Python metadata.
-    Then the floor is at least 3.11 and satisfies every applicable pinned dependency's
+    Then the floor is at least 3.15 and satisfies every applicable pinned dependency's
     Python constraint.
     """
     project = _pyproject()["project"]
     requires_python = project["requires-python"]
     project_floor = _minimum_python(requires_python)
-    assert project_floor >= Version("3.11")
+    assert project_floor >= Version("3.15")
 
     pinned = _named_specs(_requirements())
     for entry in _requirements():
@@ -109,11 +109,11 @@ def test_project_python_floor_satisfies_all_pinned_dependencies() -> None:
 def test_tooling_targets_match_project_python() -> None:
     """Given the pyproject tooling configuration.
     When mypy python_version and ruff target-version are inspected.
-    Then both target Python 3.11.
+    Then both target Python 3.15.
     """
     pyproject = _pyproject()
-    assert pyproject["tool"]["mypy"]["python_version"] == "3.11"
-    assert pyproject["tool"]["ruff"]["target-version"] == "py311"
+    assert pyproject["tool"]["mypy"]["python_version"] == "3.15"
+    assert pyproject["tool"]["ruff"]["target-version"] == "py315"
 
 
 def test_pytest_markers_are_registered() -> None:

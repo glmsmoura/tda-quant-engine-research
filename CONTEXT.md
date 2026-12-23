@@ -63,7 +63,7 @@ Project references:
 
 ## Technical Stack
 
-- **Language:** Python 3.11+
+- **Language:** Python 3.15+
 - **TDA backend:** `ripser` is the active persistence backend; `persim`
   provides bottleneck distance in the P1.3 distance utilities; `giotto-tda`
   is not a project dependency.

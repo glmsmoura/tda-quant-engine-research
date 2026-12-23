@@ -151,7 +151,7 @@ TDA results. Full details, tests and acceptance criteria are in
 
 ### Phase 1 exit gates
 
-- [x] G1 repository/dependency hygiene (verified locally: Python >=3.11,
+- [x] G1 repository/dependency hygiene (verified locally: Python >=3.15,
   pinned requirements, mypy/ruff/pytest green; first GitHub Actions CI run
   pending initial remote push).
 - [ ] G2 topological oracle matrix.

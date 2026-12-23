@@ -122,7 +122,7 @@ def validate_prices(
             count=nonpositive,
         )
 
-    weekends = int((frame["date"].dt.weekday >= 5).sum())
+    weekends = int((frame["date"].dt.day_of_week >= 5).sum())
     if weekends:
         report = report.add(
             "warning",

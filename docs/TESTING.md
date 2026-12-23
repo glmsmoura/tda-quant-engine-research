@@ -1,7 +1,7 @@
 # Testing Guide
 
-Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`; documentation and
-hygiene tests added from `ff8d8eb` onward). The suite is the primary
+Status snapshot: 2026-12-23 (code baseline commit `a8f5f4d`; documentation and
+hygiene tests added from `ff8d8eb` onward, with Python 3.15 stack refresh). The suite is the primary
 enforcement mechanism for the project's invariants: test-first development,
 causal features, oracle-checked topology, documented data cleaning and
 repository hygiene. Related documents:
@@ -66,7 +66,9 @@ python -m pytest tests/test_pipeline.py -q
 bash scripts/check.sh
 ```
 
-`scripts/check.sh` runs, in order:
+`scripts/check.sh` uses `.venv/bin/python` automatically when the isolated
+`uv` environment exists; otherwise it uses the active `python`. It runs, in
+order:
 
 1. `python -m pip check`
 2. `python -m ruff check .`
@@ -111,7 +113,7 @@ local snapshot, the integration selection reports 1 passed and 1 skipped.
 ## 3. CI workflow
 
 `.github/workflows/ci.yml` runs on pushes to `master`/`main` and on pull
-requests, on `ubuntu-latest`, with a matrix of Python `3.11` and `3.12`:
+requests, on `ubuntu-latest`, with Python `3.15`:
 
 1. checkout and setup-python;
 2. upgrade pip and `python -m pip install -r requirements.txt`;
@@ -150,9 +152,9 @@ same commands through `scripts/check.sh`.
 | `test_leakage.py` | Causal-checker meta-tests: causal features pass; centered rolling and shifted negative features are caught; constant path passes safely. |
 | `test_manifest.py` | Manifest records rows and columns, `--check` accepts matching files while ignoring timestamp, detects tampered content and missing manifest. |
 | `test_ohlcv_fetch.py` | `unique_tickers` strips/sorts/deduplicates; batch retry and missing-symbol failure CSV; empty response exhausting retries; exhausted failures mark batches failed; total failure with existing output warns and leaves parquet untouched; `pause_seconds` sleeps only between batches. |
-| `test_phase1_packaging.py` | Dependency sources agree and every requirement is `==` pinned; ripser/persim exact pins; project Python floor >= 3.11 satisfies all installed pinned distributions; mypy/ruff target 3.11; pytest markers registered; strict mypy flags enabled; topology dependencies importable with exact versions. |
+| `test_phase1_packaging.py` | Dependency sources agree and every requirement is `==` pinned; ripser/persim exact pins; project Python floor >= 3.15 satisfies all installed pinned distributions; mypy/ruff target 3.15; pytest markers registered; strict mypy flags enabled; topology dependencies importable with exact versions. |
 | `test_pipeline.py` | End-to-end Phase 0 writes processed files/reports; external index preferred; `--no-write` mode; index uses adjusted close with explicit close fallback; index-based label alignment with shuffled market dates; config-driven event-rate grid and all-NaN rate; provenance fields and relative `manifest_path`; custom reports directory; raw files left byte-identical; writes inside `raw` refused; anomaly policy/cleaning stats in reports (including duplicate stats); frozen `Phase0Result`. |
-| `test_project_hygiene.py` | CI workflow installs pinned requirements, checks `pip check`, supports Python 3.11/3.12 and runs all gates; `scripts/check.sh` documents pinned install and gates; legacy root scripts removed; scripts don't mutate `sys.path`; all console entry points resolve; clean `.gitignore` and `data/README.md`; `DATA.md` references existing commands and Phase 1 artifacts; TODO has no stale hardcoded test count and feature contract is in P1.5; H2 benchmark artifact recorded; integration provenance check; documentation pack exists/links, README covers entry points/docs, Phase 1 plan status is in progress, project status matches tracked reports, data docs reconcile snapshot numbers, architecture covers every module and this testing guide lists every suite. |
+| `test_project_hygiene.py` | CI workflow installs pinned requirements, checks `pip check`, supports Python 3.15 and runs all gates; `scripts/check.sh` documents pinned install and gates; legacy root scripts removed; scripts don't mutate `sys.path`; all console entry points resolve; clean `.gitignore` and `data/README.md`; `DATA.md` references existing commands and Phase 1 artifacts; TODO has no stale hardcoded test count and feature contract is in P1.5; H2 benchmark artifact recorded; integration provenance check; documentation pack exists/links, README covers entry points/docs, Phase 1 plan status is in progress, project status matches tracked reports, data docs reconcile snapshot numbers, architecture covers every module and this testing guide lists every suite. |
 | `test_splits.py` | Walk-forward folds ordered and non-overlapping, purge/embargo gap measured in trading days, expanding/rolling train starts, short/empty dates yield no folds, invalid parameters raise. |
 | `test_validate.py` | Price validation errors (missing column, critical NaN, duplicate ticker/date, non-positive prices) and warnings/infos (weekend rows, short history, return outliers, adjustment discontinuity, OHLC violations, unsorted rows); earnings validation warnings/infos; NaN breaks return series without forward fill; thresholds independent; frozen report and functional `add()` that does not mutate original issues. |
 | `test_volatility.py` | Log/simple returns known values, realized volatility window math and annualization, zero volatility for constant returns, invalid inputs rejected, `simple_returns` does not forward-fill NaN, `min_periods` validated. |

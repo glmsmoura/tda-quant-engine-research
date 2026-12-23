@@ -10,8 +10,8 @@ protocol.
 
 ## Current status
 
-Status snapshot 2026-12-22 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1 and P1.3 completion; protocol version `1.0.1`). Full evidence and numbers are in
+Status snapshot 2026-12-23 (code baseline commit `a8f5f4d`, plus follow-up
+P1.1/P1.3 completion and Python 3.15 stack refresh; protocol version `1.0.1`). Full evidence and numbers are in
 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 - **Phase 0 — complete:** data acquisition, cleaning, earnings alignment,
@@ -30,8 +30,19 @@ P1.1 and P1.3 completion; protocol version `1.0.1`). Full evidence and numbers a
 
 ## Quickstart
 
-Python **3.11+** is required by the pinned stack. Install the pinned
-requirements first, then the package with development extras:
+Python **3.15+** is required by the pinned stack. Local isolation with
+[`uv`](https://docs.astral.sh/uv/) is recommended (and `scripts/check.sh`
+automatically uses `.venv` when present):
+
+```bash
+uv venv --python 3.15.3 --seed .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+uv pip install --python .venv/bin/python -e ".[dev]"
+source .venv/bin/activate
+```
+
+Without `uv`, install the pinned requirements first, then the package with
+development extras:
 
 ```bash
 python -m pip install -r requirements.txt

@@ -1,8 +1,8 @@
 # Project Status Snapshot
 
-Snapshot date: 2026-12-22
+Snapshot date: 2026-12-23
 Code baseline: commit `a8f5f4d` (`fix: warn on stale OHLCV output and trim fetch pacing`),
-plus follow-up P1.1 and P1.3 completion
+plus follow-up P1.1 and P1.3 completion and Python 3.15 stack refresh
 Protocol version: `1.0.1`
 Phases: Phase 0 complete; Phase 1 active (P1.0, P1.1, P1.2 and P1.3 complete,
 P1.4–P1.8 pending)
@@ -27,7 +27,7 @@ for the current test count.
 | Item | Status | Notes |
 |---|---|---|
 | Phase 0 — data foundation | Complete | Cleaning, earnings alignment, labels, splits, volatility baseline, reports, manifest, leakage tests. |
-| P1.0 — governance, dependencies, config | Complete | Python >= 3.11; exact `requirements.txt` pins; typed config with schema validation; ruff/format/mypy/pytest gates; CI workflow and `scripts/check.sh`. |
+| P1.0 — governance, dependencies, config | Complete | Python >= 3.15; exact `requirements.txt` pins; typed config with schema validation; ruff/format/mypy/pytest gates; CI workflow and `scripts/check.sh`. |
 | P1.1 — synthetic lab | Complete | Deterministic manifolds and dynamical systems; seeded i.i.d. Gaussian/Student-t, GARCH-t, volatility-planted stress (stressed regime combines higher volatility and negative drift, with `crash_drift=0` a pure-volatility stress mode, and no cyclic topology) and topology-planted market generators with Phase 0 forward-drawdown labels, explicit P1 `crash_mask`, per-window cycle phase resets and matched volatility/AR(1); phase-randomized, IAAFT (exact marginal with explicit rank-change and spectral convergence criteria), moving-block bootstrap and GARCH-t surrogates; multi-seed calibration, oracle, degenerate-input and parameter-validation tests. |
 | P1.2 — persistence backend | Complete | `PersistenceDiagram` contract, `ripser` wrapper, H0 essential cap, H1 truncation convention, oracle/invariance tests, H2 sphere/torus oracles and benchmark decision. |
 | P1.3 — vectorizations and distances | Complete | Exact landscape L1/L2/Linf/top-k norms, persistence entropy, Betti curves/summaries, persistence and birth/death geometry descriptors; Wasserstein-1/2, bottleneck, landscape, Betti and entropy distances with metric/scale oracles; homological derivative wrapper; secondary-tier fixed-grid persistence images; closed-form square/single-tent tests and validation tests. |
@@ -36,7 +36,7 @@ for the current test count.
 | P1.6 — baseline and CSD contract | Pending | Not implemented. |
 | P1.7 — calibration, controls, benchmark | Pending | Not implemented. |
 | P1.8 — reports and review | Pending | Not implemented. |
-| G1 — repository/dependency hygiene | Passed locally | Python >= 3.11, pinned requirements, mypy/ruff/pytest green, manifest check OK. First GitHub Actions run pending initial remote push. |
+| G1 — repository/dependency hygiene | Passed locally | Python >= 3.15, pinned requirements, mypy/ruff/pytest green, manifest check OK. First GitHub Actions run pending initial remote push. |
 | G2–G8 — topology, embedding, contract, baselines, calibration, runtime, review | Pending | G8 is the three-role review and Phase 1 report sign-off. |
 
 ## 2. Quality gate evidence at the baseline
@@ -51,7 +51,7 @@ Verified locally at commit `a8f5f4d`:
 | `ruff format --check .` | 65 files already formatted |
 | `mypy src` | Success: no issues found in 27 source files |
 | `python -m pip check` | No broken requirements |
-| Installed pins vs `requirements.txt` | Exact match (numpy 1.26.4, pandas 3.0.6, scipy 1.17.1, scikit-learn 1.3.2, pyarrow 25.0.1, PyYAML 6.0.3, yfinance 1.8.0, tqdm 4.69.1, ripser 0.7.1, persim 0.4.3, matplotlib 3.11.2, pytest 9.2.0, hypothesis 6.177.1, ruff 0.17.8, mypy 2.5.0, packaging 25.0) |
+| Installed pins vs `requirements.txt` | Exact match (Python 3.15.3; numpy 2.5.5, pandas 3.1.2, scipy 1.18.1, scikit-learn 1.10.0, pyarrow 27.0.0, PyYAML 6.0.5, yfinance 1.9.0, tqdm 4.70.2, ripser 0.7.1, persim 0.4.3, matplotlib 3.11.2, pytest 9.2.0, hypothesis 6.177.3, ruff 0.17.8, mypy 2.5.0, packaging 26.4) |
 | `python scripts/make_data_manifest.py --check` | Manifest check OK (exit 0) |
 | `bash scripts/check.sh` | Green end to end |
 
@@ -107,10 +107,10 @@ From `reports/phase1_benchmark.json` (produced by
 - `h2_decision`: `secondary_only`
 - `h2_oracles_passed`: `true` (sphere n=64 and torus 12×12 H2 oracles pass)
 - `budget_seconds_per_case`: 5.0
-- Timings (seconds): `sphere_n64_maxdim1` 0.002057,
-  `sphere_n64_maxdim2` 0.012847, `torus_12x12_maxdim1` 0.010157,
-  `torus_12x12_maxdim2` 0.15917
-- Recorded environment: Python 3.12.0, ripser 0.7.1, persim 0.4.3
+- Timings (seconds): `sphere_n64_maxdim1` 0.004307,
+  `sphere_n64_maxdim2` 0.013097, `torus_12x12_maxdim1` 0.010958,
+  `torus_12x12_maxdim2` 0.164465
+- Recorded environment: Python 3.15.3, ripser 0.7.1, persim 0.4.3
 
 H2 is therefore supported by the backend and oracles but stays out of the
 primary feature block (secondary/exploratory only).
@@ -132,7 +132,7 @@ invariant test or structured hygiene check.
 | R07 | Essential H0 bars not tracked/validated | Essential H0 capped and counted; `0 <= count <= H0 bars`; only H0 slice preserves count | `topology/test_backend.py`, `topology/test_diagrams.py` |
 | R08 | Zero-persistence bars in descriptor views | Frozen `positive_bars(min_lifetime=0.0)` excludes zero-persistence bars | `topology/test_diagrams.py` |
 | R09 | Config test coupled to local data snapshot | Test marked `integration` and skips cleanly when snapshot absent | `test_config.py` |
-| R10 | Missing automated CI | GitHub Actions workflow (Python 3.11/3.12) and local `scripts/check.sh` | `test_project_hygiene.py` |
+| R10 | Missing automated CI | GitHub Actions workflow (Python 3.15) and local `scripts/check.sh` | `test_project_hygiene.py` |
 | R11 | Dependency drift between pyproject/requirements | Single pinned `requirements.txt`; structured agreement/pin test | `test_phase1_packaging.py` |
 | R12 | Static typing not enforced | Strict mypy config on `src`, clean at baseline | `test_phase1_packaging.py`, `scripts/check.sh` |
 | R13 | Legacy root scripts remained | Removed; console entry points in `tda_engine.cli` registered in pyproject | `test_project_hygiene.py`, `test_cli.py` |
@@ -151,11 +151,11 @@ invariant test or structured hygiene check.
 | R26 | Market fetch silently skipped missing symbols / no retry | Retry with backoff; missing requested symbols raise `RuntimeError`; `end` documented exclusive | `test_io.py` |
 | R27 | `.gitignore` typos and missing data README | Cleaned `.gitignore` (`.hypothesis/` added); `data/README.md` added | `test_project_hygiene.py` |
 | R28 | Realized-volatility edge validation missing | `min_periods` validated (`1 <= min_periods <= window`) and tested | `test_volatility.py` |
-| R29 | Packaging/docs drift (Python floor, tooling targets, pins) | pyproject, Python >= 3.11 floor, tool targets and docs aligned; structured packaging tests | `test_phase1_packaging.py`, docs hygiene tests |
+| R29 | Packaging/docs drift (Python floor, tooling targets, pins) | pyproject, Python >= 3.15 floor, tool targets and docs aligned; structured packaging tests | `test_phase1_packaging.py`, docs hygiene tests |
 | R30 | Typing/frozen contract details | Frozen `Phase0Result`, typed config/pipeline, `Exclusion` timestamps | `test_pipeline.py`, `test_clean.py` (full report immutability completed in R36) |
 | R31 | All-NaN ticker disappeared without exclusion record | Stats computed before NaN drop; `missing_prices` precedence recorded in exclusions; empty clean frame keeps flag columns | `test_clean.py` |
 | R32 | Extracted fetch/raw modules untested and unhardened | Unit tests for `earnings_raw`/`ohlcv_fetch`/CLI; retry/backoff, logging, failed-ticker CSV, stale-parquet warning, pause only between batches | `test_earnings_raw.py`, `test_ohlcv_fetch.py`, `test_cli.py` |
-| R33 | CI never validated pinned environment; pins require Python >= 3.11 | Python >= 3.11 across pyproject/CI/docs; CI installs `requirements.txt`, editable dev, `pip check`; `packaging` explicit dev pin | `test_phase1_packaging.py`, `test_project_hygiene.py` |
+| R33 | CI never validated pinned environment; modern pins require a newer Python floor | Python >= 3.15 across pyproject/CI/docs; CI installs `requirements.txt`, editable dev, `pip check`; `packaging` explicit dev pin | `test_phase1_packaging.py`, `test_project_hygiene.py` |
 | R34 | Hygiene tests weaker than names (loose count, missing entry point) | TODO has no hardcoded count; entry points derived from pyproject including `tda-fetch-ohlcv` | `test_project_hygiene.py` |
 | R35 | Absolute manifest provenance path and stale DATA.md documentation | Relative POSIX `manifest_path`; provenance regeneration documented; DATA.md includes Phase 1 artifacts/commands and snapshot reconciliation | `test_pipeline.py`, `test_project_hygiene.py` |
 | R36 | Partial `ValidationReport` immutability, silent duplicates, misplaced TODO item | `issues` tuple and functional `add()`; duplicate removed/conflict stats in reports; TODO feature contract moved to P1.5 | `test_validate.py`, `test_clean.py`, `test_project_hygiene.py` |

@@ -40,9 +40,18 @@ reports/          # tracked Phase 0/1 outputs
 
 ## Installation
 
-Python **3.11+** is required by the pinned stack (pandas 3.x, scipy 1.17,
+Python **3.15+** is required by the pinned stack (pandas 3.x, scipy 1.18,
 hypothesis 6.x, matplotlib 3.11). Install the pinned lock first, then the
-package with dev extras:
+package with dev extras. Isolated `uv` environments are recommended:
+
+```bash
+uv venv --python 3.15.3 --seed .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+uv pip install --python .venv/bin/python -e ".[dev]"
+source .venv/bin/activate
+```
+
+Or use the active Python environment directly:
 
 ```bash
 python -m pip install -r requirements.txt

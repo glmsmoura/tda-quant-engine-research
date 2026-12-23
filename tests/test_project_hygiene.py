@@ -55,13 +55,13 @@ def _pyproject() -> dict:
 def test_ci_workflow_installs_pinned_lock_and_supported_pythons() -> None:
     """Given pyproject.toml and the CI workflow.
     When Python support and CI commands are inspected.
-    Then requires-python includes 3.11 and excludes 3.10, the matrix is 3.11 and 3.12, and
+    Then requires-python includes 3.15 and excludes 3.14, the matrix is 3.15, and
     the pinned install and quality gate commands are present.
     """
     pyproject = _pyproject()
     requires_python = pyproject["project"]["requires-python"]
-    assert "3.11" in requires_python
-    assert "3.10" not in requires_python
+    assert "3.15" in requires_python
+    assert "3.14" not in requires_python
 
     workflow = ROOT / ".github" / "workflows" / "ci.yml"
     assert workflow.exists(), "CI workflow is missing"
@@ -70,7 +70,7 @@ def test_ci_workflow_installs_pinned_lock_and_supported_pythons() -> None:
     matrix_match = re.search(r"python-version:\s*\[([^\]]+)\]", text)
     assert matrix_match is not None, "CI workflow has no Python matrix"
     versions = re.findall(r'["\']([0-9]+\.[0-9]+)["\']', matrix_match.group(1))
-    assert versions == ["3.11", "3.12"]
+    assert versions == ["3.15"]
 
     for command in (
         "pip install -r requirements.txt",
