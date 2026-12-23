@@ -24,6 +24,25 @@ repository hygiene. Related documents:
   skips cleanly when the snapshot is absent, while the integration provenance
   check uses only tracked files.
 
+### Structural invariants vs statistical calibration
+
+- **Structural and deterministic invariants** are exact contracts that must
+  hold for any valid input: shapes, indices, finite values, causal
+  labels/windows, `crash_mask` schedules, local cycle-phase resets, IAAFT
+  convergence predicates and exact marginal preservation, shared generator
+  defaults, and fixed-seed reproducibility. These assertions use equality or
+  exact bounds (with floating-point tolerances only where unavoidable).
+- **Statistical calibration bounds** are sampling bands tied to the current
+  generator defaults, sample sizes, fixed seeds, and standard-error,
+  kurtosis or unconditional-variance derivations (for example Gaussian and
+  Student-t moments, GARCH-t variance, multi-seed event-rate ranges and
+  stressed-regime volatility separation). They are centralized as named
+  constants at the top of `test_market.py` and `test_surrogates.py`, and
+  assertions report both the observed value and the bound. If defaults,
+  sample sizes, seeds or derivations change, re-derive the bound from theory
+  and review the test update; never loosen a bound merely to make a failing
+  test pass.
+
 ## 2. Running the suite
 
 ```bash
@@ -132,6 +151,8 @@ same commands through `scripts/check.sh`.
 | `test_diagrams.py` (`tests/topology/`) | `PersistenceDiagram` empty/zero-size, `from_triples` sorting/validation and non-integer dim rejection, `for_dimension`, `finite()` clearing infinite deaths, invalid/mismatched inputs rejected, essential-H0 count invariants and metadata propagation (`finite`, `for_dimension`), `positive_bars` drops zero-persistence bars and zero-only diagrams become empty. |
 | `test_dynamics.py` (`tests/synthetic/`) | Periodic sine definition, seeded white noise calibration, AR(1) positive autocorrelation, non-stationary phi rejected, Lorenz/Rossler deterministic bounded/non-constant trajectories, parameter validation. |
 | `test_manifolds.py` (`tests/synthetic/`) | Geometry oracles for square corners, circle radius/spacing, polygon vertices, separated circles, figure-eight lobes, seeded Gaussian clusters, annulus band bounds, torus parameterization, sphere radius, uniform square bounds, noisy circle proximity, degenerate cloud, generator input validation. |
+| `test_market.py` (`tests/synthetic/`) | Shared `MarketSimulation` shape/index/finite/positive-price/label-tail-NaN contract across generators; centralized Gaussian/Student-t calibration of mean/variance/kurtosis and multi-seed event-rate intervals; GARCH-t clustering, shared `garch_t_returns` defaults and unconditional-variance calibration; `df` validated only for Student-t; volatility-planted P2 stressed-regime volatility/mean separation and trailing-volatility event separation, plus `crash_drift=0` pure-volatility stress mode with pooled multi-seed trailing-volatility separation; topology-planted P1 explicit crash mask and lead/crash schedule, matched volatility/AR(1) excluding crash sessions, local cycle phase restart on non-multiple lead/spacing, event labels inside crash-implied windows, no volatility-baseline separation contrasted with P2, and parameter validation. |
+| `test_surrogates.py` (`tests/synthetic/`) | Phase-randomized spectrum/mean/circular-ACF preservation for odd and even lengths (minimum length 3) plus constant-series identity; IAAFT exact marginal, approximate ACF, deterministic output, `converged == (final_change <= tol and spectrum_error <= spectrum_tol)` including insufficient `max_iter`, stabilized-rank/high-spectrum-error non-convergence, constant/zero/tied series; moving-block bootstrap length/value/reproducibility, short-range dependence retention and constant/long-sample handling; GARCH-t clustering, zero-burn-in unconditional-variance calibration with centralized GARCH constants/bounds and parameter validation. |
 
 ## 6. Adding tests
 

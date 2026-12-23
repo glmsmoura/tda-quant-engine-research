@@ -1,8 +1,8 @@
 # Project Roadmap — TDA Quant Engine
 
 Last aligned: 2026-12-22
-Status: Phase 1 active — P1.0 and P1.2 complete, P1.1 partial, G1 passed
-locally; P1.3–P1.8 pending. No market TDA result before G2–G8.
+Status: Phase 1 active — P1.0, P1.1 and P1.2 complete, G1 passed locally;
+P1.3–P1.8 pending. No market TDA result before G2–G8.
 
 Project references:
 
@@ -82,9 +82,12 @@ TDA results. Full details, tests and acceptance criteria are in
 - [x] Manifold generators: circle, annulus, clusters, figure-eight, torus,
   sphere, noisy/degenerate clouds.
 - [x] Dynamical systems: periodic signals, white noise, AR(1), Lorenz, Rossler.
-- [ ] Market-like null generators: i.i.d., GARCH-t, volatility-only and
-  topology-only planted signals with forward-drawdown labels.
-- [ ] Surrogates: phase randomization, IAAFT, block bootstrap, GARCH-t.
+- [x] Market-like null generators: i.i.d., GARCH-t, volatility-planted
+  stress (higher volatility plus negative drift, no cyclic topology) and
+  topology-planted signals with forward-drawdown labels, regime series and
+  explicit P1 crash masks.
+- [x] Surrogates: phase randomization, IAAFT with explicit convergence
+  criteria, moving-block bootstrap, GARCH-t.
 
 ### P1.2 — Persistence backend
 

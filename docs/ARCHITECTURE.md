@@ -1,9 +1,9 @@
 # Architecture and Contracts
 
-Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`). This document
-describes how the code currently in `src/tda_engine/` is structured, which
-invariants it enforces and which parts of the Phase 1 plan are not implemented
-yet. Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
+Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`, plus follow-up
+P1.1 completion). This document describes how the code currently in
+`src/tda_engine/` is structured, which invariants it enforces and which parts
+of the Phase 1 plan are not implemented yet. Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TESTING.md](TESTING.md), [PROJECT_STATUS.md](PROJECT_STATUS.md),
 [DATA.md](DATA.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
 [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md).
@@ -11,7 +11,7 @@ yet. Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 ## 1. Scope and layering
 
 The package implements the Phase 0 data foundation plus the Phase 1 synthetic
-laboratory and persistence backend (P1.0 and P1.2 complete; P1.1 partial).
+laboratory and persistence backend (P1.0, P1.1 and P1.2 complete).
 There is **no** market TDA feature extraction, Takens embedding, vectorization,
 baseline/CSD contract or evaluation harness in the code yet; those belong to
 P1.3–P1.8 and must not be started on market data before the Phase 1 exit gates
@@ -35,7 +35,7 @@ pipeline.py (Phase 0 assembly, index level, event rates, reports)
         ▼
 data/processed/*.parquet, reports/*, cli.py console entry points
 
-synthetic/ (manifolds + dynamical systems)
+synthetic/ (manifolds, dynamics, market-like generators, surrogates)
         │
         ▼
 topology/diagrams.py (PersistenceDiagram contract)
@@ -66,6 +66,8 @@ topology/backend.py (ripser wrapper + truncation conventions)
 | `features/volatility.py` | Baseline return and realized-volatility features. | `log_returns`, `simple_returns`, `realized_volatility` |
 | `synthetic/manifolds.py` | Deterministic point clouds with known topology. | `circle`, `regular_polygon`, `unit_square`, `two_circles`, `annulus`, `figure_eight`, `gaussian_clusters`, `torus`, `sphere`, `uniform_square`, `degenerate_cloud`, `noisy_circle` |
 | `synthetic/dynamics.py` | Deterministic time series and chaotic systems. | `periodic_series`, `white_noise`, `ar1_series`, `lorenz_attractor`, `rossler_attractor` |
+| `synthetic/market.py` | Seeded market-like returns, planted regimes/crash masks and shared Phase 0 forward-drawdown labels. | `MarketSimulation`, `iid_market`, `garch_t_market`, `volatility_planted_market`, `topology_planted_market` |
+| `synthetic/surrogates.py` | Spectrum/marginal-preserving surrogates, moving-block bootstrap and GARCH-t returns with explicit convergence reporting. | `phase_randomized_surrogate`, `iaaft_surrogate`, `IAAFTResult`, `moving_block_bootstrap`, `garch_t_returns` |
 | `topology/diagrams.py` | Frozen persistence-diagram data contract and filtering conventions. | `PersistenceDiagram` |
 | `topology/backend.py` | Vietoris-Rips persistence via `ripser` with explicit finite-bar rules. | `compute_persistence`, `pairwise_diameter` |
 
@@ -332,6 +334,42 @@ feature block.
   `rossler_attractor` (fixed-step RK4 with burn-in, deterministic seeds or
   initial states). All validate their parameters and raise `ValueError` on
   invalid input.
+- `market.py`: every generator returns a frozen `MarketSimulation` with a
+  business-day DatetimeIndex, positive prices, log-return series, Phase 0
+  `make_drawdown_labels` labels (`H=20`, `delta=0.07` by default), an
+  optional `regime` series and an optional boolean `crash_mask` series (last
+  `horizon` labels are `NaN`). Defaults target non-degenerate 5–15% event
+  rates: `iid_market` supports Gaussian/standardized Student-t N0 nulls and
+  validates `df` only for `student_t`; `garch_t_market` N1 volatility
+  clustering shares `garch_t_returns` defaults (`omega=2e-6`, `alpha=0.08`,
+  `beta=0.90`, `df/nu=5`); `volatility_planted_market` is a two-state Markov
+  volatility/stress process (P2) whose stressed regime combines higher
+  volatility with a negative drift (configurable via `crash_drift`; setting
+  `crash_drift=0.0` yields a pure-volatility stress mode) and plants no cyclic
+  topology; `topology_planted_market` plants pre-crash cyclic
+  windows (P1) whose variance displaces equal noise variance, with period 4
+  keeping lag-1 autocorrelation comparable, a cycle phase that restarts at
+  zero in each lead window (independent of `lead_days`/`spacing` multiples),
+  and `crash_mask` marking scheduled crash sessions. All validate parameters
+  with `ValueError` and are seed-reproducible.
+- `surrogates.py`: `phase_randomized_surrogate` requires at least 3
+  observations, preserves Fourier amplitudes (DC/Nyquist fixed), mean and
+  autocorrelation for odd/even lengths, and returns constants unchanged;
+  `iaaft_surrogate` returns an `IAAFTResult(values, iterations, converged,
+  spectrum_error, final_change)` with the exact sorted marginal, where
+  `final_change` is the maximum absolute change between successive
+  rank-mapped iterates and `spectrum_error` is the relative L2 amplitude
+  spectrum error `|| |rfft(values)| - |rfft(input)| ||_2 / || |rfft(input)| ||_2`
+  over all real-FFT bins (0 for zero-norm spectra). Convergence requires both
+  `final_change <= tol` and `spectrum_error <= spectrum_tol`; constant input
+  returns after 0 iterations, and a rank-map fixed point reached before the
+  spectral tolerance reports `converged=False`.
+  `moving_block_bootstrap` samples overlapping non-circular blocks, preserving
+  short-range dependence for lags below the block length; `garch_t_returns`
+  simulates stationary GARCH(1,1) with standardized Student-t innovations
+  (`nu > 2`), starts at the unconditional variance, discards `burn_in`
+  observations and shares defaults with `garch_t_market`. All are seeded and
+  validate inputs.
 
 ## 7. IO fetching behavior
 
@@ -376,6 +414,6 @@ The following Phase 1 work packages remain open and have no modules in the
 current tree: vectorizations and distances (P1.3), Takens embedding, AMI/FNN
 diagnostics and causal windows (P1.4), frozen topological feature contract and
 schema export (P1.5), baseline/CSD/GARCH contract (P1.6), evaluation/metrics,
-moving-block bootstrap, null/planted calibration and negative controls (P1.7),
-and Phase 1 reports/sign-off (P1.8). Market-like null generators and surrogates
-from P1.1 are also still pending.
+calibration harness and negative controls (P1.7; generator-level GARCH-t and
+moving-block bootstrap utilities exist in `synthetic/surrogates.py`), and
+Phase 1 reports/sign-off (P1.8).

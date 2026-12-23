@@ -1,9 +1,10 @@
 # Project Status Snapshot
 
 Snapshot date: 2026-12-22
-Code baseline: commit `a8f5f4d` (`fix: warn on stale OHLCV output and trim fetch pacing`)
+Code baseline: commit `a8f5f4d` (`fix: warn on stale OHLCV output and trim fetch pacing`),
+plus follow-up P1.1 synthetic-lab completion
 Protocol version: `1.0.1`
-Phases: Phase 0 complete; Phase 1 active (P1.0 and P1.2 complete, P1.1 partial,
+Phases: Phase 0 complete; Phase 1 active (P1.0, P1.1 and P1.2 complete,
 P1.3–P1.8 pending)
 Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TODO.md](../TODO.md), [ARCHITECTURE.md](ARCHITECTURE.md),
@@ -14,11 +15,12 @@ This document is the factual snapshot of what exists and what has been proven
 at the code baseline above. **No market TDA feature has been computed or
 interpreted**; Phase 2/3 remain blocked until all Phase 1 exit gates pass.
 Documentation and hygiene tests added after this code baseline (starting in
-commit `ff8d8eb`, with documentation-contract checks extended alongside this
-update) are not included in the test or formatted-file counts below. The
-`ff8d8eb` docs baseline collected 211 tests and `ruff format --check .`
-reported 69 files; run `python -m pytest --collect-only -q` for the current
-count.
+commit `ff8d8eb`, with documentation-contract checks extended alongside later
+updates) and subsequent P1.1 synthetic-lab generators/tests are not included
+in the test, formatted-file or mypy source-file counts below. The `ff8d8eb`
+docs baseline collected 211 tests, `ruff format --check .` reported 69 files
+and `mypy src` covered 27 source files; run `python -m pytest --collect-only -q`
+for the current test count.
 
 ## 1. Phase progress and exit gates
 
@@ -26,7 +28,7 @@ count.
 |---|---|---|
 | Phase 0 — data foundation | Complete | Cleaning, earnings alignment, labels, splits, volatility baseline, reports, manifest, leakage tests. |
 | P1.0 — governance, dependencies, config | Complete | Python >= 3.11; exact `requirements.txt` pins; typed config with schema validation; ruff/format/mypy/pytest gates; CI workflow and `scripts/check.sh`. |
-| P1.1 — synthetic lab | Partial | Manifolds (`synthetic/manifolds.py`) and dynamical systems (`synthetic/dynamics.py`) complete. Remaining: market-like null generators (i.i.d., GARCH-t, volatility-only/topology-only planted signals with forward-drawdown labels) and surrogates (phase randomization, IAAFT, block bootstrap, GARCH-t). |
+| P1.1 — synthetic lab | Complete | Deterministic manifolds and dynamical systems; seeded i.i.d. Gaussian/Student-t, GARCH-t, volatility-planted stress (stressed regime combines higher volatility and negative drift, with `crash_drift=0` a pure-volatility stress mode, and no cyclic topology) and topology-planted market generators with Phase 0 forward-drawdown labels, explicit P1 `crash_mask`, per-window cycle phase resets and matched volatility/AR(1); phase-randomized, IAAFT (exact marginal with explicit rank-change and spectral convergence criteria), moving-block bootstrap and GARCH-t surrogates; multi-seed calibration, oracle, degenerate-input and parameter-validation tests. |
 | P1.2 — persistence backend | Complete | `PersistenceDiagram` contract, `ripser` wrapper, H0 essential cap, H1 truncation convention, oracle/invariance tests, H2 sphere/torus oracles and benchmark decision. |
 | P1.3 — vectorizations and distances | Pending | Not implemented. |
 | P1.4 — Takens embedding and diagnostics | Pending | Not implemented. |
@@ -161,9 +163,10 @@ invariant test or structured hygiene check.
 
 ## 6. Known limitations and operational notes
 
-- **Phase 1 incomplete:** P1.1 market-like nulls/surrogates and P1.3–P1.8 are
-  not implemented; no embedding, vectorization, feature schema, baseline/CSD
-  contract, calibration lab or Phase 1 report exists yet.
+- **Phase 1 incomplete:** P1.1 synthetic generators/surrogates are complete,
+  but the P1.7 calibration lab has not been run; P1.3–P1.8 and no embedding,
+  vectorization, feature schema, baseline/CSD contract or Phase 1 report
+  exists yet.
 - **CI hosted run pending:** no `git remote` is configured, so GitHub Actions
   has not executed yet; all gates are verified locally with the same commands.
 - **H2 is secondary only:** benchmark supports H2 correctness but the primary
@@ -202,11 +205,9 @@ python scripts/benchmark_topology.py
 
 ## 8. Next steps
 
-1. Complete P1.1: market-like null generators and surrogates with oracle
-   tests.
-2. Implement P1.3 (vectorizations, distances, closed-form oracles) and P1.4
+1. Implement P1.3 (vectorizations, distances, closed-form oracles) and P1.4
    (Takens embedding, AMI/FNN diagnostics, causal windows).
-3. Freeze the feature contract and baseline contract (P1.5–P1.6), then run
+2. Freeze the feature contract and baseline contract (P1.5–P1.6), then run
    calibration/controls/benchmark (P1.7) and Phase 1 report/review (P1.8).
-4. Push to a GitHub remote to get the first hosted CI confirmation (G1 note)
+3. Push to a GitHub remote to get the first hosted CI confirmation (G1 note)
    and close G2–G8 before any Phase 2 market TDA work.

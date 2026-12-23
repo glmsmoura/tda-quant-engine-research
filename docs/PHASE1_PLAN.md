@@ -1,6 +1,6 @@
 # Phase 1 Plan — Topological Feature Engine and Synthetic Validation Lab
 
-Status: **in progress** (P1.0 and P1.2 complete, P1.1 partial; see
+Status: **in progress** (P1.0, P1.1 and P1.2 complete; see
 [PROJECT_STATUS.md](PROJECT_STATUS.md))
 Version: 1.0
 Date: 2026-12-19
@@ -292,11 +292,13 @@ Tasks:
      forward-drawdown labels using the same definition as Phase 0
      (`H = 20`, `delta = 0.07` or calibrated to target event rate);
    - pure i.i.d. Gaussian/t null, GARCH(1,1)-t null;
-   - volatility-only planted signal (baseline should predict, TDA should not
-     add signal);
-   - topology-only planted signal where cyclic/loop structure changes ahead
-     of drawdowns while marginal volatility and/or AR(1) are held comparable,
-     so a baseline-only model lacks the signal.
+   - volatility-planted stress signal (stressed regime combines higher
+     volatility with negative drift; no cyclic topology; baseline should
+     predict, TDA should not add signal);
+   - topology-planted signal where cyclic/loop structure changes ahead of
+     drawdowns while marginal volatility and/or AR(1) are held comparable, so
+     a baseline-only model lacks the signal; explicit crash masks and local
+     per-window cycle phase support non-default schedules.
 4. `synthetic/surrogates.py`:
    - phase-randomized surrogates (FFT phase shuffle preserving power
      spectrum);
@@ -555,9 +557,10 @@ Tasks:
      >= 80% power across replications, positive bootstrap CI lower bound for
      `Delta_PR_AUC`, and positive mean lead time in trading steps. This
      proves the pipeline can find signal when it exists.
-   - **P2 (volatility-only planted signal):** baseline features should carry
-     the signal; TDA must not be credited as uniquely necessary (sanity check
-     that ablation logic attributes signal correctly).
+   - **P2 (volatility-planted stress signal, optionally with negative stress
+     drift):** baseline features should carry the signal and no cyclic
+     topology is planted; TDA must not be credited as uniquely necessary
+     (sanity check that ablation logic attributes signal correctly).
    - **Surrogate checks:** phase-randomized/IAAFT/block-bootstrap surrogates
      destroy planted nonlinear topology and should remove incremental TDA
      power while preserving baseline-appropriate structure; document results
@@ -673,8 +676,9 @@ contracts; they are not optional slow tests.
    lead time. If P1 cannot be built without leaking volatility information,
    document the failure and revise the synthetic design before Phase 2 (this
    is a gate issue, not something to paper over).
-5. **Scenario P2:** volatility-only planted crashes (e.g., time-varying scale
-   jumps/regime shifts visible to baseline models but no topology-only
+5. **Scenario P2:** volatility-planted stress (e.g., time-varying scale
+   jumps/regime shifts, optionally with negative stress drift as in the
+   generator, visible to baseline models but with no cyclic topology-only
    feature); verifies ablation attribution and that TDA is not falsely
    credited.
 6. **Replication and seeds:** fixed master seed; at least 100 seeds for N0/N1
@@ -795,7 +799,7 @@ is Phase 1 work; gates are not waived silently.
 | Backend edge cases (essential H0, empty diagrams, duplicate points) | Explicit diagram contract + oracle matrix + property tests before feature extraction |
 | Leakage through normalization, embedding selection or scaling | Trailing-only normalization, fold-scoped selection, truncation and future-poisoning meta-tests, negative controls |
 | H2/persistence image runtime explosion | Benchmark before enabling; default H2 secondary with decision gate |
-| Synthetic planted signal too easy or leaks volatility | P1 matched-volatility design, P2 volatility-only control, report failures and revise |
+| Synthetic planted signal too easy or leaks volatility | P1 matched-volatility design, P2 volatility/stress control (no cyclic topology; baseline should predict), report failures and revise |
 | Null calibration wrong because baseline legitimately predicts under GARCH | Separate N0 (both chance) and N1 (baseline signal, TDA incremental null) |
 | Cross-sectional features expensive or fragile with missing tickers | Deterministic eligibility rules, pairwise-complete windows, optimized rolling computation, benchmark, unit tests |
 | Scope creep | Frozen deliverables and gates; secondary tiers tagged exploratory |
