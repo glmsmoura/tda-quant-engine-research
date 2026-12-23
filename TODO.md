@@ -1,8 +1,8 @@
 # Project Roadmap — TDA Quant Engine
 
 Last aligned: 2026-12-22
-Status: Phase 1 active — P1.0, P1.1 and P1.2 complete, G1 passed locally;
-P1.3–P1.8 pending. No market TDA result before G2–G8.
+Status: Phase 1 active — P1.0, P1.1, P1.2 and P1.3 complete, G1 passed locally;
+P1.4–P1.8 pending. No market TDA result before G2–G8.
 
 Project references:
 
@@ -100,12 +100,12 @@ TDA results. Full details, tests and acceptance criteria are in
 
 ### P1.3 — Vectorizations and distances
 
-- [ ] Landscape L1/L2/Linf norms, entropy, Betti curves, persistence
+- [x] Landscape L1/L2/Linf norms, entropy, Betti curves, persistence
   summaries and geometry descriptors.
-- [ ] Wasserstein, landscape, Betti and entropy distances; homological
+- [x] Wasserstein, landscape, Betti and entropy distances; homological
   derivative helper.
-- [ ] Closed-form single-tent and square-diagram oracle tests.
-- [ ] Persistence images as secondary tier only.
+- [x] Closed-form single-tent and square-diagram oracle tests.
+- [x] Persistence images as secondary tier only.
 
 ### P1.4 — Takens embedding and diagnostics
 

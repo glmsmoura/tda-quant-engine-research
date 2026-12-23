@@ -11,16 +11,17 @@ protocol.
 ## Current status
 
 Status snapshot 2026-12-22 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1 completion; protocol version `1.0.1`). Full evidence and numbers are in
+P1.1 and P1.3 completion; protocol version `1.0.1`). Full evidence and numbers are in
 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 - **Phase 0 — complete:** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels (`H = 20`, `delta = 7%`), purged/embargoed
   walk-forward splits, realized-volatility baseline, reports and manifest.
 - **Phase 1 — in progress:** P1.0 (governance/dependencies/config), P1.1
-  (synthetic manifolds, dynamics, market-like generators and surrogates) and
-  P1.2 (persistence backend and diagram contract) are complete; P1.3–P1.8 are
-  pending. Exit gate G1 passes locally; G2–G8 remain open.
+  (synthetic manifolds, dynamics, market-like generators and surrogates), P1.2
+  (persistence backend and diagram contract) and P1.3 (vectorizations and
+  diagram distances) are complete; P1.4–P1.8 are pending. Exit gate G1 passes
+  locally; G2–G8 remain open.
 - **No market TDA result exists yet.** Market TDA features may only be
   computed and interpreted after all Phase 1 exit gates (G2–G8) pass.
 - `reports/phase1_benchmark.json` records the H2 decision: `secondary_only`.
@@ -78,7 +79,8 @@ Package modules:
 - `tda_engine/data/` — validation, cleaning, earnings alignment, labels and
   walk-forward splits.
 - `tda_engine/features/` — baseline volatility features.
-- `tda_engine/topology/` — `PersistenceDiagram` contract and `ripser` backend.
+- `tda_engine/topology/` — `PersistenceDiagram` contract, `ripser` backend,
+  vectorizations and diagram distances.
 - `tda_engine/synthetic/` — deterministic manifolds, dynamical systems,
   market-like generators and surrogates.
 - `tda_engine/cli.py` — console entry points.

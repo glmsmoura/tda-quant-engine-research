@@ -83,9 +83,11 @@ bash scripts/check.sh
   - `integration`: requires the local data snapshot or tracked report files on
     disk;
   - `slow`: long-running calibration or power tests;
-  - `benchmark`: runtime and memory benchmark tests.
-  Only `integration` is applied to tests today; `slow` and `benchmark` are
-  reserved for later Phase 1 work packages.
+  - `benchmark`: runtime and memory benchmark tests;
+  - `secondary`: secondary-tier topological representation tests (currently
+    persistence images).
+  `secondary` is applied to persistence-image tests; `slow` and `benchmark`
+  are reserved for later Phase 1 work packages.
 
 ### Integration tests
 
@@ -155,6 +157,9 @@ same commands through `scripts/check.sh`.
 | `test_volatility.py` | Log/simple returns known values, realized volatility window math and annualization, zero volatility for constant returns, invalid inputs rejected, `simple_returns` does not forward-fill NaN, `min_periods` validated. |
 | `test_backend.py` (`tests/topology/`) | Topological oracles and properties: square H1 closed form, H0 essential cap, two-point H0 equals distance, triangle no H1, pentagon/circle/two circles H1 counts, clusters merge separation and no H1, translation/rotation invariance, scaling multiplies coordinates, deterministic output, pairwise diameter, identical points, invalid cloud/arguments errors, truncation caps H1 death at threshold and sets `truncated`, default oracles not truncated, sphere/torus H2 oracles, non-default Manhattan metric. |
 | `test_diagrams.py` (`tests/topology/`) | `PersistenceDiagram` empty/zero-size, `from_triples` sorting/validation and non-integer dim rejection, `for_dimension`, `finite()` clearing infinite deaths, invalid/mismatched inputs rejected, essential-H0 count invariants and metadata propagation (`finite`, `for_dimension`), `positive_bars` drops zero-persistence bars and zero-only diagrams become empty. |
+| `test_vectorize.py` (`tests/topology/`) | Square single-tent landscape L1/L2/Linf closed forms, grid evaluation and descending layers, multi-interval additive norms, top-k layer restriction, empty/zero-persistence diagrams, half-open Betti endpoint convention and summaries, persistence entropy bounds/scale invariance, descriptor birth/death geometry and `inv`, cloud scale/rigid-motion covariance, and grid/p/diagram validation. |
+| `test_distances.py` (`tests/topology/`) | Closed-form single-bar/or diagonal Wasserstein-1/2 and bottleneck distances, p-exponent difference and diagonal matching, landscape and Betti exact metric properties, entropy difference, scale covariance powers, homological derivative NaN/zero/wrapper behavior, zero-persistence/duplicate bars, and dimension/p/type validation. |
+| `test_persistence_images.py` (`tests/topology/`) | Secondary-tier fixed-grid image shape, finite non-negative deterministic output, empty/zero-bar zeros, linear-versus-constant weighting scaling, and resolution/sigma/range/type validation. |
 | `test_dynamics.py` (`tests/synthetic/`) | Periodic sine definition, seeded white noise calibration, AR(1) positive autocorrelation, non-stationary phi rejected, Lorenz/Rossler deterministic bounded/non-constant trajectories, parameter validation. |
 | `test_manifolds.py` (`tests/synthetic/`) | Geometry oracles for square corners, circle radius/spacing, polygon vertices, separated circles, figure-eight lobes, seeded Gaussian clusters, annulus band bounds, torus parameterization, sphere radius, uniform square bounds, noisy circle proximity, degenerate cloud, generator input validation. |
 | `test_market.py` (`tests/synthetic/`) | Shared `MarketSimulation` shape/index/finite/positive-price/label-tail-NaN contract across generators; centralized Gaussian/Student-t calibration of mean/variance/kurtosis and multi-seed event-rate intervals; GARCH-t clustering, shared `garch_t_returns` defaults and unconditional-variance calibration; `df` validated only for Student-t; volatility-planted P2 stressed-regime volatility/mean separation and trailing-volatility event separation, plus `crash_drift=0` pure-volatility stress mode with pooled multi-seed trailing-volatility separation; topology-planted P1 explicit crash mask and lead/crash schedule, matched volatility/AR(1) excluding crash sessions, local cycle phase restart on non-multiple lead/spacing, event labels inside crash-implied windows, no volatility-baseline separation contrasted with P2, and parameter validation. |

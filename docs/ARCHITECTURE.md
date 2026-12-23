@@ -1,7 +1,7 @@
 # Architecture and Contracts
 
 Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1 completion). This document describes how the code currently in
+P1.1 and P1.3 completion). This document describes how the code currently in
 `src/tda_engine/` is structured, which invariants it enforces and which parts
 of the Phase 1 plan are not implemented yet. Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TESTING.md](TESTING.md), [PROJECT_STATUS.md](PROJECT_STATUS.md),
@@ -11,11 +11,11 @@ of the Phase 1 plan are not implemented yet. Related documents: [README.md](../R
 ## 1. Scope and layering
 
 The package implements the Phase 0 data foundation plus the Phase 1 synthetic
-laboratory and persistence backend (P1.0, P1.1 and P1.2 complete).
-There is **no** market TDA feature extraction, Takens embedding, vectorization,
-baseline/CSD contract or evaluation harness in the code yet; those belong to
-P1.3–P1.8 and must not be started on market data before the Phase 1 exit gates
-pass.
+laboratory, persistence backend, and topology vectorization/distance utilities
+(P1.0–P1.3 complete). There is **no** market TDA feature extraction, Takens
+embedding, baseline/CSD contract or evaluation harness in the code yet; those
+belong to P1.4–P1.8 and must not be started on market data before the Phase 1
+exit gates pass.
 
 Layers, from inputs to outputs:
 
@@ -42,6 +42,10 @@ topology/diagrams.py (PersistenceDiagram contract)
         │
         ▼
 topology/backend.py (ripser wrapper + truncation conventions)
+        │
+        ▼
+topology/vectorize.py + distances.py + persistence_images.py
+(landscapes, entropy, Betti curves, descriptors, diagram distances)
 ```
 
 ## 2. Module reference
@@ -70,6 +74,9 @@ topology/backend.py (ripser wrapper + truncation conventions)
 | `synthetic/surrogates.py` | Spectrum/marginal-preserving surrogates, moving-block bootstrap and GARCH-t returns with explicit convergence reporting. | `phase_randomized_surrogate`, `iaaft_surrogate`, `IAAFTResult`, `moving_block_bootstrap`, `garch_t_returns` |
 | `topology/diagrams.py` | Frozen persistence-diagram data contract and filtering conventions. | `PersistenceDiagram` |
 | `topology/backend.py` | Vietoris-Rips persistence via `ripser` with explicit finite-bar rules. | `compute_persistence`, `pairwise_diameter` |
+| `topology/vectorize.py` | Exact persistence landscapes/norms, entropy, Betti curves, and diagram descriptors. | `LandscapeNorms`, `BettiSummary`, `PersistenceDescriptors`, `persistence_landscape`, `landscape_norm`, `landscape_norms`, `persistence_entropy`, `betti_curve`, `betti_summary`, `diagram_descriptors` |
+| `topology/distances.py` | Exact diagram distances and consecutive-window homological derivative. | `wasserstein_distance`, `bottleneck_distance`, `landscape_distance`, `betti_distance`, `entropy_distance`, `homological_derivative` |
+| `topology/persistence_images.py` | Secondary-tier fixed-grid persistence image vectorization. | `persistence_image`, `PERSISTENCE_IMAGE_TIER = "secondary"` |
 
 ## 3. Data contracts and conventions
 
@@ -319,6 +326,39 @@ The H2 benchmark (`scripts/benchmark_topology.py` →
 and recorded `h2_decision = "secondary_only"`; H2 is not part of the primary
 feature block.
 
+### 5.3 Vectorizations and distances (`topology/vectorize.py`, `topology/distances.py`, `topology/persistence_images.py`)
+
+All vectorizations and distances operate on finite bars with strictly positive
+lifetime (`PersistenceDiagram.positive_bars()`); zero-persistence bars are
+ignored and empty diagrams yield zero descriptors/norms/curves.
+
+- **Landscape:** each bar `(b, d)` contributes the tent
+  `max(0, min(t - b, d - t))`; layer `lambda_k(t)` is the k-th largest tent
+  value at `t` (descending, zero-padded). `persistence_landscape` evaluates
+  layers on a grid. `landscape_norm`/`landscape_norms` compute exact
+  piecewise-linear L1/L2/Linf norms, with optional `top_k` layer restriction;
+  a single tent gives `L1 = l^2/4`, `L2 = sqrt(l^3/12)`, `Linf = l/2`.
+- **Entropy:** `H = -sum(p_i log p_i)` with `p_i = l_i / sum(l_j)`; zero for
+  empty or single-bar diagrams and invariant under coordinate scaling.
+- **Betti:** `beta(t) = #{i: birth_i <= t < death_i}` on a strictly increasing
+  finite grid; `betti_summary` returns trapezoidal integral, mean, and maximum.
+- **Descriptors:** count, total/max/mean/median persistence, min/max/mean
+  birth and death, and bounding-box geometry `width = max(birth) - min(birth)`,
+  `height = max(lifetime)`, `inv = height * width`.
+- **Distances:** all require single-dimension diagrams of the same dimension.
+  Wasserstein-1/2 use Euclidean point distances and diagonal distance
+  `lifetime / sqrt(2)`; bottleneck uses `persim` (L-infinity matching with
+  diagonal distance `lifetime / 2`); landscape and Betti distances integrate
+  exact piecewise-linear/step differences; `entropy_distance` is the absolute
+  entropy difference; `homological_derivative` wraps Wasserstein and returns
+  NaN for the first window (`previous=None`). Pairwise distances scale with
+  diagram coordinates as documented in tests (L1 `c`, L2 `c`, landscape Lp
+  `c^(1+1/p)`, Betti Lp `c^(1/p)`, Linf invariant in interval width).
+- **Persistence images (secondary tier):** explicit fixed-grid Gaussian
+  evaluation on coordinates `(birth, death - birth)` with `linear`
+  (weight = lifetime) or `constant` weighting, configurable resolution,
+  sigma, and fixed `x_range`/`y_range`; empty diagrams produce finite zeros.
+
 ## 6. Synthetic generators
 
 `topology` and `Phase 1` validation use deterministic generators:
@@ -411,9 +451,8 @@ Thin wrapper scripts in `scripts/` call these entry points without mutating
 ## 9. What is not implemented yet
 
 The following Phase 1 work packages remain open and have no modules in the
-current tree: vectorizations and distances (P1.3), Takens embedding, AMI/FNN
-diagnostics and causal windows (P1.4), frozen topological feature contract and
-schema export (P1.5), baseline/CSD/GARCH contract (P1.6), evaluation/metrics,
-calibration harness and negative controls (P1.7; generator-level GARCH-t and
-moving-block bootstrap utilities exist in `synthetic/surrogates.py`), and
-Phase 1 reports/sign-off (P1.8).
+current tree: Takens embedding, AMI/FNN diagnostics and causal windows (P1.4),
+frozen topological feature contract and schema export (P1.5), baseline/CSD/
+GARCH contract (P1.6), evaluation/metrics, calibration harness and negative
+controls (P1.7; generator-level GARCH-t and moving-block bootstrap utilities
+exist in `synthetic/surrogates.py`), and Phase 1 reports/sign-off (P1.8).

@@ -10,18 +10,19 @@ is deliberately falsifiable and may be rejected.
 ## Current Status
 
 Status snapshot 2026-12-22 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1 completion; protocol version `1.0.1`); full evidence in
+P1.1 and P1.3 completion; protocol version `1.0.1`); full evidence in
 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 - **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels, walk-forward splits with purge/embargo, baseline
   volatility features, reports and tests.
 - **Phase 1 (active):** P1.0 (governance, dependencies, config), P1.1
-  (manifolds, dynamical systems, market-like generators and surrogates) and
-  P1.2 (persistence backend and diagram contract) are complete; P1.3–P1.8 are
-  pending. Gate G1 passes locally with the first hosted GitHub Actions run
-  pending remote push; G2–G8 remain open. The H2 benchmark decision is
-  `secondary_only`. No market TDA result has been computed or interpreted.
+  (manifolds, dynamical systems, market-like generators and surrogates), P1.2
+  (persistence backend and diagram contract) and P1.3 (vectorizations and
+  diagram distances) are complete; P1.4–P1.8 are pending. Gate G1 passes
+  locally with the first hosted GitHub Actions run pending remote push; G2–G8
+  remain open. The H2 benchmark decision is `secondary_only`. No market TDA
+  result has been computed or interpreted.
 - **Phase 2/3 (later):** market feature generation, purged walk-forward
   evaluation, negative controls, episode lead/lag diagnostics and final report.
 
@@ -63,9 +64,9 @@ Project references:
 ## Technical Stack
 
 - **Language:** Python 3.11+
-- **TDA backend:** `ripser` is the active backend; `persim` is pinned for
-  planned P1.3 distance/vectorization utilities but is not yet used by
-  production code; `giotto-tda` is not a project dependency.
+- **TDA backend:** `ripser` is the active persistence backend; `persim`
+  provides bottleneck distance in the P1.3 distance utilities; `giotto-tda`
+  is not a project dependency.
 - **Data handling:** `pandas`, `numpy`, `pyarrow`
 - **Modeling/evaluation:** `scikit-learn` is pinned; walk-forward and bootstrap
   evaluation utilities are pending P1.7 (not in the current tree).

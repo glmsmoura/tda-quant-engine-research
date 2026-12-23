@@ -51,6 +51,7 @@ markers = [
     "integration: requires the local data snapshot on disk",
     "slow: long-running calibration or power tests",
     "benchmark: runtime and memory benchmark tests",
+    "secondary: secondary-tier topological representation tests",
 ]
 
 [tool.ruff]

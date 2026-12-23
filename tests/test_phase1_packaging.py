@@ -123,7 +123,7 @@ def test_pytest_markers_are_registered() -> None:
     """
     markers = _pyproject()["tool"]["pytest"]["ini_options"].get("markers", [])
     names = {marker.split(":", 1)[0].strip() for marker in markers}
-    assert {"integration", "slow", "benchmark"}.issubset(names)
+    assert {"integration", "slow", "benchmark", "secondary"}.issubset(names)
 
 
 def test_mypy_strict_flags_are_enabled() -> None:
