@@ -1,9 +1,10 @@
 # Architecture and Contracts
 
-Status snapshot: 2026-12-22 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1 and P1.3 completion). This document describes how the code currently in
-`src/tda_engine/` is structured, which invariants it enforces and which parts
-of the Phase 1 plan are not implemented yet. Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
+Status snapshot: 2026-12-23 (code baseline commit `a8f5f4d`, plus follow-up
+P1.1, P1.3 and P1.4 completion). This document describes how the code
+currently in `src/tda_engine/` is structured, which invariants it enforces and
+which parts of the Phase 1 plan are not implemented yet. Related documents:
+[README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TESTING.md](TESTING.md), [PROJECT_STATUS.md](PROJECT_STATUS.md),
 [DATA.md](DATA.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
 [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md).
@@ -11,11 +12,11 @@ of the Phase 1 plan are not implemented yet. Related documents: [README.md](../R
 ## 1. Scope and layering
 
 The package implements the Phase 0 data foundation plus the Phase 1 synthetic
-laboratory, persistence backend, and topology vectorization/distance utilities
-(P1.0–P1.3 complete). There is **no** market TDA feature extraction, Takens
-embedding, baseline/CSD contract or evaluation harness in the code yet; those
-belong to P1.4–P1.8 and must not be started on market data before the Phase 1
-exit gates pass.
+laboratory, persistence backend, topology vectorization/distance utilities and
+causal embedding diagnostics (P1.0–P1.4 complete). There is **no** market TDA
+feature extraction, baseline/CSD contract or evaluation harness in the code
+yet; those belong to P1.5–P1.8 and must not be started on market data before
+the Phase 1 exit gates pass.
 
 Layers, from inputs to outputs:
 
@@ -67,6 +68,9 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `data/labels.py` | Forward drawdown and binary crash labels with incomplete-window NaN. | `forward_drawdown`, `make_drawdown_labels` |
 | `data/splits.py` | Expanding/rolling walk-forward folds with purge and embargo. | `WalkForwardSplit`, `Fold` |
 | `data/ohlcv_fetch.py` | Batch Yahoo Finance OHLCV download with retries and failed-ticker audit. | `unique_tickers`, `fetch_quant500_ohlcv`, `PRICE_ORDER` |
+| `embedding/takens.py` | Causal univariate and multivariate delay-coordinate Takens embeddings with exact end-index/timestamp alignment. | `TakensEmbedding`, `takens_embedding`, `multivariate_takens_embedding` |
+| `embedding/diagnostics.py` | Deterministic AMI delay selection, FNN dimension selection and training-only parameter fitting; Cao E1/E2 omitted. | `EmbeddingDiagnostics`, `ami_curve`, `choose_delay`, `false_nearest_neighbor_curve`, `choose_dimension`, `select_embedding_parameters`, `fit_embedding_parameters` |
+| `embedding/windows.py` | Lazy causal trailing sliding windows with copies and strict timestamp alignment. | `CausalWindow`, `iter_causal_windows` |
 | `features/volatility.py` | Baseline return and realized-volatility features. | `log_returns`, `simple_returns`, `realized_volatility` |
 | `synthetic/manifolds.py` | Deterministic point clouds with known topology. | `circle`, `regular_polygon`, `unit_square`, `two_circles`, `annulus`, `figure_eight`, `gaussian_clusters`, `torus`, `sphere`, `uniform_square`, `degenerate_cloud`, `noisy_circle` |
 | `synthetic/dynamics.py` | Deterministic time series and chaotic systems. | `periodic_series`, `white_noise`, `ar1_series`, `lorenz_attractor`, `rossler_attractor` |
@@ -242,6 +246,64 @@ outputs from source instead of editing inputs by hand.
 header are handled explicitly). `check_manifest` verifies file existence,
 hash and shape but ignores `generated_at`, returning `ManifestCheck(ok,
 problems)`. `--check` exits non-zero when drift is detected.
+
+### 3.8 Delay embeddings, diagnostics and causal windows
+
+- **Takens embedding (`embedding/takens.py`).** Inputs must be finite real 1D
+  arrays for `takens_embedding` or finite real 2D `(n, m)` matrices with
+  `m >= 1` for `multivariate_takens_embedding`; `dim` and `delay` are positive
+  integers. A series needs at least `(dim - 1) * delay + 2` observations so at
+  least two embedded points exist. Row `k` ends at `end_indices[k]`; the
+  univariate row is `(x[e - (dim - 1) * delay], ..., x[e])`. The multivariate
+  layout is lag-major with variables fastest:
+  `[x[i, :], x[i + delay, :], ..., x[i + (dim - 1) * delay, :]]`.
+  Optional `timestamps` must be a 1D sequence of the same length with no
+  null/`NaN`/`NaT` entries; `end_timestamps[k]` is the exact element at
+  `end_indices[k]` (or `None` when `timestamps` is omitted). Inputs are never
+  mutated.
+- **AMI delay selection (`embedding/diagnostics.py`).** `ami_curve(values,
+  max_delay, *, n_bins=16)` returns lagged average mutual information in nats
+  for lags `1..max_delay`, using shared global min/max histogram edges for both
+  marginals and the joint histogram (the last bin is inclusive); constant
+  series return an all-zero curve without warnings. `choose_delay(ami)` picks
+  the first interior local minimum with strict decline from the left and
+  non-strict rise to the right (`curve[i] < curve[i-1]` and
+  `curve[i] <= curve[i+1]`), returning `(delay, False)`; if none exists it
+  returns the earliest global minimum with `(delay, True)`.
+- **FNN dimension selection (`embedding/diagnostics.py`).**
+  `false_nearest_neighbor_curve(values, delay, dim_range=(3, 5), *,
+  theiler_window=10, rtol=10.0, atol=1e-12)` evaluates each inclusive candidate
+  dimension and returns `((d, fraction), ...)`. For candidate `d`, it finds
+  Euclidean nearest neighbors among `M = N - d * delay` embedded rows excluding
+  rows with `|i - j| <= theiler_window` (always excluding self), then flags a
+  row as false when the next-coordinate discrepancy exceeds `rtol` times the
+  base distance (or exceeds `atol` when the base distance is at most `atol`).
+  Ties break deterministically by the smallest neighbor index; insufficient
+  rows for the configured Theiler window raise `ValueError`.
+  `choose_dimension(curve, threshold=0.05)` returns the smallest dimension whose
+  fraction is at most the threshold with `(dimension, False)`, otherwise the
+  smallest fraction (smaller dimension on ties) with `(dimension, True)`.
+- **Parameter selection and isolation.** `select_embedding_parameters(values,
+  dim_range=(3, 5), max_delay=20, *, n_bins=16, theiler_window=10,
+  fnn_rtol=10.0, fnn_threshold=0.05)` composes AMI delay selection and FNN
+  dimension selection on the supplied series only and returns the frozen
+  `(dimension, delay, EmbeddingDiagnostics)` record containing both curves,
+  selected values, fallback flags and settings. `fit_embedding_parameters`
+  accepts an injectable selector, calls it exactly once with the supplied
+  training slice and never appends test/future data. Cao's E1/E2 diagnostic is
+  intentionally omitted as an optional Phase 1 diagnostic and is never reported
+  as computed.
+- **Causal windows (`embedding/windows.py`).**
+  `iter_causal_windows(values, window, stride=1, *, timestamps=None,
+  min_periods=None)` validates `window >= 1`, `stride >= 1`,
+  `1 <= min_periods <= window` (defaulting to the full `window`), 1D values
+  structure and optional non-null timestamps. It is lazy: it does not check
+  global finiteness or preload future observations and trims slices lazily at
+  iteration time. End indices start at `min_periods - 1` and advance by
+  `stride` while below the series length. Each frozen `CausalWindow` carries
+  `end_index`, the aligned `timestamp` (defaulting to `end_index` when no
+  timestamps are supplied) and a private copy of the trailing slice
+  `values[max(0, end_index - window + 1): end_index + 1]`.
 
 ## 4. Configuration schema
 
@@ -462,8 +524,9 @@ Thin wrapper scripts in `scripts/` call these entry points without mutating
 ## 9. What is not implemented yet
 
 The following Phase 1 work packages remain open and have no modules in the
-current tree: Takens embedding, AMI/FNN diagnostics and causal windows (P1.4),
-frozen topological feature contract and schema export (P1.5), baseline/CSD/
-GARCH contract (P1.6), evaluation/metrics, calibration harness and negative
-controls (P1.7; generator-level GARCH-t and moving-block bootstrap utilities
-exist in `synthetic/surrogates.py`), and Phase 1 reports/sign-off (P1.8).
+current tree: frozen topological feature contract and schema export (P1.5),
+baseline/CSD/GARCH contract (P1.6), evaluation/metrics, calibration harness
+and negative controls (P1.7; generator-level GARCH-t and moving-block bootstrap
+utilities exist in `synthetic/surrogates.py`), and Phase 1 reports/sign-off
+(P1.8). P1.4 Takens embeddings, AMI/FNN diagnostics and causal windows are
+implemented; Cao E1/E2 remains an optional omitted diagnostic.

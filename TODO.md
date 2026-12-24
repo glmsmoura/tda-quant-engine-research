@@ -1,8 +1,8 @@
 # Project Roadmap — TDA Quant Engine
 
-Last aligned: 2026-12-22
-Status: Phase 1 active — P1.0, P1.1, P1.2 and P1.3 complete, G1 passed locally;
-P1.4–P1.8 pending. No market TDA result before G2–G8.
+Last aligned: 2026-12-23
+Status: Phase 1 active — P1.0, P1.1, P1.2, P1.3 and P1.4 complete; G1 and G3
+passed locally. P1.5–P1.8 pending. No market TDA result before G2–G8.
 
 Project references:
 
@@ -109,10 +109,13 @@ TDA results. Full details, tests and acceptance criteria are in
 
 ### P1.4 — Takens embedding and diagnostics
 
-- [ ] Causal delay embedding with exact end-timestamp alignment.
-- [ ] AMI delay selection and FNN dimension selection.
-- [ ] Periodic, white-noise, Lorenz and Rossler diagnostic oracles.
-- [ ] Truncation/future-poisoning tests and selection-isolation tests.
+- [x] Causal delay embedding with exact end-timestamp alignment.
+- [x] AMI delay selection and FNN dimension selection.
+- [x] Periodic, white-noise, Lorenz and Rossler diagnostic oracles.
+- [x] Truncation/future-poisoning tests and selection-isolation tests.
+
+Optional Cao E1/E2 diagnostics were deliberately omitted and are documented as
+not implemented; all required Takens/AMI/FNN/window oracles pass locally.
 
 ### P1.5 — Topological feature contract
 
@@ -155,7 +158,8 @@ TDA results. Full details, tests and acceptance criteria are in
   pinned requirements, mypy/ruff/pytest green; first GitHub Actions CI run
   pending initial remote push).
 - [ ] G2 topological oracle matrix.
-- [ ] G3 embedding diagnostics.
+- [x] G3 embedding diagnostics (Takens/AMI/FNN oracles, alignment and
+  selection-isolation tests green locally; Cao E1/E2 omitted).
 - [ ] G4 frozen causal feature contract.
 - [ ] G5 baseline/CSD contract.
 - [ ] G6 null calibration and negative controls.

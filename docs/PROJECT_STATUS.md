@@ -2,10 +2,10 @@
 
 Snapshot date: 2026-12-23
 Code baseline: commit `a8f5f4d` (`fix: warn on stale OHLCV output and trim fetch pacing`),
-plus follow-up P1.1 and P1.3 completion and Python 3.15 stack refresh
+plus follow-up P1.1, P1.3 and P1.4 completion and Python 3.15 stack refresh
 Protocol version: `1.0.1`
-Phases: Phase 0 complete; Phase 1 active (P1.0, P1.1, P1.2 and P1.3 complete,
-P1.4–P1.8 pending)
+Phases: Phase 0 complete; Phase 1 active (P1.0–P1.4 complete,
+P1.5–P1.8 pending)
 Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TODO.md](../TODO.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [TESTING.md](TESTING.md), [DATA.md](DATA.md),
@@ -16,7 +16,7 @@ at the code baseline above. **No market TDA feature has been computed or
 interpreted**; Phase 2/3 remain blocked until all Phase 1 exit gates pass.
 Documentation and hygiene tests added after this code baseline (starting in
 commit `ff8d8eb`, with documentation-contract checks extended alongside later
-updates) and subsequent P1.1/P1.3 modules and tests are not included in the
+updates) and subsequent P1.1/P1.3/P1.4 modules and tests are not included in the
 test, formatted-file or mypy source-file counts below. The `ff8d8eb`
 docs baseline collected 211 tests, `ruff format --check .` reported 69 files
 and `mypy src` covered 27 source files; run `python -m pytest --collect-only -q`
@@ -31,13 +31,14 @@ for the current test count.
 | P1.1 — synthetic lab | Complete | Deterministic manifolds and dynamical systems; seeded i.i.d. Gaussian/Student-t, GARCH-t, volatility-planted stress (stressed regime combines higher volatility and negative drift, with `crash_drift=0` a pure-volatility stress mode, and no cyclic topology) and topology-planted market generators with Phase 0 forward-drawdown labels, explicit P1 `crash_mask`, per-window cycle phase resets and matched volatility/AR(1); phase-randomized, IAAFT (exact marginal with explicit rank-change and spectral convergence criteria), moving-block bootstrap and GARCH-t surrogates; multi-seed calibration, oracle, degenerate-input and parameter-validation tests. |
 | P1.2 — persistence backend | Complete | `PersistenceDiagram` contract, `ripser` wrapper, H0 essential cap, H1 truncation convention, oracle/invariance tests, H2 sphere/torus oracles and benchmark decision. |
 | P1.3 — vectorizations and distances | Complete | Exact landscape L1/L2/Linf/top-k norms, persistence entropy, Betti curves/summaries, persistence and birth/death geometry descriptors; Wasserstein-1/2, bottleneck, landscape, Betti and entropy distances with metric/scale oracles; homological derivative wrapper; secondary-tier fixed-grid persistence images; closed-form square/single-tent tests and validation tests. |
-| P1.4 — Takens embedding and diagnostics | Pending | Not implemented. |
+| P1.4 — Takens embedding and diagnostics | Complete | Causal univariate/multivariate Takens embeddings with exact end-index/timestamp alignment; deterministic AMI delay selection and FNN dimension selection; lazy causal sliding windows with private slice copies; periodic, white-noise, Lorenz and Rossler diagnostic oracles plus truncation/future-poisoning and selection-isolation tests; Cao E1/E2 deliberately omitted and documented. |
 | P1.5 — topological feature contract | Pending | Schema `reports/phase1_feature_schema.json` not exported yet. |
 | P1.6 — baseline and CSD contract | Pending | Not implemented. |
 | P1.7 — calibration, controls, benchmark | Pending | Not implemented. |
 | P1.8 — reports and review | Pending | Not implemented. |
 | G1 — repository/dependency hygiene | Passed locally | Python >= 3.15, pinned requirements, mypy/ruff/pytest green, manifest check OK. First GitHub Actions run pending initial remote push. |
-| G2–G8 — topology, embedding, contract, baselines, calibration, runtime, review | Pending | G8 is the three-role review and Phase 1 report sign-off. |
+| G3 — embedding diagnostics | Passed locally | AMI/FNN/Takens/window oracles, alignment and selection-isolation tests green; Cao E1/E2 omitted as optional. |
+| G2, G4–G8 — topology, contract, baselines, calibration, runtime, review | Pending | G8 is the three-role review and Phase 1 report sign-off. |
 
 ## 2. Quality gate evidence at the baseline
 
@@ -163,10 +164,11 @@ invariant test or structured hygiene check.
 
 ## 6. Known limitations and operational notes
 
-- **Phase 1 incomplete:** P1.1 synthetic generators/surrogates and P1.3
-  vectorization/distance utilities are complete, but the P1.7 calibration lab
-  has not been run; P1.4–P1.8 (embedding, feature schema, baseline/CSD
-  contract, calibration and Phase 1 report) are not implemented yet.
+- **Phase 1 incomplete:** P1.0–P1.4 are complete, including the P1.1
+  synthetic generators/surrogates, P1.3 vectorization/distance utilities and
+  P1.4 embeddings/diagnostics/windows, but the P1.7 calibration lab has not
+  been run; P1.5, P1.6, P1.7 and P1.8 (feature schema, baseline/CSD contract,
+  calibration and Phase 1 report) are not implemented yet.
 - **CI hosted run pending:** no `git remote` is configured, so GitHub Actions
   has not executed yet; all gates are verified locally with the same commands.
 - **H2 is secondary only:** benchmark supports H2 correctness but the primary
@@ -205,8 +207,7 @@ python scripts/benchmark_topology.py
 
 ## 8. Next steps
 
-1. Implement P1.4 (Takens embedding, AMI/FNN diagnostics, causal windows).
-2. Freeze the feature contract and baseline contract (P1.5–P1.6), then run
+1. Freeze the feature contract and baseline contract (P1.5–P1.6), then run
    calibration/controls/benchmark (P1.7) and Phase 1 report/review (P1.8).
-3. Push to a GitHub remote to get the first hosted CI confirmation (G1 note)
-   and close G2–G8 before any Phase 2 market TDA work.
+2. Push to a GitHub remote to get the first hosted CI confirmation (G1 note)
+   and close G2 and G4–G8 before any Phase 2 market TDA work.

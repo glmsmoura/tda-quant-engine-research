@@ -1,6 +1,6 @@
 # Phase 1 Plan — Topological Feature Engine and Synthetic Validation Lab
 
-Status: **in progress** (P1.0, P1.1 and P1.2 complete; see
+Status: **in progress** (P1.0–P1.4 complete; G1 and G3 pass locally; see
 [PROJECT_STATUS.md](PROJECT_STATUS.md))
 Version: 1.0
 Date: 2026-12-19
@@ -391,6 +391,12 @@ Acceptance:
   on empty/degenerate inputs; tests tagged secondary.
 
 ### P1.4 — Takens embedding, AMI/FNN diagnostics, causal windows
+
+Status: **complete** — causal delay embeddings, deterministic AMI/FNN
+diagnostics, lazy causal sliding windows and selection-isolation tests are
+implemented in `src/tda_engine/embedding/` and validated in
+`tests/embedding/`; G3 passes locally. Optional Cao E1/E2 diagnostics were
+deliberately omitted and are never reported as computed.
 
 Tasks:
 
@@ -812,7 +818,9 @@ is Phase 1 work; gates are not waived silently.
 1. **Checkpoint A (after P1.0–P1.2):** dependencies/config clean; diagram backend
    and synthetic manifold oracles pass.
 2. **Checkpoint B (after P1.3–P1.4):** vectorization/distance oracles pass;
-   Takens/AMI/FNN/window causality tests pass.
+   Takens/AMI/FNN/window causality tests pass. **Reached locally:** P1.3 and
+   P1.4 are complete and their tests/lint pass; G2 remains to be closed and
+   G3 passes locally.
 3. **Checkpoint C (after P1.5–P1.6):** topological and baseline feature
    contracts frozen and schema exported; all causality/baseline tests pass.
 4. **Checkpoint D (after P1.7–P1.8):** synthetic calibration lab (N0/N1/P1/P2),
