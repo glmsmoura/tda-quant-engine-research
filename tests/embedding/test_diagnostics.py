@@ -188,7 +188,11 @@ def _bruteforce_fnn_oracle(
     rtol: float,
     atol: float,
 ) -> tuple[tuple[int, float], ...]:
-    """Compute FNN fractions by explicit brute-force Euclidean distances."""
+    """Compute FNN fractions by explicit brute-force Euclidean distances.
+
+    Intentionally brute-force and limited to small oracle fixtures; do not use
+    on production-sized series.
+    """
     series = np.asarray(values, dtype=float)
     low, high = dim_range
     result: list[tuple[int, float]] = []
