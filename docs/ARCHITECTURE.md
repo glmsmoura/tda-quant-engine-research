@@ -1,9 +1,9 @@
 # Architecture and Contracts
 
 Status snapshot: 2026-12-24 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1, P1.3, P1.4 and P1.5 completion). This document describes how the code
-currently in `src/tda_engine/` is structured, which invariants it enforces and
-which parts of the Phase 1 plan are not implemented yet. Related documents:
+P1.1, P1.3, P1.4, P1.5 and P1.6 completion). This document describes how the
+code currently in `src/tda_engine/` is structured, which invariants it enforces
+and which parts of the Phase 1 plan are not implemented yet. Related documents:
 [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TESTING.md](TESTING.md), [PROJECT_STATUS.md](PROJECT_STATUS.md),
 [DATA.md](DATA.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
@@ -13,11 +13,11 @@ which parts of the Phase 1 plan are not implemented yet. Related documents:
 
 The package implements the Phase 0 data foundation plus the Phase 1 synthetic
 laboratory, persistence backend, topology vectorization/distance utilities,
-causal embedding diagnostics and the frozen causal topological feature
-contract (P1.0–P1.5 complete). There is **no** market TDA feature extraction,
-baseline/CSD contract or evaluation harness in the code yet; those belong to
-P1.6–P1.8 and must not be started on market data before the Phase 1 exit gates
-pass.
+causal embedding diagnostics, the frozen causal topological feature contract
+and the causal baseline/CSD feature contract (P1.0–P1.6 complete). There is
+**no** market TDA feature extraction or evaluation harness in the code yet;
+those belong to P1.7–P1.8 and must not be started on market data before the
+Phase 1 exit gates pass.
 
 Layers, from inputs to outputs:
 
@@ -29,7 +29,8 @@ io/ (prices, earnings, market, manifest, safety)
         │
         ▼
 data/ (validate → clean → earnings dedup/alignment → labels → splits)
-features/volatility.py (baseline volatility)
+features/volatility.py (returns and realized volatility)
+features/baseline.py (causal baseline and CSD contract)
         │
         ▼
 pipeline.py (Phase 0 assembly, index level, event rates, reports)
@@ -74,6 +75,7 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `embedding/diagnostics.py` | Deterministic AMI delay selection, `cKDTree`-accelerated FNN dimension selection with smallest-index tie-break, and training-only parameter fitting; Cao E1/E2 omitted. | `EmbeddingDiagnostics`, `ami_curve`, `choose_delay`, `false_nearest_neighbor_curve`, `choose_dimension`, `select_embedding_parameters`, `fit_embedding_parameters` |
 | `embedding/windows.py` | Lazy causal trailing sliding windows with read-only private copies, structural eager validation and per-window lazy null-timestamp checks. | `CausalWindow`, `iter_causal_windows` |
 | `features/volatility.py` | Baseline return and realized-volatility features. | `log_returns`, `simple_returns`, `realized_volatility` |
+| `features/baseline.py` | Causal baseline/CSD feature builder (RV 20/60, VIX log, mean pairwise correlation, leading eigenvalue, CSD variance and lag-1 AR(1)). | `BASELINE_FEATURE_COLUMNS`, `BaselineFeatureConfig`, `BaselineFeatureBuilder`, `BaselineFeatureResult`, `build_baseline_features` |
 | `features/normalization.py` | Strictly causal trailing robust z-score with median/IQR and mean/std fallback. | `DEFAULT_LOOKBACK`, `trailing_robust_z` |
 | `features/topological.py` | Causal topological feature extractor, frozen tiered schema and JSON export. | `FEATURE_SCHEMA_VERSION`, `PRIMARY_FEATURE_COLUMNS`, `DIAGNOSTIC_COLUMNS`, `TopologicalFeatureConfig`, `TopologicalFeatureExtractor`, `TopologicalFeatureResult`, `extract_topological_features`, `feature_schema`, `export_feature_schema` |
 | `synthetic/manifolds.py` | Deterministic point clouds with known topology. | `circle`, `regular_polygon`, `unit_square`, `two_circles`, `annulus`, `figure_eight`, `gaussian_clusters`, `torus`, `sphere`, `uniform_square`, `degenerate_cloud`, `noisy_circle` |
@@ -611,14 +613,88 @@ lookback=252, min_periods=lookback)`: trailing median/IQR z-scores, mean/std
 strict causality (no centering or future data), read-only output and explicit
 `ValueError` validation.
 
-## 10. What is not implemented yet
+## 10. Baseline and CSD feature contract (P1.6)
+
+`features/baseline.py` implements the frozen causal baseline suite exported by
+`tda_engine.features`: `BASELINE_FEATURE_COLUMNS`,
+`BaselineFeatureConfig`, `BaselineFeatureBuilder`, `BaselineFeatureResult` and
+`build_baseline_features`. The public columns, in exact order, are `rv20`,
+`rv60`, `vix_log`, `corr_mean_60`, `corr_eig1_60`, `csd_ar1_60` and
+`csd_var_60`.
+
+- **Config:** frozen `BaselineFeatureConfig(vix_ffill_limit=5,
+  corr_min_obs=30)`. Validation raises `ValueError` and rejects booleans:
+  `vix_ffill_limit` must be an integer `>= 0` and `2 <= corr_min_obs <= 60`.
+- **Builder and result:** `BaselineFeatureBuilder(config=...).build(
+  index_returns, panel_returns, vix_close, *, timestamps=None)` returns
+  `BaselineFeatureResult(features: pd.DataFrame, row_mask: pd.Series)`.
+  `build_baseline_features(...)` is the convenience wrapper. Inputs are not
+  mutated; every call returns a fresh deterministic output frame and aligned
+  bool mask copied from the inputs.
+- **Calendar and alignment:** `timestamps` defines the output grid and defaults
+  to the `index_returns` index. The output calendar must be a strictly
+  increasing unique `DatetimeIndex`. Input value indexes must be increasing
+  unique `DatetimeIndex` calendars. Duplicate dates in any input, invalid
+  timestamps/`NaT`, non-datetime indexes and infinite values anywhere in the
+  inputs raise `ValueError`. Returns and the panel are reindexed to the
+  calendar with no filling; only VIX may be forward-filled. Output rows are
+  indexed by `t` and limited to observations dated `<= t`.
+- **`rv20` / `rv60`:** `sqrt(252)` times the sample standard deviation
+  (`ddof=1`) of daily index log returns over the complete trailing window of
+  20 or 60 sessions ending at `t` inclusive. Any NaN or incomplete window gives
+  NaN (`min_periods` equals the full window).
+- **`csd_var_60`:** sample variance (`ddof=1`) of the complete trailing
+  60-session return window, without annualization. When both are defined,
+  `rv60**2 == 252 * csd_var_60` up to binary64 rounding.
+- **`csd_ar1_60`:** standard lag-1 autocorrelation on the complete trailing
+  60-value window using one mean `xbar = mean(window)`, numerator
+  `sum_{i=0}^{n-2} (x_i - xbar)(x_{i+1} - xbar)` and denominator
+  `sum_{i=0}^{n-1} (x_i - xbar)**2` for `n = 60`. Incomplete windows or a zero
+  denominator (constant window) yield NaN.
+- **`vix_log`:** align `vix_close` to the calendar by reindexing. Every finite
+  VIX observation must be strictly positive, otherwise `ValueError`. Missing
+  values carry the last past observation for at most
+  `config.vix_ffill_limit` consecutive sessions (limit `0` disables filling);
+  after the limit, or before the first observation, the value is NaN. No
+  backfill is ever applied. `ln` is applied after filling, so NaN stays NaN.
+- **Correlation features:** for each `t` with a complete trailing 60-session
+  calendar window (inclusive of `t`), a ticker is eligible when it has at least
+  `config.corr_min_obs` finite returns in the window and positive variance;
+  constant or insufficient tickers are excluded. For each eligible pair
+  `i < j`, Pearson correlation is computed pairwise-complete on dates where
+  both are finite; the pair is defined when overlap has at least
+  `config.corr_min_obs` observations and both pair standard deviations are
+  positive. `corr_mean_60` is the arithmetic mean over defined pairs `i < j`.
+  `corr_eig1_60` is the largest eigenvalue from deterministic
+  `np.linalg.eigvalsh` of the `K x K` eligible-ticker matrix with diagonal
+  `1.0`, defined pair entries `r_ij` and undefined pair entries `0.0`. Both are
+  NaN when fewer than two tickers are eligible or no pair is defined.
+- **Row mask and frame contract:** no diagnostic columns are added. The frame
+  contains exactly the seven columns in frozen order; `row_mask` is a bool
+  Series aligned to `features.index`, true if and only if all seven features
+  at that date are finite.
+- **GARCH(1,1) gate decision (deferred secondary baseline):** GARCH(1,1) is
+  explicitly deferred as a secondary baseline and is not implemented in P1.6.
+  No `arch` or other new dependency is added and no GARCH column or feature is
+  emitted; the frozen primary baseline remains the seven columns above.
+  Revisiting GARCH requires approved dependency/portability review and
+  change control before Phase 3 results.
+
+The implementation is vectorized for the correlation path (including a
+complete-window fast path) so a synthetic 583-ticker × 120-session panel
+finishes within `budget_seconds_per_case` from
+`reports/phase1_benchmark.json`. All seven features have truncation and
+future-poisoning causality tests, synthetic AR(1)/common-factor/independent
+oracles, missing-data/eligibility tests and input/config validation tests.
+
+## 11. What is not implemented yet
 
 The following Phase 1 work packages remain open and have no modules in the
-current tree: baseline/CSD/GARCH contract (P1.6), evaluation/metrics,
-calibration harness and negative controls (P1.7; generator-level GARCH-t and
-moving-block bootstrap utilities exist in `synthetic/surrogates.py`), and
-Phase 1 reports/sign-off (P1.8). P1.4 Takens embeddings, AMI/FNN diagnostics
-and causal windows are implemented; Cao E1/E2 remains an optional omitted
-diagnostic. P1.5 implements the frozen `reports/phase1_feature_schema.json`
-contract and causal extraction; market feature generation remains blocked
-until Phase 1 exit gates pass.
+current tree: evaluation/metrics, calibration harness and negative controls
+(P1.7; generator-level GARCH-t and moving-block bootstrap utilities exist in
+`synthetic/surrogates.py`), and Phase 1 reports/sign-off (P1.8). P1.4 Takens
+embeddings, AMI/FNN diagnostics and causal windows are implemented; Cao
+E1/E2 remains an optional omitted diagnostic. P1.5 implements the frozen
+`reports/phase1_feature_schema.json` contract and causal extraction; P1.6
+implements the frozen baseline/CSD contract with GARCH(1,1) deferred. Market
+feature generation remains blocked until Phase 1 exit gates pass.

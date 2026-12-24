@@ -1,7 +1,8 @@
 # Testing Guide
 
-Status snapshot: 2026-12-23 (code baseline commit `a8f5f4d`; documentation and
-hygiene tests added from `ff8d8eb` onward, with Python 3.15 stack refresh). The suite is the primary
+Status snapshot: 2026-12-24 (code baseline commit `a8f5f4d`; documentation and
+hygiene tests added from `ff8d8eb` onward, with Python 3.15 stack refresh and
+P1.6 baseline/CSD completion). The suite is the primary
 enforcement mechanism for the project's invariants: test-first development,
 causal features, oracle-checked topology, documented data cleaning and
 repository hygiene. Related documents:
@@ -44,11 +45,11 @@ repository hygiene. Related documents:
   kurtosis or unconditional-variance derivations (for example Gaussian and
   Student-t moments, GARCH-t variance, multi-seed event-rate ranges and
   stressed-regime volatility separation). They are centralized as named
-  constants at the top of `test_market.py` and `test_surrogates.py`, and
-  assertions report both the observed value and the bound. If defaults,
-  sample sizes, seeds or derivations change, re-derive the bound from theory
-  and review the test update; never loosen a bound merely to make a failing
-  test pass.
+  constants at the top of `test_market.py`, `test_surrogates.py` and
+  `test_baseline.py`, and assertions report both the observed value and the
+  bound. If defaults, sample sizes, seeds or derivations change, re-derive the
+  bound from theory and review the test update; never loosen a bound merely to
+  make a failing test pass.
 
 ## 2. Running the suite
 
@@ -160,6 +161,7 @@ same commands through `scripts/check.sh`.
 | `test_volatility.py` | Log/simple returns known values, realized volatility window math and annualization, zero volatility for constant returns, invalid inputs rejected, `simple_returns` does not forward-fill NaN, `min_periods` validated. |
 | `test_normalization.py` (`tests/features/`) | Exact median/IQR oracles, IQR=0 mean/std fallback, zero-dispersion NaN, finite-only `min_periods`/warm-up, current-NaN propagation, future-change no-effect and past-change lookback propagation, no centering/partial warm-up, non-mutation/read-only output and input validation. |
 | `test_topological.py` (`tests/features/`) | Exact direct oracles for all primary/secondary/exploratory columns, scaled derivative and identical-window zero derivative, constant/all-NaN/embedding-short/short-series degenerate contracts, mixed-NaN derivative reset, tier selection, frozen primary set/aliases/schema artifact versioning (`1.1.0`), strict `(0, 1)` homology-dimension rejection, stride 5/10 daily trading-day normalization alignment and truncation/future-poisoning causality, stride-1 causality for every feature, determinism/read-only/non-mutation, named tolerance constants, input/config validation and synthetic runtime budget. |
+| `test_baseline.py` (`tests/features/`) | Frozen seven-column order and package exports, default/invalid config (including bool rejection), exact RV20/RV60/CSD-variance/CSD-AR(1) direct oracles and warm-up/NaN rules, `rv60**2 == 252*csd_var_60`, AR(1) phi=0.8 trailing ACF calibration, common-factor panel rho/eigenvalue and independent-return Monte Carlo tolerances, complete-panel NumPy correlation oracle, missing-point pairwise-complete and constant-ticker exclusion, minimum overlap/ticker eligibility boundaries, tiny 0/1-ticker panels, VIX forward-fill limit/no-backfill/zero-limit behavior, duplicate/invalid timestamp/infinite/non-positive-VIX validation, non-mutation/determinism/output copies, truncation and future-poisoning causality for all seven features including panel-level truncation, exact bool row-mask alignment, and the 583×120 realistic-panel runtime budget read from `reports/phase1_benchmark.json`. |
 | `test_takens.py` (`tests/embedding/`) | Exact linear-ramp algebraic oracle, constant finite series allowed, non-mutation, read-only result arrays, exact positional end-index/timestamp alignment for DatetimeIndex and string labels, native timestamp dtype preservation (`datetime64`/unicode/integer), timestamp length/rank/null validation, multivariate lag-major/variable-fastest layout, harmonic circle persistent H1 oracle, and invalid dimension/delay/rank/finiteness/short-series rejection. |
 | `test_windows.py` (`tests/embedding/`) | Stride 1/5/10 alignment with window 100 and business-day timestamps, default end-index timestamps, default full-window warm-up plus explicit growing partial windows, option/rank/timestamp validation, lazy iteration with future NaN, lazy per-window timestamp null rejection, read-only private window slices, truncation/future-poisoning bit equality, changed `t+1` does not affect window at `t`, and a deliberately leaky helper is caught by the alignment oracle. |
 | `test_diagnostics.py` (`tests/embedding/`) | Manual histogram AMI oracle in nats and constant-series zero warning, delay local-minimum/platform/tie/fallback rules, brute-force NumPy FNN oracle over deterministic small duplicate/tie/seeded-quantized series, deterministic FNN smallest-index tie-break and Theiler exclusion, duplicate-cloud tie-break correctness, pre-validation of the highest requested dimension before neighbor search, finite inclusive FNN curve and validation, dimension threshold/fallback selection, periodic/white-noise/Lorenz/Rossler deterministic diagnostic oracles (periodic quarter-period delay, FNN dimension, fixed deterministic Rossler dimension/delay with `d=2`, `tau=11`, persistent or absent H1, normalized Lorenz bottleneck distance), immutable composed diagnostics, package public-API re-exports, and selector spy training-only isolation plus deliberately leaky selector metatest. |

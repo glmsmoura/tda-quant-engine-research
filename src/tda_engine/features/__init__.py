@@ -1,5 +1,12 @@
 """Feature engineering modules."""
 
+from tda_engine.features.baseline import (
+    BASELINE_FEATURE_COLUMNS,
+    BaselineFeatureBuilder,
+    BaselineFeatureConfig,
+    BaselineFeatureResult,
+    build_baseline_features,
+)
 from tda_engine.features.normalization import DEFAULT_LOOKBACK, trailing_robust_z
 from tda_engine.features.topological import (
     DIAGNOSTIC_COLUMNS,
@@ -14,6 +21,10 @@ from tda_engine.features.topological import (
 )
 
 __all__ = [
+    "BASELINE_FEATURE_COLUMNS",
+    "BaselineFeatureBuilder",
+    "BaselineFeatureConfig",
+    "BaselineFeatureResult",
     "DEFAULT_LOOKBACK",
     "DIAGNOSTIC_COLUMNS",
     "FEATURE_SCHEMA_VERSION",
@@ -21,6 +32,7 @@ __all__ = [
     "TopologicalFeatureConfig",
     "TopologicalFeatureExtractor",
     "TopologicalFeatureResult",
+    "build_baseline_features",
     "export_feature_schema",
     "extract_topological_features",
     "feature_schema",

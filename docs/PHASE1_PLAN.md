@@ -1,6 +1,6 @@
 # Phase 1 Plan — Topological Feature Engine and Synthetic Validation Lab
 
-Status: **in progress** (P1.0–P1.5 complete; G1 and G3 pass locally; see
+Status: **in progress** (P1.0–P1.6 complete; G1 and G3 pass locally; see
 [PROJECT_STATUS.md](PROJECT_STATUS.md))
 Version: 1.0
 Date: 2026-12-19

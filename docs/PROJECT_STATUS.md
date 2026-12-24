@@ -2,10 +2,10 @@
 
 Snapshot date: 2026-12-24
 Code baseline: commit `a8f5f4d` (`fix: warn on stale OHLCV output and trim fetch pacing`),
-plus follow-up P1.1, P1.3, P1.4 and P1.5 completion and Python 3.15 stack refresh
+plus follow-up P1.1, P1.3, P1.4, P1.5 and P1.6 completion and Python 3.15 stack refresh
 Protocol version: `1.0.1`
-Phases: Phase 0 complete; Phase 1 active (P1.0–P1.5 complete,
-P1.6–P1.8 pending)
+Phases: Phase 0 complete; Phase 1 active (P1.0–P1.6 complete,
+P1.7–P1.8 pending)
 Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TODO.md](../TODO.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [TESTING.md](TESTING.md), [DATA.md](DATA.md),
@@ -16,8 +16,8 @@ at the code baseline above. **No market TDA feature has been computed or
 interpreted**; Phase 2/3 remain blocked until all Phase 1 exit gates pass.
 Documentation and hygiene tests added after this code baseline (starting in
 commit `ff8d8eb`, with documentation-contract checks extended alongside later
-updates) and subsequent P1.1/P1.3/P1.4/P1.5 modules and tests are not included in the
-test, formatted-file or mypy source-file counts below. The `ff8d8eb`
+updates) and subsequent P1.1/P1.3/P1.4/P1.5/P1.6 modules and tests are not
+included in the test, formatted-file or mypy source-file counts below. The `ff8d8eb`
 docs baseline collected 211 tests, `ruff format --check .` reported 69 files
 and `mypy src` covered 27 source files; run `python -m pytest --collect-only -q`
 for the current test count.
@@ -33,7 +33,7 @@ for the current test count.
 | P1.3 — vectorizations and distances | Complete | Exact landscape L1/L2/Linf/top-k norms, persistence entropy, Betti curves/summaries, persistence and birth/death geometry descriptors; Wasserstein-1/2, bottleneck, landscape, Betti and entropy distances with metric/scale oracles; homological derivative wrapper; secondary-tier fixed-grid persistence images; closed-form square/single-tent tests and validation tests. |
 | P1.4 — Takens embedding and diagnostics | Complete | Causal univariate/multivariate Takens embeddings with exact end-index/timestamp alignment; deterministic AMI delay selection and FNN dimension selection; lazy causal sliding windows with private slice copies; periodic, white-noise, Lorenz and Rossler diagnostic oracles plus truncation/future-poisoning and selection-isolation tests; Cao E1/E2 deliberately omitted and documented. |
 | P1.5 — topological feature contract | Complete | Causal topological extractor with frozen primary `h1_landscape_l2_norm(_z)` / `h1_wasserstein2_prev(_z)` block, secondary battery, diagnostic masks, exploratory persistence-image summaries, strictly H0/H1 homology-dimension contract, trailing robust daily trading-day z normalization with IQR=0 fallback (independent of stride), exact derivative/degenerate/stride-5/10-causality/determinism oracles, and versioned `1.1.0` schema exported to `reports/phase1_feature_schema.json` (including `ANALYSIS_PLAN` derivative aliases). |
-| P1.6 — baseline and CSD contract | Pending | Not implemented. |
+| P1.6 — baseline and CSD contract | Complete | `features/baseline.py` implements the frozen seven-column contract (`rv20`, `rv60`, `vix_log`, `corr_mean_60`, `corr_eig1_60`, `csd_ar1_60`, `csd_var_60`) with exact RV/CSD oracles (`ddof=1`, `sqrt(252)`), causal VIX forward fill with configurable limit and no backfill, trailing 60-session pairwise-complete correlations with eligibility/minimum-overlap/constant-ticker rules, deterministic `eigvalsh` leading eigenvalue, aligned bool row mask, input/config validation, non-mutation/determinism, truncation/future-poisoning causality for all seven features, and realistic 583×120 runtime budget test; GARCH(1,1) explicitly deferred as a secondary baseline (gate decision, no new dependency or GARCH column). |
 | P1.7 — calibration, controls, benchmark | Pending | Not implemented. |
 | P1.8 — reports and review | Pending | Not implemented. |
 | G1 — repository/dependency hygiene | Passed locally | Python >= 3.15, pinned requirements, mypy/ruff/pytest green, manifest check OK. First GitHub Actions run pending initial remote push. |
@@ -164,11 +164,17 @@ invariant test or structured hygiene check.
 
 ## 6. Known limitations and operational notes
 
-- **Phase 1 incomplete:** P1.0–P1.5 are complete, including the P1.1
+- **Phase 1 incomplete:** P1.0–P1.6 are complete, including the P1.1
   synthetic generators/surrogates, P1.3 vectorization/distance utilities,
-  P1.4 embeddings/diagnostics/windows and the P1.5 feature contract, but the
-  P1.7 calibration lab has not been run; P1.6, P1.7 and P1.8 (baseline/CSD
-  contract, calibration and Phase 1 report) are not implemented yet.
+  P1.4 embeddings/diagnostics/windows, the P1.5 topological feature contract
+  and the P1.6 baseline/CSD contract, but the P1.7 calibration lab has not
+  been run; P1.7 and P1.8 (calibration/controls/benchmark and Phase 1 report)
+  are not implemented yet.
+- **GARCH(1,1) is a deferred secondary baseline:** the P1.6 gate decision is to
+  defer GARCH(1,1), add no `arch` or other dependency, and emit no GARCH
+  column or feature; the frozen primary baseline remains the seven P1.6
+  columns, and revisiting GARCH requires dependency/portability review and
+  change control before Phase 3 results.
 - **P1.5 `maxdim > 1` is auxiliary only:** `homology_dimensions` remains
   strictly `(0, 1)`, while `maxdim > 1` may be passed to `compute_persistence`
   as an auxiliary calculation; the contract emits only H0/H1 columns and no
@@ -217,7 +223,7 @@ python scripts/benchmark_topology.py
 
 ## 8. Next steps
 
-1. Freeze the feature contract and baseline contract (P1.5–P1.6), then run
+1. The topological (P1.5) and baseline/CSD (P1.6) contracts are frozen; run
    calibration/controls/benchmark (P1.7) and Phase 1 report/review (P1.8).
 2. Push to a GitHub remote to get the first hosted CI confirmation (G1 note)
    and close G2 and G4–G8 before any Phase 2 market TDA work.

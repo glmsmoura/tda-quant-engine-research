@@ -1,8 +1,8 @@
 # Project Roadmap — TDA Quant Engine
 
 Last aligned: 2026-12-24
-Status: Phase 1 active — P1.0, P1.1, P1.2, P1.3, P1.4 and P1.5 complete; G1
-and G3 passed locally. P1.6–P1.8 pending. No market TDA result before G2–G8.
+Status: Phase 1 active — P1.0, P1.1, P1.2, P1.3, P1.4, P1.5 and P1.6 complete;
+G1 and G3 passed locally. P1.7–P1.8 pending. No market TDA result before G2–G8.
 
 Project references:
 
@@ -129,11 +129,17 @@ not implemented; all required Takens/AMI/FNN/window oracles pass locally.
 
 ### P1.6 — Baseline and CSD contract
 
-- [ ] Realized volatility 20/60, VIX log level, mean pairwise correlation,
-  leading correlation eigenvalue, CSD variance and AR(1).
-- [ ] Missing-data, eligibility and causal panel rules.
-- [ ] Optional GARCH(1,1) baseline with training-only estimation.
-- [ ] Synthetic oracle and causality tests for every baseline.
+- [x] Realized volatility 20/60, VIX log level, mean pairwise correlation,
+  leading correlation eigenvalue, CSD variance and lag-1 AR(1) in
+  `features/baseline.py` with the frozen seven-column order.
+- [x] Missing-data, ticker/pair eligibility, deterministic eigendecomposition
+  and causal trailing panel/Vix rules.
+- [x] GARCH(1,1) gate decision: explicitly deferred as a secondary baseline
+  (no new dependency, no GARCH column or feature; frozen primary baseline
+  remains the seven columns; revisit requires dependency/portability review
+  and change control).
+- [x] Synthetic oracle, missingness, validation, truncation/future-poisoning
+  causality and realistic-panel runtime tests for every baseline.
 
 ### P1.7 — Calibration, controls and benchmark
 
@@ -203,8 +209,9 @@ Starts only after all Phase 1 gates pass.
 
 - [ ] Cross-sectional correlation-network TDA as an exploratory extension.
 - [ ] H2 and persistence images if Phase 1 benchmarks justify them.
-- [ ] GARCH and additional volatility/correlation baselines if not completed
-  in Phase 1.
+- [ ] Deferred GARCH(1,1) secondary baseline (P1.6 gate decision: deferred;
+  requires approved dependency/portability review and change control) and
+  additional volatility/correlation baselines.
 - [ ] Strategy/backtest and dashboard work, only after the scientific result
   is settled.
 - [ ] Public release packaging, citation metadata and reproduction guide.

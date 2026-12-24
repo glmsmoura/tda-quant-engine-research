@@ -10,8 +10,8 @@ is deliberately falsifiable and may be rejected.
 ## Current Status
 
 Status snapshot 2026-12-24 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1, P1.3, P1.4 and P1.5 completion; protocol version `1.0.1`); full evidence in
-[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+P1.1, P1.3, P1.4, P1.5 and P1.6 completion; protocol version `1.0.1`); full
+evidence in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 - **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels, walk-forward splits with purge/embargo, baseline
@@ -20,8 +20,10 @@ P1.1, P1.3, P1.4 and P1.5 completion; protocol version `1.0.1`); full evidence i
   (manifolds, dynamical systems, market-like generators and surrogates), P1.2
   (persistence backend and diagram contract), P1.3 (vectorizations and
   diagram distances), P1.4 (Takens embeddings, AMI/FNN diagnostics and
-  causal windows) and P1.5 (causal topological feature contract and frozen
-  schema `reports/phase1_feature_schema.json`) are complete; P1.6–P1.8 are
+  causal windows), P1.5 (causal topological feature contract and frozen
+  schema `reports/phase1_feature_schema.json`) and P1.6 (causal baseline/CSD
+  feature contract in `features/baseline.py`, with GARCH(1,1) explicitly
+  deferred as a secondary baseline at the gate) are complete; P1.7–P1.8 are
   pending. Gates G1 and G3 pass
   locally with the first hosted GitHub Actions run pending remote push;
   G2 and G4–G8 remain open. The H2 benchmark decision is `secondary_only`. No
@@ -71,8 +73,10 @@ Project references:
   provides bottleneck distance in the P1.3 distance utilities; `giotto-tda`
   is not a project dependency.
 - **Data handling:** `pandas`, `numpy`, `pyarrow`
-- **Modeling/evaluation:** `scikit-learn` is pinned; walk-forward and bootstrap
-  evaluation utilities are pending P1.7 (not in the current tree).
+- **Modeling/evaluation:** `scikit-learn` is pinned; baseline/CSD features are
+  implemented in P1.6 without an `arch` dependency (GARCH deferred), while
+  walk-forward and bootstrap evaluation utilities are pending P1.7 (not in the
+  current tree).
 - **Testing:** `pytest`, `hypothesis`, `ruff`
 - **Visualization:** `matplotlib` for diagnostics only
 

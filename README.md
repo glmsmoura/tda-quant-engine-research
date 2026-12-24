@@ -11,7 +11,8 @@ protocol.
 ## Current status
 
 Status snapshot 2026-12-24 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1/P1.3/P1.4/P1.5 completion and Python 3.15 stack refresh; protocol version `1.0.1`). Full evidence and numbers are in
+P1.1/P1.3/P1.4/P1.5/P1.6 completion and Python 3.15 stack refresh; protocol
+version `1.0.1`). Full evidence and numbers are in
 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 - **Phase 0 — complete:** data acquisition, cleaning, earnings alignment,
@@ -21,9 +22,11 @@ P1.1/P1.3/P1.4/P1.5 completion and Python 3.15 stack refresh; protocol version `
   (synthetic manifolds, dynamics, market-like generators and surrogates), P1.2
   (persistence backend and diagram contract), P1.3 (vectorizations and diagram
   distances), P1.4 (Takens embeddings, AMI/FNN diagnostics and causal
-  windows) and P1.5 (causal topological feature contract and schema
-  `reports/phase1_feature_schema.json`) are complete; P1.6–P1.8 are pending.
-  Gates G1 and G3 pass locally; G2 and G4–G8 remain open.
+  windows), P1.5 (causal topological feature contract and schema
+  `reports/phase1_feature_schema.json`) and P1.6 (causal baseline/CSD
+  contract with GARCH(1,1) explicitly deferred as a secondary baseline) are
+  complete; P1.7–P1.8 are pending. Gates G1 and G3 pass locally; G2 and
+  G4–G8 remain open.
 - **No market TDA result exists yet.** Market TDA features may only be
   computed and interpreted after all Phase 1 exit gates (G2–G8) pass.
 - `reports/phase1_benchmark.json` records the H2 decision: `secondary_only`.
@@ -91,7 +94,9 @@ Package modules:
 - `tda_engine/io/` — price, earnings, market-data I/O, manifest and safety.
 - `tda_engine/data/` — validation, cleaning, earnings alignment, labels and
   walk-forward splits.
-- `tda_engine/features/` — baseline volatility features.
+- `tda_engine/features/` — return/volatility helpers, causal baseline/CSD
+  feature contract (RV 20/60, VIX log, correlation/eigenvalue, CSD; GARCH
+  deferred), causal normalization and topological feature schema.
 - `tda_engine/embedding/` — Takens delay embeddings, AMI/FNN diagnostics and
   lazy causal sliding windows.
 - `tda_engine/topology/` — `PersistenceDiagram` contract, `ripser` backend,
