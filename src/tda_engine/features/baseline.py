@@ -157,7 +157,7 @@ def _rolling_sample_var(values: np.ndarray, window: int) -> np.ndarray:
 
 
 def _rolling_csd_ar1(values: np.ndarray, window: int) -> np.ndarray:
-    """Trailing full-window lag-1 ACF with the frozen non-centred numerator formula."""
+    """Trailing full-window lag-1 ACF with the frozen centered numerator formula."""
     count = values.size
     output = np.full(count, np.nan, dtype=float)
     if count < window:
