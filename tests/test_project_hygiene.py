@@ -493,7 +493,7 @@ def test_docs_distinguish_configured_data_and_planned_stack() -> None:
     """Given the data README, CONTEXT.md and DATA.md.
     When setup descriptions are checked.
     Then they distinguish configured data paths and planned Phase 2/3 panels from stale
-    claims.
+    claims and no P1.7 evaluation utilities remain marked pending.
     """
     data_readme = _squash((ROOT / "data" / "README.md").read_text(encoding="utf-8")).lower()
     context = _squash((ROOT / "CONTEXT.md").read_text(encoding="utf-8")).lower()
@@ -501,7 +501,7 @@ def test_docs_distinguish_configured_data_and_planned_stack() -> None:
     assert "every tracked data file" not in data_readme
     assert "configured in `config/paths.yaml`" in data_readme
     assert "custom walk-forward and bootstrap utilities" not in context
-    assert "pending p1.7" in context
+    assert "pending p1.7" not in context
     assert "the analyses use the 583 remaining tickers" not in data_doc
     assert "planned phase 2/3 feature panels" in data_doc
 
