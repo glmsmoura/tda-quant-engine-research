@@ -18,6 +18,8 @@ class CausalWindow:
     values: np.ndarray
 
 
+# Structural timestamps validation is eager, while null-value checks run only
+# for emitted windows so future metadata cannot affect earlier iteration.
 def _validate_positive_int(value: object, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 1:
         raise ValueError(f"{name} must be an integer >= 1")
@@ -68,16 +70,18 @@ def _validate_timestamps(timestamps: object, length: int) -> np.ndarray | None:
         raise ValueError("timestamps must be a 1D sequence")
     if len(array) != length:
         raise ValueError("timestamps must have length equal to values")
-    for item in array:
-        if item is None:
-            raise ValueError("timestamps must not contain null values")
-        try:
-            missing = pd.isna(item)
-        except TypeError, ValueError:
-            missing = False
-        if isinstance(missing, (bool, np.bool_)) and bool(missing):
-            raise ValueError("timestamps must not contain null values")
     return array
+
+
+def _validate_timestamp_value(item: object) -> None:
+    if item is None:
+        raise ValueError("timestamps must not contain null values")
+    try:
+        missing = pd.isna(item)
+    except TypeError, ValueError:
+        missing = False
+    if isinstance(missing, (bool, np.bool_)) and bool(missing):
+        raise ValueError("timestamps must not contain null values")
 
 
 def _slice_copy(values: object, start: int, end: int) -> np.ndarray:
@@ -85,7 +89,9 @@ def _slice_copy(values: object, start: int, end: int) -> np.ndarray:
         data = values.iloc[start:end].to_numpy(copy=True)
     else:
         data = values[start:end]  # type: ignore[index]
-    return np.array(data, copy=True)
+    copied = np.array(data, copy=True)
+    copied.setflags(write=False)
+    return copied
 
 
 def iter_causal_windows(
@@ -113,9 +119,11 @@ def iter_causal_windows(
         while end_index < length:
             start = max(0, end_index - window_value + 1)
             window_values = _slice_copy(values, start, end_index + 1)
-            timestamp: object = (
-                end_index if checked_timestamps is None else checked_timestamps[end_index]
-            )
+            if checked_timestamps is None:
+                timestamp: object = end_index
+            else:
+                timestamp = checked_timestamps[end_index]
+                _validate_timestamp_value(timestamp)
             yield CausalWindow(
                 end_index=int(end_index),
                 timestamp=timestamp,

@@ -11,6 +11,11 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
+from scipy.spatial import cKDTree
+
+# Diagnostic validation stays local to this module to keep the public
+# submodules independent; rules and messages intentionally mirror the embedding
+# contracts without introducing a coupled shared validation layer.
 
 
 @dataclass(frozen=True)
@@ -178,22 +183,52 @@ def _validate_fnn_options(
 
 def _nearest_neighbors(points: np.ndarray, theiler_window: int) -> tuple[np.ndarray, np.ndarray]:
     count = len(points)
-    nearest = np.empty(count, dtype=int)
-    min_squared = np.empty(count, dtype=float)
-    all_indices = np.arange(count)
-    chunk_size = 128
-    for start in range(0, count, chunk_size):
-        stop = min(start + chunk_size, count)
-        block = points[start:stop]
-        differences = block[:, None, :] - points[None, :, :]
-        squared = np.einsum("bmd,bmd->bm", differences, differences)
-        row_indices = np.arange(start, stop)
-        excluded = np.abs(row_indices[:, None] - all_indices[None, :]) <= theiler_window
-        squared[excluded] = np.inf
-        minima = np.min(squared, axis=1)
-        min_squared[start:stop] = minima
-        nearest[start:stop] = np.argmax(squared == minima[:, None], axis=1)
-    return nearest, min_squared
+    tree = cKDTree(points)
+    candidate_count = min(count, 2 * theiler_window + 2)
+    raw_distances, raw_indices = tree.query(points, k=candidate_count, workers=1)
+    distances = np.asarray(raw_distances, dtype=float)
+    candidate_indices = np.asarray(raw_indices, dtype=int)
+    if distances.ndim == 1:
+        distances = distances.reshape(count, 1)
+        candidate_indices = candidate_indices.reshape(count, 1)
+
+    positions = np.arange(count)
+    excluded = np.abs(positions[:, None] - candidate_indices) <= theiler_window
+    masked_distances = np.where(excluded, np.inf, distances)
+    min_distances = np.min(masked_distances, axis=1)
+
+    # At most 2*theiler_window + 1 indices are excluded, so the k-nearest
+    # candidates always contain a valid neighbor. When the minimal valid
+    # distance is strictly below the k-th distance, every tie at that minimum is
+    # already inside the candidate set and can be resolved vectorially by the
+    # smallest index. Only boundary-tie rows need a ball query for extra ties.
+    equal_min = (~excluded) & (distances == min_distances[:, None])
+    nearest = np.min(np.where(equal_min, candidate_indices, count), axis=1)
+    max_distances = np.max(distances, axis=1)
+    boundary_tolerance = np.maximum(np.abs(max_distances), 1.0) * 1e-12
+    at_boundary = min_distances >= max_distances - boundary_tolerance
+    for row_value in np.flatnonzero(at_boundary):
+        row = int(row_value)
+        base_distance = float(min_distances[row])
+        radius = base_distance + max(abs(base_distance), 1.0) * 1e-12
+        ball = tree.query_ball_point(points[row], r=radius)
+        valid = [int(index) for index in ball if abs(row - int(index)) > theiler_window]
+        if not valid:
+            valid = [
+                int(index)
+                for index in candidate_indices[row]
+                if abs(row - int(index)) > theiler_window
+            ]
+        differences = points[valid] - points[row]
+        squared = np.einsum("ij,ij->i", differences, differences)
+        best_squared = np.min(squared)
+        nearest[row] = min(
+            index for index, value in zip(valid, squared, strict=True) if value == best_squared
+        )
+
+    chosen_differences = points - points[nearest]
+    min_squared = np.einsum("ij,ij->i", chosen_differences, chosen_differences)
+    return nearest, np.sqrt(np.maximum(min_squared, 0.0))
 
 
 def false_nearest_neighbor_curve(
@@ -212,21 +247,21 @@ def false_nearest_neighbor_curve(
     )
     low, high = bounds
     minimum = 2 * theiler + 2
+    high_count = len(series) - high * delay_value
+    if high_count < minimum:
+        raise ValueError(
+            f"series is too short for FNN at dimension {high}: "
+            f"need M >= {minimum}, got {high_count}"
+        )
     pairs: list[tuple[int, float]] = []
     for dimension in range(low, high + 1):
         count = len(series) - dimension * delay_value
-        if count < minimum:
-            raise ValueError(
-                f"series is too short for FNN at dimension {dimension}: "
-                f"need M >= {minimum}, got {count}"
-            )
         base = np.empty((count, dimension), dtype=float)
         for coordinate in range(dimension):
             offset = coordinate * delay_value
             base[:, coordinate] = series[offset : offset + count]
         extra = series[dimension * delay_value : dimension * delay_value + count]
-        nearest, min_squared = _nearest_neighbors(base, theiler)
-        distance = np.sqrt(np.maximum(min_squared, 0.0))
+        nearest, distance = _nearest_neighbors(base, theiler)
         extra_difference = np.abs(extra - extra[nearest])
         safe_distance = np.where(distance > atol_value, distance, 1.0)
         ratio = extra_difference / safe_distance

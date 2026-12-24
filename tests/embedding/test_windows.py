@@ -130,10 +130,36 @@ def test_window_iterator_is_lazy_with_future_nan() -> None:
     assert np.array_equal(first.values, np.arange(10, dtype=float))
 
 
+def test_window_timestamp_null_validation_is_lazy_per_emitted_window() -> None:
+    """Given a timestamp list whose future element 40 is null.
+    When the iterator is created and early windows are consumed.
+    Then early windows succeed and iteration raises only when emitting the
+    window whose end timestamp is the null element.
+    """
+    values = np.arange(60, dtype=float)
+    timestamps: list[object] = [f"t{index}" for index in range(60)]
+    timestamps[40] = None
+
+    iterator = iter_causal_windows(values, window=10, stride=1, timestamps=timestamps)
+    first = next(iterator)
+    second = next(iterator)
+    assert first.end_index == 9
+    assert first.timestamp == "t9"
+    assert second.end_index == 10
+    assert second.timestamp == "t10"
+
+    emitted: list[int] = []
+    with pytest.raises(ValueError, match="timestamps"):
+        for item in iterator:
+            emitted.append(item.end_index)
+    assert emitted == list(range(11, 40))
+
+
 def test_window_slices_are_copies_not_views() -> None:
     """Given an iterator over a finite series.
-    When a yielded window's values array is mutated in place.
-    Then the source series and later windows are unchanged.
+    When the source series is mutated after yielding and writing to a yielded
+    window is attempted.
+    Then yielded arrays are read-only and earlier windows remain unchanged copies.
     """
     values = np.arange(25, dtype=float)
     original = values.copy()
@@ -141,10 +167,14 @@ def test_window_slices_are_copies_not_views() -> None:
     first = next(iterator)
     second = next(iterator)
 
-    first.values[:] = -999.0
+    assert not first.values.flags.writeable
+    with pytest.raises(ValueError):
+        first.values[:] = -999.0
 
-    assert np.array_equal(values, original)
+    values[0] = -777.0
+    assert np.array_equal(first.values, np.arange(5, dtype=float))
     assert np.array_equal(second.values, np.arange(1, 6, dtype=float))
+    assert np.array_equal(values[1:], original[1:])
 
 
 def test_future_poisoning_and_truncation_leave_prior_windows_unchanged() -> None:

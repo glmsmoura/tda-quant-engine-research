@@ -68,9 +68,10 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `data/labels.py` | Forward drawdown and binary crash labels with incomplete-window NaN. | `forward_drawdown`, `make_drawdown_labels` |
 | `data/splits.py` | Expanding/rolling walk-forward folds with purge and embargo. | `WalkForwardSplit`, `Fold` |
 | `data/ohlcv_fetch.py` | Batch Yahoo Finance OHLCV download with retries and failed-ticker audit. | `unique_tickers`, `fetch_quant500_ohlcv`, `PRICE_ORDER` |
-| `embedding/takens.py` | Causal univariate and multivariate delay-coordinate Takens embeddings with exact end-index/timestamp alignment. | `TakensEmbedding`, `takens_embedding`, `multivariate_takens_embedding` |
-| `embedding/diagnostics.py` | Deterministic AMI delay selection, FNN dimension selection and training-only parameter fitting; Cao E1/E2 omitted. | `EmbeddingDiagnostics`, `ami_curve`, `choose_delay`, `false_nearest_neighbor_curve`, `choose_dimension`, `select_embedding_parameters`, `fit_embedding_parameters` |
-| `embedding/windows.py` | Lazy causal trailing sliding windows with copies and strict timestamp alignment. | `CausalWindow`, `iter_causal_windows` |
+| `embedding/__init__.py` | Public package namespace re-exporting the Takens, window and diagnostics APIs. | `__all__` (all 12 public symbols) |
+| `embedding/takens.py` | Causal univariate and multivariate delay-coordinate Takens embeddings with exact end-index/timestamp alignment, native timestamp dtypes and read-only result arrays. | `TakensEmbedding`, `takens_embedding`, `multivariate_takens_embedding` |
+| `embedding/diagnostics.py` | Deterministic AMI delay selection, `cKDTree`-accelerated FNN dimension selection with smallest-index tie-break, and training-only parameter fitting; Cao E1/E2 omitted. | `EmbeddingDiagnostics`, `ami_curve`, `choose_delay`, `false_nearest_neighbor_curve`, `choose_dimension`, `select_embedding_parameters`, `fit_embedding_parameters` |
+| `embedding/windows.py` | Lazy causal trailing sliding windows with read-only private copies, structural eager validation and per-window lazy null-timestamp checks. | `CausalWindow`, `iter_causal_windows` |
 | `features/volatility.py` | Baseline return and realized-volatility features. | `log_returns`, `simple_returns`, `realized_volatility` |
 | `synthetic/manifolds.py` | Deterministic point clouds with known topology. | `circle`, `regular_polygon`, `unit_square`, `two_circles`, `annulus`, `figure_eight`, `gaussian_clusters`, `torus`, `sphere`, `uniform_square`, `degenerate_cloud`, `noisy_circle` |
 | `synthetic/dynamics.py` | Deterministic time series and chaotic systems. | `periodic_series`, `white_noise`, `ar1_series`, `lorenz_attractor`, `rossler_attractor` |
@@ -259,8 +260,15 @@ problems)`. `--check` exits non-zero when drift is detected.
   `[x[i, :], x[i + delay, :], ..., x[i + (dim - 1) * delay, :]]`.
   Optional `timestamps` must be a 1D sequence of the same length with no
   null/`NaN`/`NaT` entries; `end_timestamps[k]` is the exact element at
-  `end_indices[k]` (or `None` when `timestamps` is omitted). Inputs are never
-  mutated.
+  `end_indices[k]` (or `None` when `timestamps` is omitted) and preserves the
+  input's native dtype when possible (for example `datetime64` for a
+  `DatetimeIndex`, unicode for strings and integer dtype for integer labels)
+  instead of forcing `object`. Inputs are never mutated and all returned arrays
+  (`points`, `end_indices`, `end_timestamps`) are read-only. Validation helpers
+  stay local to each embedding submodule by design: embeddings validate eagerly,
+  windows validate timestamp nulls lazily per emitted window, and diagnostics
+  keeps its own numeric contract; keeping them local avoids coupling across the
+  public submodules.
 - **AMI delay selection (`embedding/diagnostics.py`).** `ami_curve(values,
   max_delay, *, n_bins=16)` returns lagged average mutual information in nats
   for lags `1..max_delay`, using shared global min/max histogram edges for both
@@ -278,11 +286,15 @@ problems)`. `--check` exits non-zero when drift is detected.
   rows with `|i - j| <= theiler_window` (always excluding self), then flags a
   row as false when the next-coordinate discrepancy exceeds `rtol` times the
   base distance (or exceeds `atol` when the base distance is at most `atol`).
-  Ties break deterministically by the smallest neighbor index; insufficient
-  rows for the configured Theiler window raise `ValueError`.
-  `choose_dimension(curve, threshold=0.05)` returns the smallest dimension whose
-  fraction is at most the threshold with `(dimension, False)`, otherwise the
-  smallest fraction (smaller dimension on ties) with `(dimension, True)`.
+  Neighbor search uses `scipy.spatial.cKDTree` with `k = min(M,
+  2 * theiler_window + 2)` candidates per row; ties break deterministically by
+  the smallest neighbor index (boundary ties use an exact-distance ball query),
+  and the highest requested dimension is length-validated before any search
+  work starts. Insufficient rows for the configured Theiler window raise
+  `ValueError`. `choose_dimension(curve, threshold=0.05)` returns the smallest
+  dimension whose fraction is at most the threshold with `(dimension, False)`,
+  otherwise the smallest fraction (smaller dimension on ties) with
+  `(dimension, True)`.
 - **Parameter selection and isolation.** `select_embedding_parameters(values,
   dim_range=(3, 5), max_delay=20, *, n_bins=16, theiler_window=10,
   fnn_rtol=10.0, fnn_threshold=0.05)` composes AMI delay selection and FNN
@@ -297,13 +309,18 @@ problems)`. `--check` exits non-zero when drift is detected.
   `iter_causal_windows(values, window, stride=1, *, timestamps=None,
   min_periods=None)` validates `window >= 1`, `stride >= 1`,
   `1 <= min_periods <= window` (defaulting to the full `window`), 1D values
-  structure and optional non-null timestamps. It is lazy: it does not check
+  structure and optional timestamp rank/length eagerly; per-element timestamp
+  null checks (`None`/`NaN`/`NaT`) run lazily for each emitted window so future
+  metadata cannot affect earlier iteration. It is lazy: it does not check
   global finiteness or preload future observations and trims slices lazily at
   iteration time. End indices start at `min_periods - 1` and advance by
   `stride` while below the series length. Each frozen `CausalWindow` carries
   `end_index`, the aligned `timestamp` (defaulting to `end_index` when no
-  timestamps are supplied) and a private copy of the trailing slice
+  timestamps are supplied) and a read-only private copy of the trailing slice
   `values[max(0, end_index - window + 1): end_index + 1]`.
+- **Public package API (`embedding/__init__.py`).** The package re-exports all
+  twelve public Takens, window and diagnostics symbols and lists them in
+  `__all__`, while supporting direct imports from each submodule.
 
 ## 4. Configuration schema
 

@@ -86,6 +86,57 @@ def test_timestamps_align_exactly_with_end_indices() -> None:
         assert by_label.end_timestamps[position] == labels[end_index]
 
 
+def test_end_timestamp_arrays_preserve_native_input_dtype() -> None:
+    """Given DatetimeIndex, string labels, and integer timestamps.
+    When each is supplied to the Takens embedding.
+    Then end_timestamps keeps datetime64, unicode and integer dtype rather than
+    forcing object dtype while preserving exact positional elements.
+    """
+    values = np.arange(10, dtype=float)
+    dates = pd.bdate_range("2024-01-02", periods=10)
+    labels = [f"t-{index}" for index in range(10)]
+    numbers = list(range(100, 110))
+
+    by_date = takens_embedding(values, dim=2, delay=2, timestamps=dates)
+    by_label = takens_embedding(values, dim=2, delay=2, timestamps=labels)
+    by_number = takens_embedding(values, dim=2, delay=2, timestamps=numbers)
+
+    assert by_date.end_timestamps is not None
+    assert by_label.end_timestamps is not None
+    assert by_number.end_timestamps is not None
+    assert by_date.end_timestamps.dtype.kind == "M"
+    assert by_label.end_timestamps.dtype.kind == "U"
+    assert by_number.end_timestamps.dtype.kind in ("i", "u")
+    assert list(by_date.end_timestamps) == list(dates[2:])
+    assert list(by_label.end_timestamps) == labels[2:]
+    assert list(by_number.end_timestamps) == numbers[2:]
+
+
+def test_takens_arrays_are_read_only() -> None:
+    """Given a univariate and a multivariate embedding with timestamps.
+    When writing to returned points, end_indices or end_timestamps is attempted.
+    Then NumPy rejects the write because all result arrays are marked read-only.
+    """
+    values = np.arange(10, dtype=float)
+    dates = pd.bdate_range("2024-01-02", periods=10)
+    univariate = takens_embedding(values, dim=2, delay=2, timestamps=dates)
+    multivariate = multivariate_takens_embedding(
+        np.column_stack([values, values + 100.0]), dim=2, delay=2, timestamps=dates
+    )
+
+    for embedding in (univariate, multivariate):
+        assert not embedding.points.flags.writeable
+        assert not embedding.end_indices.flags.writeable
+        assert embedding.end_timestamps is not None
+        assert not embedding.end_timestamps.flags.writeable
+        with pytest.raises(ValueError):
+            embedding.points[0, 0] = 99.0
+        with pytest.raises(ValueError):
+            embedding.end_indices[0] = 99
+        with pytest.raises(ValueError):
+            embedding.end_timestamps[0] = dates[0]
+
+
 def test_timestamps_validation_rejects_wrong_length_rank_and_nulls() -> None:
     """Given timestamps of wrong length, wrong rank, or containing None/NaN/NaT.
     When the embedding is requested.

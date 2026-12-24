@@ -17,6 +17,9 @@ class TakensEmbedding:
     end_timestamps: np.ndarray | None
 
 
+# Validation helpers are intentionally local to this module: embeddings
+# validate values and timestamps eagerly, whereas the causal-window iterator
+# validates timestamp nulls lazily per emitted window.
 def _validate_positive_int(value: object, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 1:
         raise ValueError(f"{name} must be an integer >= 1")
@@ -64,7 +67,7 @@ def _validate_timestamps(timestamps: object, length: int) -> np.ndarray | None:
     if timestamps is None:
         return None
     try:
-        array = np.asarray(timestamps, dtype=object)
+        array = np.asarray(timestamps)
     except (TypeError, ValueError) as exc:
         raise ValueError("timestamps must be a 1D sequence") from exc
     if array.ndim != 1:
@@ -80,6 +83,11 @@ def _validate_timestamps(timestamps: object, length: int) -> np.ndarray | None:
             missing = False
         if isinstance(missing, (bool, np.bool_)) and bool(missing):
             raise ValueError("timestamps must not contain null values")
+    return array
+
+
+def _freeze(array: np.ndarray) -> np.ndarray:
+    array.setflags(write=False)
     return array
 
 
@@ -117,9 +125,9 @@ def takens_embedding(
     checked_timestamps = _validate_timestamps(timestamps, len(series))
     end_timestamps = None if checked_timestamps is None else checked_timestamps[ends].copy()
     return TakensEmbedding(
-        points=points,
-        end_indices=ends,
-        end_timestamps=end_timestamps,
+        points=_freeze(points),
+        end_indices=_freeze(ends),
+        end_timestamps=None if end_timestamps is None else _freeze(end_timestamps),
     )
 
 
@@ -145,8 +153,9 @@ def multivariate_takens_embedding(
     points = np.hstack(blocks) if blocks else np.empty((rows, 0), dtype=float)
     checked_timestamps = _validate_timestamps(timestamps, length)
     end_timestamps = None if checked_timestamps is None else checked_timestamps[ends].copy()
+    frozen_points = np.asarray(points, dtype=float)
     return TakensEmbedding(
-        points=np.asarray(points, dtype=float),
-        end_indices=ends,
-        end_timestamps=end_timestamps,
+        points=_freeze(frozen_points),
+        end_indices=_freeze(ends),
+        end_timestamps=None if end_timestamps is None else _freeze(end_timestamps),
     )

@@ -79,6 +79,10 @@ ROSSLER_BURN_IN = 1000
 ROSSLER_SUBSAMPLE = 5
 ROSSLER_MAX_DELAY = 20
 ROSSLER_DIM_RANGE = (2, 5)
+# Deterministic selected parameters for the calibrated Rossler fixture:
+# AMI selects lag 11 and FNN crosses 0.05 first at dimension 2.
+ROSSLER_DIM = 2
+ROSSLER_TAU = 11
 # A persistent chaotic loop in the delay embedding must exceed this lifetime.
 ROSSLER_H1_MIN_LIFETIME = 0.4
 
@@ -267,6 +271,35 @@ def test_fnn_curve_validation_rejects_invalid_and_short_inputs() -> None:
             call()
 
 
+def test_fnn_prevalidates_highest_dimension_before_neighbor_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Given a series long enough for dimension 1 but too short for dimension 4.
+    When FNN is requested for range (1, 4).
+    Then ValueError is raised for dimension 4 before any nearest-neighbor search runs.
+    """
+    from tda_engine.embedding import diagnostics as diagnostics_module
+
+    calls = 0
+
+    def forbidden_neighbors(*args: object, **kwargs: object) -> object:
+        nonlocal calls
+        calls += 1
+        raise AssertionError("nearest-neighbor search must not run")
+
+    monkeypatch.setattr(diagnostics_module, "_nearest_neighbors", forbidden_neighbors)
+    values = np.arange(10, dtype=float)
+
+    with pytest.raises(ValueError, match="dimension 4"):
+        false_nearest_neighbor_curve(
+            values,
+            delay=1,
+            dim_range=(1, 4),
+            theiler_window=3,
+        )
+    assert calls == 0
+
+
 def test_choose_dimension_threshold_and_fallback_ties() -> None:
     """Given FNN curves with and without a dimension below threshold.
     When choose_dimension is applied.
@@ -400,8 +433,10 @@ def test_rossler_diagnostics_are_finite_and_embedding_has_persistent_h1() -> Non
         fnn_rtol=10.0,
         fnn_threshold=FNN_THRESHOLD,
     )
-    assert 1 <= delay <= ROSSLER_MAX_DELAY
+    assert dimension == ROSSLER_DIM
+    assert delay == ROSSLER_TAU
     assert ROSSLER_DIM_RANGE[0] <= dimension <= ROSSLER_DIM_RANGE[1]
+    assert 1 <= delay <= ROSSLER_MAX_DELAY
     assert all(np.isfinite(value) for value in diagnostics.ami_curve)
     assert all(np.isfinite(fraction) for _, fraction in diagnostics.fnn_curve)
 
@@ -613,3 +648,30 @@ def test_fit_embedding_parameters_isolations_and_leaky_metatest() -> None:
 
     assert selection_probe(clean_factory) is True
     assert selection_probe(leaky_factory) is False
+
+
+def test_embedding_package_reexports_public_api() -> None:
+    """Given the embedding package public contract.
+    When the package is imported as a namespace.
+    Then every Takens, window and diagnostics public symbol is re-exported and
+    listed in __all__.
+    """
+    from tda_engine import embedding
+
+    expected = {
+        "TakensEmbedding",
+        "takens_embedding",
+        "multivariate_takens_embedding",
+        "CausalWindow",
+        "iter_causal_windows",
+        "EmbeddingDiagnostics",
+        "ami_curve",
+        "choose_delay",
+        "false_nearest_neighbor_curve",
+        "choose_dimension",
+        "select_embedding_parameters",
+        "fit_embedding_parameters",
+    }
+    assert set(embedding.__all__) == expected
+    for name in expected:
+        assert hasattr(embedding, name)
