@@ -164,11 +164,21 @@ invariant test or structured hygiene check.
 
 ## 6. Known limitations and operational notes
 
-- **Phase 1 incomplete:** P1.0–P1.4 are complete, including the P1.1
-  synthetic generators/surrogates, P1.3 vectorization/distance utilities and
-  P1.4 embeddings/diagnostics/windows, but the P1.7 calibration lab has not
-  been run; P1.5, P1.6, P1.7 and P1.8 (feature schema, baseline/CSD contract,
-  calibration and Phase 1 report) are not implemented yet.
+- **Phase 1 incomplete:** P1.0–P1.5 are complete, including the P1.1
+  synthetic generators/surrogates, P1.3 vectorization/distance utilities,
+  P1.4 embeddings/diagnostics/windows and the P1.5 feature contract, but the
+  P1.7 calibration lab has not been run; P1.6, P1.7 and P1.8 (baseline/CSD
+  contract, calibration and Phase 1 report) are not implemented yet.
+- **P1.5 `maxdim > 1` is auxiliary only:** `homology_dimensions` remains
+  strictly `(0, 1)`, while `maxdim > 1` may be passed to `compute_persistence`
+  as an auxiliary calculation; the contract emits only H0/H1 columns and no
+  H2 features.
+- **P1.5 `stride > 1` normalization cost:** to preserve the causal 252
+  trading-day normalization, `stride > 1` runs an additional daily
+  persistence/vectorization pass (`_daily_normalization_sources`) to build the
+  daily normalization source series. The cost is intentional with no cache or
+  optimization in this phase; the P1.7 benchmark will measure strides 5 and
+  10.
 - **CI hosted run pending:** no `git remote` is configured, so GitHub Actions
   has not executed yet; all gates are verified locally with the same commands.
 - **H2 is secondary only:** benchmark supports H2 correctness but the primary

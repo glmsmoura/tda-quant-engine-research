@@ -556,7 +556,10 @@ Thin wrapper scripts in `scripts/` call these entry points without mutating
 `TopologicalFeatureExtractor` and `extract_topological_features(values,
 config=..., timestamps=...)`. P1.5 is strictly an H0/H1 contract:
 `homology_dimensions` must be exactly `(0, 1)`; any other configured
-dimension tuple raises `ValueError`. For every trailing window of length
+dimension tuple raises `ValueError`. `maxdim > 1` remains allowed as an
+auxiliary `compute_persistence` calculation, but the P1.5 contract emits only
+H0/H1 features and columns; higher-dimensional diagrams are auxiliary and
+never generate H2 features or columns. For every trailing window of length
 `config.window` ending at evaluation timestamp `t` it runs: causal return
 window -> Takens embedding (`dim`, `delay`) -> Vietoris-Rips persistence
 (`maxdim >= 1`) -> H0/H1 vectorizations -> consecutive-window H1 derivatives
@@ -579,7 +582,12 @@ valid). The trailing robust z-score is then computed over the last
 sampled at emitted rows. At emitted positions the daily derivative equals the
 public raw derivative between consecutive emitted windows; for `stride = 1`
 the daily grid is the emitted grid, preserving bit-identical behavior. Future
-windows never affect earlier rows.
+windows never affect earlier rows. For `stride > 1` this requires an
+additional daily persistence/vectorization pass over every full-window end
+position (`_daily_normalization_sources`) beyond emitted-row extraction. That
+cost is intentional to preserve the exact 252 trading-day causal
+normalization; no cache or optimization is applied in this phase, and the
+P1.7 benchmark will measure strides 5 and 10.
 
 Primary columns are exactly `h1_landscape_l2_norm`,
 `h1_landscape_l2_norm_z`, `h1_wasserstein2_prev` and

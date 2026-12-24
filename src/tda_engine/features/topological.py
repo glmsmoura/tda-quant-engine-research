@@ -86,7 +86,13 @@ def _validate_pair(values: object, name: str) -> tuple[float, float]:
 
 @dataclass(frozen=True)
 class TopologicalFeatureConfig:
-    """Frozen configuration for causal topological feature extraction."""
+    """Frozen configuration for causal topological feature extraction.
+
+    ``homology_dimensions`` must be exactly ``(0, 1)``: P1.5 is strictly an
+    H0/H1 feature contract. ``maxdim > 1`` is allowed as an auxiliary
+    ``compute_persistence`` calculation, but higher-dimensional diagrams do
+    not produce features or columns (there are no H2 columns).
+    """
 
     window: int = 100
     stride: int = 1
@@ -792,7 +798,14 @@ class TopologicalFeatureExtractor:
         return self._config
 
     def _daily_normalization_sources(self, returns: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Compute daily-grid raw source series used by causal z-normalization."""
+        """Compute daily-grid raw source series used by causal z-normalization.
+
+        For ``stride > 1`` the extractor runs this additional daily persistence
+        and vectorization pass so trailing z-scores still span
+        ``normalization_window`` trading-day observations rather than emitted
+        rows. The cost is intentional; no cache or optimization is applied in
+        this phase, and the P1.7 benchmark will measure it for strides 5 and 10.
+        """
         cfg = self._config
         minimum_embedding_length = (cfg.dim - 1) * cfg.delay + 2
         l2_values: list[float] = []
