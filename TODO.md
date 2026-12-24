@@ -1,8 +1,8 @@
 # Project Roadmap — TDA Quant Engine
 
-Last aligned: 2026-12-23
-Status: Phase 1 active — P1.0, P1.1, P1.2, P1.3 and P1.4 complete; G1 and G3
-passed locally. P1.5–P1.8 pending. No market TDA result before G2–G8.
+Last aligned: 2026-12-24
+Status: Phase 1 active — P1.0, P1.1, P1.2, P1.3, P1.4 and P1.5 complete; G1
+and G3 passed locally. P1.6–P1.8 pending. No market TDA result before G2–G8.
 
 Project references:
 
@@ -119,13 +119,13 @@ not implemented; all required Takens/AMI/FNN/window oracles pass locally.
 
 ### P1.5 — Topological feature contract
 
-- [ ] Primary block: `h1_landscape_l2_norm(_z)` and
+- [x] Primary block: `h1_landscape_l2_norm(_z)` and
   `h1_wasserstein2_prev(_z)`.
-- [ ] Secondary battery: H0/H1 descriptors, entropy, Betti, raw vs normalized
+- [x] Secondary battery: H0/H1 descriptors, entropy, Betti, raw vs normalized
   diagrams and derivative distances.
-- [ ] Trailing causal normalization (252-day median/IQR with documented
+- [x] Trailing causal normalization (252-day median/IQR with documented
   fallback).
-- [ ] Add frozen feature contract; export `reports/phase1_feature_schema.json` with tiers and NaN rules.
+- [x] Add frozen feature contract; export `reports/phase1_feature_schema.json` with tiers and NaN rules.
 
 ### P1.6 — Baseline and CSD contract
 

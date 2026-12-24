@@ -1,11 +1,11 @@
 # Project Status Snapshot
 
-Snapshot date: 2026-12-23
+Snapshot date: 2026-12-24
 Code baseline: commit `a8f5f4d` (`fix: warn on stale OHLCV output and trim fetch pacing`),
-plus follow-up P1.1, P1.3 and P1.4 completion and Python 3.15 stack refresh
+plus follow-up P1.1, P1.3, P1.4 and P1.5 completion and Python 3.15 stack refresh
 Protocol version: `1.0.1`
-Phases: Phase 0 complete; Phase 1 active (P1.0–P1.4 complete,
-P1.5–P1.8 pending)
+Phases: Phase 0 complete; Phase 1 active (P1.0–P1.5 complete,
+P1.6–P1.8 pending)
 Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TODO.md](../TODO.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [TESTING.md](TESTING.md), [DATA.md](DATA.md),
@@ -16,7 +16,7 @@ at the code baseline above. **No market TDA feature has been computed or
 interpreted**; Phase 2/3 remain blocked until all Phase 1 exit gates pass.
 Documentation and hygiene tests added after this code baseline (starting in
 commit `ff8d8eb`, with documentation-contract checks extended alongside later
-updates) and subsequent P1.1/P1.3/P1.4 modules and tests are not included in the
+updates) and subsequent P1.1/P1.3/P1.4/P1.5 modules and tests are not included in the
 test, formatted-file or mypy source-file counts below. The `ff8d8eb`
 docs baseline collected 211 tests, `ruff format --check .` reported 69 files
 and `mypy src` covered 27 source files; run `python -m pytest --collect-only -q`
@@ -32,7 +32,7 @@ for the current test count.
 | P1.2 — persistence backend | Complete | `PersistenceDiagram` contract, `ripser` wrapper, H0 essential cap, H1 truncation convention, oracle/invariance tests, H2 sphere/torus oracles and benchmark decision. |
 | P1.3 — vectorizations and distances | Complete | Exact landscape L1/L2/Linf/top-k norms, persistence entropy, Betti curves/summaries, persistence and birth/death geometry descriptors; Wasserstein-1/2, bottleneck, landscape, Betti and entropy distances with metric/scale oracles; homological derivative wrapper; secondary-tier fixed-grid persistence images; closed-form square/single-tent tests and validation tests. |
 | P1.4 — Takens embedding and diagnostics | Complete | Causal univariate/multivariate Takens embeddings with exact end-index/timestamp alignment; deterministic AMI delay selection and FNN dimension selection; lazy causal sliding windows with private slice copies; periodic, white-noise, Lorenz and Rossler diagnostic oracles plus truncation/future-poisoning and selection-isolation tests; Cao E1/E2 deliberately omitted and documented. |
-| P1.5 — topological feature contract | Pending | Schema `reports/phase1_feature_schema.json` not exported yet. |
+| P1.5 — topological feature contract | Complete | Causal topological extractor with frozen primary `h1_landscape_l2_norm(_z)` / `h1_wasserstein2_prev(_z)` block, secondary battery, diagnostic masks, exploratory persistence-image summaries, trailing robust z normalization with IQR=0 fallback, exact derivative/degenerate/causality/determinism oracles, and versioned schema exported to `reports/phase1_feature_schema.json` (including `ANALYSIS_PLAN` derivative aliases). |
 | P1.6 — baseline and CSD contract | Pending | Not implemented. |
 | P1.7 — calibration, controls, benchmark | Pending | Not implemented. |
 | P1.8 — reports and review | Pending | Not implemented. |

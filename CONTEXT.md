@@ -9,8 +9,8 @@ is deliberately falsifiable and may be rejected.
 
 ## Current Status
 
-Status snapshot 2026-12-23 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1, P1.3 and P1.4 completion; protocol version `1.0.1`); full evidence in
+Status snapshot 2026-12-24 (code baseline commit `a8f5f4d`, plus follow-up
+P1.1, P1.3, P1.4 and P1.5 completion; protocol version `1.0.1`); full evidence in
 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 - **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
@@ -19,8 +19,10 @@ P1.1, P1.3 and P1.4 completion; protocol version `1.0.1`); full evidence in
 - **Phase 1 (active):** P1.0 (governance, dependencies, config), P1.1
   (manifolds, dynamical systems, market-like generators and surrogates), P1.2
   (persistence backend and diagram contract), P1.3 (vectorizations and
-  diagram distances) and P1.4 (Takens embeddings, AMI/FNN diagnostics and
-  causal windows) are complete; P1.5–P1.8 are pending. Gates G1 and G3 pass
+  diagram distances), P1.4 (Takens embeddings, AMI/FNN diagnostics and
+  causal windows) and P1.5 (causal topological feature contract and frozen
+  schema `reports/phase1_feature_schema.json`) are complete; P1.6–P1.8 are
+  pending. Gates G1 and G3 pass
   locally with the first hosted GitHub Actions run pending remote push;
   G2 and G4–G8 remain open. The H2 benchmark decision is `secondary_only`. No
   market TDA result has been computed or interpreted.

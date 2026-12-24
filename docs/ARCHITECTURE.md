@@ -1,7 +1,7 @@
 # Architecture and Contracts
 
-Status snapshot: 2026-12-23 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1, P1.3 and P1.4 completion). This document describes how the code
+Status snapshot: 2026-12-24 (code baseline commit `a8f5f4d`, plus follow-up
+P1.1, P1.3, P1.4 and P1.5 completion). This document describes how the code
 currently in `src/tda_engine/` is structured, which invariants it enforces and
 which parts of the Phase 1 plan are not implemented yet. Related documents:
 [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
@@ -12,11 +12,12 @@ which parts of the Phase 1 plan are not implemented yet. Related documents:
 ## 1. Scope and layering
 
 The package implements the Phase 0 data foundation plus the Phase 1 synthetic
-laboratory, persistence backend, topology vectorization/distance utilities and
-causal embedding diagnostics (P1.0–P1.4 complete). There is **no** market TDA
-feature extraction, baseline/CSD contract or evaluation harness in the code
-yet; those belong to P1.5–P1.8 and must not be started on market data before
-the Phase 1 exit gates pass.
+laboratory, persistence backend, topology vectorization/distance utilities,
+causal embedding diagnostics and the frozen causal topological feature
+contract (P1.0–P1.5 complete). There is **no** market TDA feature extraction,
+baseline/CSD contract or evaluation harness in the code yet; those belong to
+P1.6–P1.8 and must not be started on market data before the Phase 1 exit gates
+pass.
 
 Layers, from inputs to outputs:
 
@@ -73,6 +74,8 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `embedding/diagnostics.py` | Deterministic AMI delay selection, `cKDTree`-accelerated FNN dimension selection with smallest-index tie-break, and training-only parameter fitting; Cao E1/E2 omitted. | `EmbeddingDiagnostics`, `ami_curve`, `choose_delay`, `false_nearest_neighbor_curve`, `choose_dimension`, `select_embedding_parameters`, `fit_embedding_parameters` |
 | `embedding/windows.py` | Lazy causal trailing sliding windows with read-only private copies, structural eager validation and per-window lazy null-timestamp checks. | `CausalWindow`, `iter_causal_windows` |
 | `features/volatility.py` | Baseline return and realized-volatility features. | `log_returns`, `simple_returns`, `realized_volatility` |
+| `features/normalization.py` | Strictly causal trailing robust z-score with median/IQR and mean/std fallback. | `DEFAULT_LOOKBACK`, `trailing_robust_z` |
+| `features/topological.py` | Causal topological feature extractor, frozen tiered schema and JSON export. | `FEATURE_SCHEMA_VERSION`, `PRIMARY_FEATURE_COLUMNS`, `DIAGNOSTIC_COLUMNS`, `TopologicalFeatureConfig`, `TopologicalFeatureExtractor`, `TopologicalFeatureResult`, `extract_topological_features`, `feature_schema`, `export_feature_schema` |
 | `synthetic/manifolds.py` | Deterministic point clouds with known topology. | `circle`, `regular_polygon`, `unit_square`, `two_circles`, `annulus`, `figure_eight`, `gaussian_clusters`, `torus`, `sphere`, `uniform_square`, `degenerate_cloud`, `noisy_circle` |
 | `synthetic/dynamics.py` | Deterministic time series and chaotic systems. | `periodic_series`, `white_noise`, `ar1_series`, `lorenz_attractor`, `rossler_attractor` |
 | `synthetic/market.py` | Seeded market-like returns, planted regimes/crash masks and shared Phase 0 forward-drawdown labels. | `MarketSimulation`, `iid_market`, `garch_t_market`, `volatility_planted_market`, `topology_planted_market` |
@@ -547,12 +550,49 @@ Thin wrapper scripts in `scripts/` call these entry points without mutating
 `sys.path`; `scripts/benchmark_topology.py` runs the H2 benchmark and
 `scripts/benchmark_topology.py --output PATH` writes the JSON artifact.
 
-## 9. What is not implemented yet
+## 9. Topological feature contract (P1.5)
+
+`features/topological.py` exposes `TopologicalFeatureConfig`,
+`TopologicalFeatureExtractor` and `extract_topological_features(values,
+config=..., timestamps=...)`. For every trailing window of length
+`config.window` ending at evaluation timestamp `t` it runs: causal return
+window -> Takens embedding (`dim`, `delay`) -> Vietoris-Rips persistence
+(`maxdim >= 1`) -> H0/H1 vectorizations -> consecutive-window H1 derivatives
+against the immediately previous emitted row -> causal trailing robust
+z-scores over emitted rows. Invalid windows (NaN input, fewer than
+`(dim - 1) * delay + 2` points) emit a NaN feature row with explicit diagnostic
+masks and reset the derivative chain.
+
+Primary columns are exactly `h1_landscape_l2_norm`,
+`h1_landscape_l2_norm_z`, `h1_wasserstein2_prev` and
+`h1_wasserstein2_prev_z`. Public derivative names follow
+`docs/PHASE1_PLAN.md`; `feature_schema()` records the `ANALYSIS_PLAN`
+aliases `h1_homological_derivative` / `h1_homological_derivative_z` in
+`name_aliases` and each derivative column's `analysis_plan_alias` without
+renaming the public columns. Secondary columns cover H0/H1 landscape norms,
+entropy, Betti summaries, descriptor counts/persistence/inv, raw versus
+within-window-normalized fractions, derivative distance variants and the
+`window_valid` / `has_previous` / `derivative_valid` /
+`window_normalization_applied` / `h1_truncated` masks; exploratory columns
+contain fixed-grid H1 persistence-image summaries. The canonical versioned
+contract is exported to `reports/phase1_feature_schema.json` by
+`export_feature_schema` and pinned by schema tests (changing the primary set
+requires a schema version bump).
+
+`features/normalization.py` implements `trailing_robust_z(values,
+lookback=252, min_periods=lookback)`: trailing median/IQR z-scores, mean/std
+(`ddof=0`) fallback when IQR is zero, NaN when both dispersions are zero,
+strict causality (no centering or future data), read-only output and explicit
+`ValueError` validation.
+
+## 10. What is not implemented yet
 
 The following Phase 1 work packages remain open and have no modules in the
-current tree: frozen topological feature contract and schema export (P1.5),
-baseline/CSD/GARCH contract (P1.6), evaluation/metrics, calibration harness
-and negative controls (P1.7; generator-level GARCH-t and moving-block bootstrap
-utilities exist in `synthetic/surrogates.py`), and Phase 1 reports/sign-off
-(P1.8). P1.4 Takens embeddings, AMI/FNN diagnostics and causal windows are
-implemented; Cao E1/E2 remains an optional omitted diagnostic.
+current tree: baseline/CSD/GARCH contract (P1.6), evaluation/metrics,
+calibration harness and negative controls (P1.7; generator-level GARCH-t and
+moving-block bootstrap utilities exist in `synthetic/surrogates.py`), and
+Phase 1 reports/sign-off (P1.8). P1.4 Takens embeddings, AMI/FNN diagnostics
+and causal windows are implemented; Cao E1/E2 remains an optional omitted
+diagnostic. P1.5 implements the frozen `reports/phase1_feature_schema.json`
+contract and causal extraction; market feature generation remains blocked
+until Phase 1 exit gates pass.
