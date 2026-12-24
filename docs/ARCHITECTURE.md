@@ -264,7 +264,9 @@ problems)`. `--check` exits non-zero when drift is detected.
   input's native dtype when possible (for example `datetime64` for a
   `DatetimeIndex`, unicode for strings and integer dtype for integer labels)
   instead of forcing `object`. Inputs are never mutated and all returned arrays
-  (`points`, `end_indices`, `end_timestamps`) are read-only. Validation helpers
+  (`points`, `end_indices`, `end_timestamps`) are read-only; consumers that need
+  to mutate a result must make an explicit copy such as
+  `np.array(embedding.points, copy=True)`. Validation helpers
   stay local to each embedding submodule by design: embeddings validate eagerly,
   windows validate timestamp nulls lazily per emitted window, and diagnostics
   keeps its own numeric contract; keeping them local avoids coupling across the
@@ -291,10 +293,13 @@ problems)`. `--check` exits non-zero when drift is detected.
   the smallest neighbor index (boundary ties use an exact-distance ball query),
   and the highest requested dimension is length-validated before any search
   work starts. Insufficient rows for the configured Theiler window raise
-  `ValueError`. `choose_dimension(curve, threshold=0.05)` returns the smallest
-  dimension whose fraction is at most the threshold with `(dimension, False)`,
-  otherwise the smallest fraction (smaller dimension on ties) with
-  `(dimension, True)`.
+  `ValueError`. In degenerate clouds containing many identical points, the
+  boundary `query_ball_point` fallback can run on many rows and degrade toward
+  O(M²); this is accepted for P1.4 because real market embedding clouds do not
+  present mass degeneracy (revisit as a TODO only if real data does).
+  `choose_dimension(curve, threshold=0.05)` returns the smallest dimension whose
+  fraction is at most the threshold with `(dimension, False)`, otherwise the
+  smallest fraction (smaller dimension on ties) with `(dimension, True)`.
 - **Parameter selection and isolation.** `select_embedding_parameters(values,
   dim_range=(3, 5), max_delay=20, *, n_bins=16, theiler_window=10,
   fnn_rtol=10.0, fnn_threshold=0.05)` composes AMI delay selection and FNN
@@ -309,15 +314,19 @@ problems)`. `--check` exits non-zero when drift is detected.
   `iter_causal_windows(values, window, stride=1, *, timestamps=None,
   min_periods=None)` validates `window >= 1`, `stride >= 1`,
   `1 <= min_periods <= window` (defaulting to the full `window`), 1D values
-  structure and optional timestamp rank/length eagerly; per-element timestamp
-  null checks (`None`/`NaN`/`NaT`) run lazily for each emitted window so future
-  metadata cannot affect earlier iteration. It is lazy: it does not check
-  global finiteness or preload future observations and trims slices lazily at
-  iteration time. End indices start at `min_periods - 1` and advance by
-  `stride` while below the series length. Each frozen `CausalWindow` carries
-  `end_index`, the aligned `timestamp` (defaulting to `end_index` when no
-  timestamps are supplied) and a read-only private copy of the trailing slice
-  `values[max(0, end_index - window + 1): end_index + 1]`.
+  structure and optional timestamp rank/length eagerly via an O(N)
+  metadata-only `np.asarray` conversion (no future values are inspected);
+  per-element timestamp null checks (`None`/`NaN`/`NaT`) run lazily for each
+  emitted window so future metadata cannot affect earlier iteration. It is
+  lazy: it does not check global finiteness or preload future observations and
+  trims slices lazily at iteration time. End indices start at
+  `min_periods - 1` and advance by `stride` while below the series length. Each
+  frozen `CausalWindow` carries `end_index`, the aligned `timestamp`
+  (defaulting to `end_index` when no timestamps are supplied) and a read-only
+  private copy of the trailing slice
+  `values[max(0, end_index - window + 1): end_index + 1]`; consumers that need
+  to mutate a window must copy it explicitly with
+  `np.array(window.values, copy=True)`.
 - **Public package API (`embedding/__init__.py`).** The package re-exports all
   twelve public Takens, window and diagnostics symbols and lists them in
   `__all__`, while supporting direct imports from each submodule.

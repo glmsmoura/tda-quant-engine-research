@@ -34,6 +34,10 @@ AMI_ORACLE_TOL = 1e-12
 # Standard false-nearest-neighbor threshold and Theiler window used in tests.
 FNN_THRESHOLD = 0.05
 FNN_THEILER = 10
+# FNN fractions are exact integer counts divided by M. This tolerance guards
+# only floating mean/division rounding and is far below the smallest possible
+# fraction difference for the small oracle fixtures (>= 1/30).
+FNN_ORACLE_FRACTION_TOL = 1e-12
 
 # Periodic sine: period 36, quarter-period target 9. The AMI minimum on a
 # sampled periodic signal is smooth around T/4; +/-2 samples (about 5% of
@@ -175,6 +179,50 @@ def test_choose_delay_validation_rejects_invalid_curves() -> None:
             choose_delay(bad)
 
 
+def _bruteforce_fnn_oracle(
+    values: np.ndarray,
+    delay: int,
+    dim_range: tuple[int, int],
+    *,
+    theiler_window: int,
+    rtol: float,
+    atol: float,
+) -> tuple[tuple[int, float], ...]:
+    """Compute FNN fractions by explicit brute-force Euclidean distances."""
+    series = np.asarray(values, dtype=float)
+    low, high = dim_range
+    result: list[tuple[int, float]] = []
+    for dimension in range(low, high + 1):
+        count = len(series) - dimension * delay
+        base = np.empty((count, dimension), dtype=float)
+        for coordinate in range(dimension):
+            offset = coordinate * delay
+            base[:, coordinate] = series[offset : offset + count]
+        extra = series[dimension * delay : dimension * delay + count]
+        is_false = np.zeros(count, dtype=bool)
+        for row in range(count):
+            best_distance = np.inf
+            best_neighbor = -1
+            for candidate in range(count):
+                if abs(row - candidate) <= theiler_window:
+                    continue
+                difference = base[row] - base[candidate]
+                distance = float(np.sqrt(np.sum(difference * difference)))
+                if distance < best_distance or (
+                    distance == best_distance and (best_neighbor < 0 or candidate < best_neighbor)
+                ):
+                    best_distance = distance
+                    best_neighbor = candidate
+            assert best_neighbor >= 0
+            extra_difference = abs(float(extra[row]) - float(extra[best_neighbor]))
+            if best_distance <= atol:
+                is_false[row] = extra_difference > atol
+            else:
+                is_false[row] = extra_difference / best_distance > rtol
+        result.append((dimension, float(np.mean(is_false))))
+    return tuple(result)
+
+
 def test_fnn_curve_deterministic_tie_break_and_theiler_window() -> None:
     """Given crafted small series with distance ties and with a nearby excluded point.
     When false_nearest_neighbor_curve is computed.
@@ -211,6 +259,96 @@ def test_fnn_curve_deterministic_tie_break_and_theiler_window() -> None:
     )
     assert without_theiler == ((1, 0.5),)
     assert with_theiler == ((1, 0.25),)
+
+
+def test_fnn_curve_matches_bruteforce_oracle_on_small_cases() -> None:
+    """Given small deterministic series with duplicates, exact ties and seeded quantized noise.
+    When false_nearest_neighbor_curve is compared with an explicit brute-force NumPy oracle.
+    Then candidate dimensions and fractions match within the rational-count tolerance.
+    """
+    rng = np.random.default_rng(20261224)
+    quantized_noise = rng.integers(-2, 3, size=28).astype(float)
+    repeated_with_spikes = np.array(
+        [
+            0.0,
+            1.0,
+            5.0,
+            0.0,
+            1.0,
+            0.0,
+            1.0,
+            0.0,
+            1.0,
+            9.0,
+            0.0,
+            1.0,
+            0.0,
+            1.0,
+            0.0,
+            1.0,
+            7.0,
+            0.0,
+            1.0,
+            0.0,
+            1.0,
+        ]
+    )
+    cases = (
+        (quantized_noise, 1, (1, 3), 0, 10.0, 1e-12),
+        (quantized_noise, 2, (1, 3), 2, 10.0, 1e-12),
+        (repeated_with_spikes, 1, (1, 3), 0, 10.0, 1e-12),
+        (repeated_with_spikes, 1, (1, 3), 2, 2.0, 1e-12),
+        (np.array([0.0, -1.0, 1.0, 10.0, 5.0, 1.0, -1.0, 0.0, 5.0]), 1, (1, 2), 0, 10.0, 1e-12),
+    )
+    for values, delay, dim_range, theiler, rtol, atol in cases:
+        expected = _bruteforce_fnn_oracle(
+            values,
+            delay,
+            dim_range,
+            theiler_window=theiler,
+            rtol=rtol,
+            atol=atol,
+        )
+        actual = false_nearest_neighbor_curve(
+            values,
+            delay,
+            dim_range,
+            theiler_window=theiler,
+            rtol=rtol,
+            atol=atol,
+        )
+        assert [dimension for dimension, _ in actual] == [dimension for dimension, _ in expected]
+        for (actual_dim, actual_fraction), (expected_dim, expected_fraction) in zip(
+            actual, expected, strict=True
+        ):
+            assert actual_dim == expected_dim
+            assert actual_fraction == pytest.approx(
+                expected_fraction,
+                rel=0.0,
+                abs=FNN_ORACLE_FRACTION_TOL,
+            )
+
+
+def test_fnn_duplicate_cloud_tie_break_is_deterministic_and_correct() -> None:
+    """Given a duplicate-heavy cloud where only the final observation is non-zero.
+    When FNN is computed with Theiler window 0.
+    Then the ball fallback completes with deterministic fractions 1/13 and 1/12
+    for dimensions 1 and 2, confirming smallest-index tie-breaking does not break.
+    """
+    values = np.concatenate([np.zeros(13, dtype=float), np.array([5.0])])
+
+    actual = false_nearest_neighbor_curve(
+        values,
+        delay=1,
+        dim_range=(1, 2),
+        theiler_window=0,
+        rtol=10.0,
+        atol=1e-12,
+    )
+
+    assert [dimension for dimension, _ in actual] == [1, 2]
+    assert actual[0][1] == pytest.approx(1.0 / 13.0, rel=0.0, abs=FNN_ORACLE_FRACTION_TOL)
+    assert actual[1][1] == pytest.approx(1.0 / 12.0, rel=0.0, abs=FNN_ORACLE_FRACTION_TOL)
 
 
 def test_fnn_curve_shape_finite_fraction_and_determinism() -> None:

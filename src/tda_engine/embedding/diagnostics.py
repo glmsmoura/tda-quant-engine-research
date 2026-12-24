@@ -182,6 +182,13 @@ def _validate_fnn_options(
 
 
 def _nearest_neighbors(points: np.ndarray, theiler_window: int) -> tuple[np.ndarray, np.ndarray]:
+    """Find nearest valid neighbors and Euclidean distances for each row.
+
+    Uses a cKDTree shortlist with deterministic smallest-index tie-breaking.
+    Degenerate clouds with many identical points can trigger the boundary
+    ``query_ball_point`` fallback on many rows and degrade toward O(M^2);
+    accepted for P1.4 because market embedding clouds are not mass-degenerate.
+    """
     count = len(points)
     tree = cKDTree(points)
     candidate_count = min(count, 2 * theiler_window + 2)

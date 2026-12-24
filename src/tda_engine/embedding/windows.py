@@ -11,7 +11,11 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class CausalWindow:
-    """A trailing observation window ending at a known index and timestamp."""
+    """A trailing observation window ending at a known index and timestamp.
+
+    ``values`` is a read-only private copy; copy with
+    ``np.array(value, copy=True)`` before any in-place mutation.
+    """
 
     end_index: int
     timestamp: object
@@ -105,8 +109,10 @@ def iter_causal_windows(
     """Yield trailing causal windows lazily without checking future finiteness.
 
     End indices start at ``min_periods - 1`` and advance by ``stride`` while
-    below the series length. Each window is a private copy of
-    ``values[max(0, end_index - window + 1) : end_index + 1]``.
+    below the series length. Each window is a read-only private copy of
+    ``values[max(0, end_index - window + 1) : end_index + 1]``. Timestamp
+    rank/length structure is validated eagerly as in-memory metadata, while
+    per-element null checks run lazily for each emitted window.
     """
     window_value = _validate_positive_int(window, "window")
     stride_value = _validate_positive_int(stride, "stride")

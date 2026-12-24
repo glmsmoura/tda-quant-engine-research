@@ -10,7 +10,11 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class TakensEmbedding:
-    """Delay-coordinate point cloud with exact last-index alignment."""
+    """Delay-coordinate point cloud with exact last-index alignment.
+
+    Array fields are read-only; copy with ``np.array(value, copy=True)`` before
+    any in-place mutation.
+    """
 
     points: np.ndarray
     end_indices: np.ndarray
