@@ -123,8 +123,8 @@ not implemented; all required Takens/AMI/FNN/window oracles pass locally.
   `h1_wasserstein2_prev(_z)`.
 - [x] Secondary battery: H0/H1 descriptors, entropy, Betti, raw vs normalized
   diagrams and derivative distances.
-- [x] Trailing causal normalization (252-day median/IQR with documented
-  fallback).
+- [x] Trailing causal normalization (252 daily trading-day observations,
+  median/IQR with documented fallback, independent of emission stride).
 - [x] Add frozen feature contract; export `reports/phase1_feature_schema.json` with tiers and NaN rules.
 
 ### P1.6 — Baseline and CSD contract

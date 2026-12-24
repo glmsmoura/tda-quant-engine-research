@@ -9,6 +9,7 @@ derivatives and trailing robust z-scores. Every row at evaluation timestamp
 from __future__ import annotations
 
 import json
+from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,7 +40,7 @@ from tda_engine.topology.vectorize import (
     persistence_entropy,
 )
 
-FEATURE_SCHEMA_VERSION = "1.0.0"
+FEATURE_SCHEMA_VERSION = "1.1.0"
 PRIMARY_FEATURE_COLUMNS: tuple[str, ...] = (
     "h1_landscape_l2_norm",
     "h1_landscape_l2_norm_z",
@@ -139,8 +140,10 @@ class TopologicalFeatureConfig:
             raise ValueError("homology_dimensions must be non-negative")
         if tuple(sorted(set(integer_dims))) != integer_dims:
             raise ValueError("homology_dimensions must be sorted and unique")
-        if integer_dims != tuple(range(len(integer_dims))):
-            raise ValueError("homology_dimensions must be contiguous from 0")
+        if integer_dims != (0, 1):
+            raise ValueError(
+                "homology_dimensions must be exactly (0, 1); P1.5 emits only H0 and H1 features"
+            )
         if integer_dims and max(integer_dims) > maxdim:
             raise ValueError("maxdim must be >= max(homology_dimensions)")
 
@@ -267,16 +270,18 @@ def _spec(
         nan_policy = "never NaN; encoded as 1.0 (true) or 0.0 (false)"
     elif mode == "z":
         window_rule = (
-            "trailing emitted-row lookback of length config.normalization_window ending at t, "
-            "inclusive; median/IQR with mean/std fallback when IQR is zero"
+            "trailing config.normalization_window daily trading-day observations ending at t, "
+            "inclusive, independent of config.stride; the source series is evaluated at every "
+            "daily full-window end position and sampled at emitted rows; median/IQR with "
+            "mean/std fallback when IQR is zero"
         )
         warmup_rule = (
-            "NaN until at least config.normalization_min_periods finite source values exist in "
-            "the trailing normalization window"
+            "NaN until at least config.normalization_min_periods finite daily source values "
+            "exist in the trailing trading-day normalization window"
         )
         stale = (
-            "strictly trailing over emitted feature rows; future values never affect earlier "
-            "rows and no centered normalization is used"
+            "strictly trailing over daily feature observations; future values never affect "
+            "earlier rows and no centered normalization is used"
         )
         nan_policy = (
             "NaN during warm-up, when the current source value is NaN, or when robust IQR and "
@@ -357,7 +362,10 @@ def _column_specs() -> tuple[_ColumnSpec, ...]:
             "h1_landscape_l2_norm_z",
             tier="primary",
             formula_id="tda.h1.landscape_l2_norm.trailing_robust_z",
-            definition="Causal trailing robust z-score of h1_landscape_l2_norm.",
+            definition=(
+                "Causal trailing robust z-score of the daily-grid h1_landscape_l2_norm source "
+                "sampled at emitted rows."
+            ),
             units="dimensionless",
             mode="z",
         ),
@@ -377,7 +385,11 @@ def _column_specs() -> tuple[_ColumnSpec, ...]:
             "h1_wasserstein2_prev_z",
             tier="primary",
             formula_id="tda.h1.wasserstein2_prev.trailing_robust_z",
-            definition="Causal trailing robust z-score of h1_wasserstein2_prev.",
+            definition=(
+                "Causal trailing robust z-score of the daily-grid h1_wasserstein2_prev source "
+                "sampled at emitted rows; daily source at t compares H1 diagrams at t - stride "
+                "and t."
+            ),
             units="dimensionless",
             mode="z",
             alias="h1_homological_derivative_z",
@@ -779,6 +791,48 @@ class TopologicalFeatureExtractor:
     def config(self) -> TopologicalFeatureConfig:
         return self._config
 
+    def _daily_normalization_sources(self, returns: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Compute daily-grid raw source series used by causal z-normalization."""
+        cfg = self._config
+        minimum_embedding_length = (cfg.dim - 1) * cfg.delay + 2
+        l2_values: list[float] = []
+        derivative_values: list[float] = []
+        recent_h1: deque[PersistenceDiagram | None] = deque(maxlen=cfg.stride)
+        for window in iter_causal_windows(
+            returns,
+            cfg.window,
+            1,
+            timestamps=None,
+            min_periods=cfg.window,
+        ):
+            window_values = np.array(window.values, copy=True)
+            valid = (
+                window_values.size == cfg.window
+                and window_values.size >= minimum_embedding_length
+                and bool(np.all(np.isfinite(window_values)))
+            )
+            current_h1: PersistenceDiagram | None = None
+            if valid:
+                embedding = takens_embedding(window_values, cfg.dim, cfg.delay)
+                diagrams = compute_persistence(embedding.points, maxdim=cfg.maxdim)
+                current_h1 = diagrams[1]
+                l2_values.append(float(landscape_norms(current_h1).l2))
+            else:
+                l2_values.append(float("nan"))
+            if len(recent_h1) == cfg.stride:
+                previous_h1 = recent_h1[0]
+                if previous_h1 is not None and current_h1 is not None and cfg.stride > 1:
+                    derivative_values.append(wasserstein_distance(previous_h1, current_h1, p=2.0))
+                else:
+                    derivative_values.append(float("nan"))
+            else:
+                derivative_values.append(float("nan"))
+            recent_h1.append(current_h1)
+        return (
+            np.asarray(l2_values, dtype=float),
+            np.asarray(derivative_values, dtype=float),
+        )
+
     def extract(
         self,
         values: object,
@@ -944,18 +998,36 @@ class TopologicalFeatureExtractor:
             rows.append(row)
 
         if rows:
-            raw_l2 = np.array([row["h1_landscape_l2_norm"] for row in rows], dtype=float)
-            raw_derivative = np.array([row["h1_wasserstein2_prev"] for row in rows], dtype=float)
-            z_l2 = trailing_robust_z(
-                raw_l2,
-                lookback=cfg.normalization_window,
-                min_periods=cfg.normalization_min_periods,
-            )
-            z_derivative = trailing_robust_z(
-                raw_derivative,
-                lookback=cfg.normalization_window,
-                min_periods=cfg.normalization_min_periods,
-            )
+            if cfg.stride == 1:
+                raw_l2 = np.array([row["h1_landscape_l2_norm"] for row in rows], dtype=float)
+                raw_derivative = np.array(
+                    [row["h1_wasserstein2_prev"] for row in rows], dtype=float
+                )
+                z_l2 = trailing_robust_z(
+                    raw_l2,
+                    lookback=cfg.normalization_window,
+                    min_periods=cfg.normalization_min_periods,
+                )
+                z_derivative = trailing_robust_z(
+                    raw_derivative,
+                    lookback=cfg.normalization_window,
+                    min_periods=cfg.normalization_min_periods,
+                )
+            else:
+                daily_l2, daily_derivative = self._daily_normalization_sources(returns)
+                emitted_positions = np.arange(0, len(daily_l2), cfg.stride)
+                z_l2_daily = trailing_robust_z(
+                    daily_l2,
+                    lookback=cfg.normalization_window,
+                    min_periods=cfg.normalization_min_periods,
+                )
+                z_derivative_daily = trailing_robust_z(
+                    daily_derivative,
+                    lookback=cfg.normalization_window,
+                    min_periods=cfg.normalization_min_periods,
+                )
+                z_l2 = z_l2_daily[emitted_positions]
+                z_derivative = z_derivative_daily[emitted_positions]
             for position, row in enumerate(rows):
                 row["h1_landscape_l2_norm_z"] = float(z_l2[position])
                 row["h1_wasserstein2_prev_z"] = float(z_derivative[position])

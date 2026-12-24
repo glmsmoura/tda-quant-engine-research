@@ -46,6 +46,11 @@ from tda_engine.topology.vectorize import (
 
 ROOT = Path(__file__).resolve().parents[2]
 SYNTHETIC_RUN_BUDGET_SECONDS = 10.0
+# Exact algebraic/rational oracles accumulate a few binary64 ULPs (~2e-16 per op).
+EXACT_ORACLE_ABS_TOL = 1e-15
+# Scaling/renormalization oracles propagate coordinate rounding through ripser and
+# assignment; relative error stays well below 1e-12 for the synthetic fixtures.
+SCALE_ORACLE_REL_TOL = 1e-12
 BETTI_GRID = (0.0, 0.01, 0.05, 0.1)
 DIAGNOSTIC_COLUMNS = (
     "window_valid",
@@ -59,6 +64,15 @@ DIAGNOSTIC_COLUMNS = (
 def _oscillating_returns(length: int) -> np.ndarray:
     index = np.arange(length, dtype=float)
     return 0.01 * np.sin(2.0 * np.pi * index / 7.0)
+
+
+def _varying_returns(length: int) -> np.ndarray:
+    index = np.arange(length, dtype=float)
+    return (
+        0.01 * np.sin(2.0 * np.pi * index / 7.0)
+        + 0.003 * np.cos(2.0 * np.pi * index / 17.3)
+        + 0.0005
+    )
 
 
 def _small_config(**overrides: object) -> TopologicalFeatureConfig:
@@ -155,24 +169,26 @@ def test_extractor_primary_secondary_and_exploratory_match_direct_oracles() -> N
     assert row["h0_landscape_l2_norm_window_normalized"] == h0_norm_l2
     assert row["h1_landscape_l2_norm_window_normalized"] == h1_norm_l2
     assert row["h0_landscape_l2_normalized_fraction"] == pytest.approx(
-        h0_norm_l2 / (h0_norms.l2 + h0_norm_l2), rel=0.0, abs=1e-15
+        h0_norm_l2 / (h0_norms.l2 + h0_norm_l2), rel=0.0, abs=EXACT_ORACLE_ABS_TOL
     )
     assert row["h1_landscape_l2_normalized_fraction"] == pytest.approx(
-        h1_norm_l2 / (h1_norms.l2 + h1_norm_l2), rel=0.0, abs=1e-15
+        h1_norm_l2 / (h1_norms.l2 + h1_norm_l2), rel=0.0, abs=EXACT_ORACLE_ABS_TOL
     )
 
     image = persistence_image(
         h1, resolution=8, sigma=0.1, weighting="linear", x_range=(0.0, 1.0), y_range=(0.0, 1.0)
     )
-    assert row["h1_persistence_image_sum"] == pytest.approx(float(np.sum(image)), abs=1e-15)
+    assert row["h1_persistence_image_sum"] == pytest.approx(
+        float(np.sum(image)), abs=EXACT_ORACLE_ABS_TOL
+    )
     assert row["h1_persistence_image_l2_norm"] == pytest.approx(
-        float(np.sqrt(np.sum(image * image))), abs=1e-15
+        float(np.sqrt(np.sum(image * image))), abs=EXACT_ORACLE_ABS_TOL
     )
     assert row["h1_persistence_image_max"] == float(np.max(image))
 
     previous_window = values[10:30]
-    previous_h0, previous_h1 = _diagrams(previous_window)
-    previous_h0_norm, previous_h1_norm = _diagrams(
+    _, previous_h1 = _diagrams(previous_window)
+    _, previous_h1_norm = _diagrams(
         (previous_window - np.mean(previous_window)) / np.std(previous_window, ddof=0)
     )
     derivative_row = frame.loc[dates[30]]
@@ -210,9 +226,6 @@ def test_extractor_primary_secondary_and_exploratory_match_direct_oracles() -> N
         h1_normalized,
         p=2.0,  # type: ignore[arg-type]
     )
-    # Keep h0 derivative helpers exercised directly by the direct oracle above.
-    assert previous_h0.n_features >= 0  # type: ignore[attr-defined]
-    assert previous_h0_norm.n_features >= 0  # type: ignore[attr-defined]
 
     assert frame["window_valid"].tolist() == [1.0] * len(frame)
     assert frame["derivative_valid"].tolist() == [0.0] + [1.0] * (len(frame) - 1)
@@ -274,17 +287,23 @@ def test_scaled_derivative_oracle_and_identical_windows_yield_zero() -> None:
     base_distance = base_frame.iloc[1]["h1_wasserstein2_prev"]
     assert base_distance > 0.0
     assert scaled_frame.iloc[1]["h1_wasserstein2_prev"] == pytest.approx(
-        2.0 * base_distance, rel=0.0, abs=1e-15
+        2.0 * base_distance, rel=0.0, abs=EXACT_ORACLE_ABS_TOL
     )
     assert base_frame.iloc[1]["h1_landscape_l2_norm"] > 0.0
     assert scaled_frame.iloc[1]["h1_landscape_l2_norm"] == pytest.approx(
-        (2.0**1.5) * base_frame.iloc[1]["h1_landscape_l2_norm"], rel=1e-12, abs=0.0
+        (2.0**1.5) * base_frame.iloc[1]["h1_landscape_l2_norm"],
+        rel=SCALE_ORACLE_REL_TOL,
+        abs=0.0,
     )
     assert scaled_frame.iloc[1]["h1_landscape_l2_norm_window_normalized"] == pytest.approx(
-        base_frame.iloc[1]["h1_landscape_l2_norm_window_normalized"], rel=1e-12, abs=0.0
+        base_frame.iloc[1]["h1_landscape_l2_norm_window_normalized"],
+        rel=SCALE_ORACLE_REL_TOL,
+        abs=0.0,
     )
     assert scaled_frame.iloc[1]["h1_wasserstein2_prev_window_normalized"] == pytest.approx(
-        base_frame.iloc[1]["h1_wasserstein2_prev_window_normalized"], rel=1e-12, abs=0.0
+        base_frame.iloc[1]["h1_wasserstein2_prev_window_normalized"],
+        rel=SCALE_ORACLE_REL_TOL,
+        abs=0.0,
     )
     assert base_frame.iloc[0]["window_normalization_applied"] == 0.0
     assert base_frame.iloc[1]["window_normalization_applied"] == 1.0
@@ -467,7 +486,7 @@ def test_schema_exact_primary_set_tiers_aliases_and_tracked_artifact(tmp_path: P
     path = ROOT / "reports" / "phase1_feature_schema.json"
 
     assert path.is_file()
-    assert FEATURE_SCHEMA_VERSION == "1.0.0"
+    assert FEATURE_SCHEMA_VERSION == "1.1.0"
     assert schema["schema_version"] == FEATURE_SCHEMA_VERSION
     assert schema["protocol_version"] == "1.0.1"
     assert tuple(PRIMARY_FEATURE_COLUMNS) == (
@@ -525,6 +544,11 @@ def test_schema_exact_primary_set_tiers_aliases_and_tracked_artifact(tmp_path: P
         "h1_homological_derivative_z"
     )
     assert by_name["h1_wasserstein2_prev"]["analysis_plan_alias"] == ("h1_homological_derivative")
+    for name in ("h1_landscape_l2_norm_z", "h1_wasserstein2_prev_z"):
+        window_rule = str(by_name[name]["window_rule"]).lower()
+        assert "trading-day" in window_rule
+        assert "config.stride" in window_rule
+    assert "config.stride" in str(by_name["h1_wasserstein2_prev"]["window_rule"])
     assert tuple(schema["feature_order"]) == tuple(entry["name"] for entry in columns)
 
     canonical = json.dumps(schema, indent=2) + "\n"
@@ -634,6 +658,149 @@ def test_determinism_read_only_result_and_input_non_mutation() -> None:
     assert first.to_frame().equals(second.to_frame())
     with pytest.raises(dataclasses.FrozenInstanceError):
         config.window = 13  # type: ignore[misc]
+
+
+def test_homology_dimensions_is_strictly_h0_h1() -> None:
+    """Given configs requesting only H0 or including H2 alongside H0/H1.
+    When TopologicalFeatureConfig is constructed.
+    Then any homology_dimensions other than exactly (0, 1) raises ValueError naming
+    the supported contract, while the frozen (0, 1) configuration is accepted.
+    """
+    invalid_dims = (
+        {"homology_dimensions": (0,)},
+        {"homology_dimensions": (0, 1, 2), "maxdim": 2},
+        {"homology_dimensions": (0, 2), "maxdim": 2},
+    )
+    for overrides in invalid_dims:
+        with pytest.raises(ValueError, match=r"\(0, 1\)"):
+            _small_config(**overrides)
+
+    valid = TopologicalFeatureConfig(homology_dimensions=(0, 1))
+    assert valid.homology_dimensions == (0, 1)
+    assert valid.maxdim == 1
+
+
+def test_stride_normalization_uses_daily_trading_day_window_and_alignment() -> None:
+    """Given deterministic daily returns and ts business-day timestamps for strides 5 and 10.
+    When features are extracted with a 252 trading-day normalization window and full
+    min_periods, and compared with a direct daily-grid Takens/persistence/oracle series.
+    Then emitted timestamps follow window-1 + k*stride, raw features align to daily windows,
+    raw derivatives compare each emitted window with t - stride, both z-scores equal the
+    252-daily-observation trailing robust z oracle, and low-warm-up rows are NaN.
+    """
+    window = 20
+    normalization_window = 252
+    values = _varying_returns(330)
+    dates = pd.bdate_range("2025-04-01", periods=len(values))
+
+    daily_h1: list[object] = []
+    daily_l2: list[float] = []
+    for end_index in range(window - 1, len(values)):
+        current_window = values[end_index - window + 1 : end_index + 1]
+        _, h1 = _diagrams(current_window)
+        daily_h1.append(h1)
+        daily_l2.append(landscape_norms(h1).l2)  # type: ignore[arg-type]
+    daily_l2_array = np.array(daily_l2, dtype=float)
+
+    for stride in (5, 10):
+        config = _small_config(
+            window=window,
+            stride=stride,
+            normalization_window=normalization_window,
+            normalization_min_periods=normalization_window,
+            feature_tiers=("primary",),
+        )
+        result = extract_topological_features(values, config=config, timestamps=dates)
+        frame = result.to_frame()
+        positions = np.arange(0, len(daily_h1), stride)
+
+        assert result.index.equals(pd.DatetimeIndex(dates[window - 1 :: stride]))
+        assert len(frame) == len(positions)
+        assert tuple(result.columns) == PRIMARY_FEATURE_COLUMNS
+        assert (
+            frame["h1_landscape_l2_norm"].to_numpy(dtype=float).tobytes()
+            == daily_l2_array[positions].tobytes()
+        )
+
+        daily_derivative = np.full(len(daily_h1), np.nan, dtype=float)
+        for position in range(stride, len(daily_h1)):
+            daily_derivative[position] = wasserstein_distance(
+                daily_h1[position - stride],  # type: ignore[arg-type]
+                daily_h1[position],  # type: ignore[arg-type]
+                p=2.0,
+            )
+        actual_derivative = frame["h1_wasserstein2_prev"].to_numpy(dtype=float)
+        expected_derivative = daily_derivative[positions]
+        assert np.isnan(actual_derivative[0])
+        assert np.isnan(expected_derivative[0])
+        assert actual_derivative[1:].tobytes() == expected_derivative[1:].tobytes()
+
+        expected_z_l2 = trailing_robust_z(
+            daily_l2_array,
+            lookback=normalization_window,
+            min_periods=normalization_window,
+        )
+        expected_z_derivative = trailing_robust_z(
+            daily_derivative,
+            lookback=normalization_window,
+            min_periods=normalization_window,
+        )
+        actual_z_l2 = frame["h1_landscape_l2_norm_z"].to_numpy(dtype=float)
+        actual_z_derivative = frame["h1_wasserstein2_prev_z"].to_numpy(dtype=float)
+        assert np.isnan(actual_z_l2[0])
+        assert actual_z_l2.tobytes() == expected_z_l2[positions].tobytes()
+        assert actual_z_derivative.tobytes() == expected_z_derivative[positions].tobytes()
+        assert np.isfinite(actual_z_l2).any()
+        assert np.isfinite(actual_z_derivative).any()
+
+
+def test_stride_5_and_10_pass_truncation_and_future_poisoning_causality() -> None:
+    """Given deterministic returns, business-day timestamps and stride 5 and 10 configs.
+    When full extraction is compared with truncation and with future NaN/extreme poisoning
+    at two cutoff dates for each stride.
+    Then all emitted rows at or before each cutoff are bit-identical across every primary,
+    secondary and exploratory column, preserving strict causality under striding.
+    """
+    values = _varying_returns(70)
+    dates = pd.bdate_range("2025-03-03", periods=len(values))
+
+    for stride in (5, 10):
+        config = _small_config(
+            window=12,
+            stride=stride,
+            normalization_window=20,
+            normalization_min_periods=5,
+            feature_tiers=("primary", "secondary", "exploratory"),
+        )
+        baseline = extract_topological_features(values, config=config, timestamps=dates)
+        assert len(baseline.index) > 0
+
+        for cutoff in (40, 55):
+            cutoff_date = dates[cutoff]
+            prefix_mask = baseline.index <= cutoff_date
+            expected_index = baseline.index[prefix_mask]
+            expected_values = baseline.values[prefix_mask]
+            assert len(expected_index) > 0
+
+            truncated = extract_topological_features(
+                values[: cutoff + 1],
+                config=config,
+                timestamps=dates[: cutoff + 1],
+            )
+            assert truncated.index.equals(expected_index)
+            assert truncated.values.tobytes() == expected_values.tobytes()
+
+            for poison in (np.nan, 1e6):
+                poisoned = values.copy()
+                if np.isnan(poison):
+                    poisoned[cutoff + 1 :] = np.nan
+                else:
+                    tail = np.arange(len(poisoned) - cutoff - 1)
+                    poisoned[cutoff + 1 :] = np.where(tail % 2 == 0, poison, -poison)
+                result = extract_topological_features(poisoned, config=config, timestamps=dates)
+                result_prefix_mask = result.index <= cutoff_date
+                assert result.index[result_prefix_mask].equals(expected_index)
+                assert result.values[result_prefix_mask].tobytes() == expected_values.tobytes()
 
 
 def test_invalid_config_and_inputs_raise_clear_value_errors() -> None:

@@ -12,6 +12,9 @@ import pytest
 
 from tda_engine.features.normalization import trailing_robust_z
 
+# Exact rational oracles differ only by a few binary64 ULPs (~2e-16).
+EXACT_ORACLE_ABS_TOL = 1e-15
+
 
 def test_robust_z_exact_median_iqr_oracle() -> None:
     """Given a five-point sequence 0, 1, 2, 3, 4 and a lookback of five.
@@ -38,7 +41,7 @@ def test_robust_z_multiple_windows_use_linear_quantiles() -> None:
     # window [2, 4, 6, 8]: median 5, Q1 3.5, Q3 6.5, IQR 3
     # window [4, 6, 8, 10]: median 7, Q1 5.5, Q3 8.5, IQR 3
     assert np.all(np.isnan(result[:3]))
-    assert result[3:] == pytest.approx([1.0, 1.0, 1.0], rel=0.0, abs=1e-15)
+    assert result[3:] == pytest.approx([1.0, 1.0, 1.0], rel=0.0, abs=EXACT_ORACLE_ABS_TOL)
 
 
 def test_robust_z_falls_back_to_mean_std_when_iqr_is_zero() -> None:
@@ -52,7 +55,7 @@ def test_robust_z_falls_back_to_mean_std_when_iqr_is_zero() -> None:
 
     expected = (14.0 - 10.8) / np.std(values, ddof=0)
     assert np.all(np.isnan(result[:4]))
-    assert result[4] == pytest.approx(expected, rel=0.0, abs=1e-15)
+    assert result[4] == pytest.approx(expected, rel=0.0, abs=EXACT_ORACLE_ABS_TOL)
 
 
 def test_robust_z_is_nan_when_iqr_and_std_are_both_zero() -> None:

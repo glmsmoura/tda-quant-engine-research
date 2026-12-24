@@ -554,14 +554,32 @@ Thin wrapper scripts in `scripts/` call these entry points without mutating
 
 `features/topological.py` exposes `TopologicalFeatureConfig`,
 `TopologicalFeatureExtractor` and `extract_topological_features(values,
-config=..., timestamps=...)`. For every trailing window of length
+config=..., timestamps=...)`. P1.5 is strictly an H0/H1 contract:
+`homology_dimensions` must be exactly `(0, 1)`; any other configured
+dimension tuple raises `ValueError`. For every trailing window of length
 `config.window` ending at evaluation timestamp `t` it runs: causal return
 window -> Takens embedding (`dim`, `delay`) -> Vietoris-Rips persistence
 (`maxdim >= 1`) -> H0/H1 vectorizations -> consecutive-window H1 derivatives
-against the immediately previous emitted row -> causal trailing robust
-z-scores over emitted rows. Invalid windows (NaN input, fewer than
+against the previous emitted window ending at `t - config.stride` -> causal
+trailing robust z-scores. Invalid windows (NaN input, fewer than
 `(dim - 1) * delay + 2` points) emit a NaN feature row with explicit diagnostic
 masks and reset the derivative chain.
+
+Emission timestamps are the full-window daily positions
+`window - 1, window - 1 + config.stride, ...`. `config.stride` controls only
+which rows are emitted; it does not shrink the normalization lookback.
+For every z-scored column the extractor builds the underlying daily-grid
+source series at every full-window end position: `h1_landscape_l2_norm` is the
+raw H1 landscape L2 norm of each daily window, and the daily derivative source
+at position `t` is the 2-Wasserstein distance between H1 diagrams of the
+windows ending at `t - config.stride` and `t` (NaN until both endpoints are
+valid). The trailing robust z-score is then computed over the last
+`config.normalization_window` daily trading-day observations ending at `t`
+(with `config.normalization_min_periods` finite observations required) and
+sampled at emitted rows. At emitted positions the daily derivative equals the
+public raw derivative between consecutive emitted windows; for `stride = 1`
+the daily grid is the emitted grid, preserving bit-identical behavior. Future
+windows never affect earlier rows.
 
 Primary columns are exactly `h1_landscape_l2_norm`,
 `h1_landscape_l2_norm_z`, `h1_wasserstein2_prev` and
