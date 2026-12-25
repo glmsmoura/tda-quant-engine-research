@@ -1,10 +1,11 @@
 """Feature: Additional P1.7 audit follow-up contract tests.
 
-These tests encode the five audit fixes without modifying the original
-auditor contract files: frozen public API defaults, the documented short-series
-synthetic lab splitter exception, separated direct/derived benchmark timings
-with Python and native/RSS memory, and calibration plus per-seed diagnostics in
-the committed lab report.
+These tests encode the audit follow-up contracts without modifying the
+original auditor contract files: frozen public API defaults, the documented
+short-series synthetic lab splitter exception, separated direct/derived
+benchmark timings with warmed isolated-subprocess VmHWM/RSS memory plus Python
+tracemalloc memory, and calibration plus per-seed diagnostics in the committed
+lab report.
 """
 
 from __future__ import annotations
@@ -79,14 +80,25 @@ CONFUSION_COUNT_FIELDS = ("tp", "fp", "tn", "fn")
 CONFUSION_RATE_FIELDS = ("precision", "recall", "fpr", "accuracy")
 MEMORY_KEYS = (
     "python_tracemalloc_peak_mb",
+    "initial_rss_before_mb",
+    "warmup_rss_after_mb",
+    "initial_vmhwm_before_mb",
+    "warmup_vmhwm_after_mb",
+    "warmup_delta_mb",
+    "warmup_elapsed_seconds",
     "rss_before_mb",
     "rss_after_mb",
     "rss_delta_mb",
     "vmhwm_before_mb",
     "vmhwm_after_mb",
+    "baseline_rss_mb",
+    "after_rss_mb",
+    "cold_total_delta_mb",
+    "native_peak_delta_mb",
     "ru_maxrss_before_mb",
     "ru_maxrss_after_mb",
     "native_peak_rss_mb",
+    "legacy_memory_mb",
 )
 
 
@@ -246,8 +258,10 @@ def test_benchmark_separates_direct_derived_timings_and_python_native_memory() -
     When its window timings, memory diagnostics and section wall times are read.
     Then direct H0 and direct H0+H1 times are separated from the explicitly
     derived incremental H1 time, Python tracemalloc memory is recorded separately
-    from native RSS/VmHWM/ru_maxrss memory for both maxdim calls, and wall times
-    cover every benchmark section plus total without non-finite values.
+    from warmed isolated-subprocess VmHWM/RSS memory for both maxdim calls,
+    ru_maxrss is retained as non-isolated informational data outside every
+    formula, and wall times cover every benchmark section plus total without
+    non-finite values.
     """
     payload = _strict_json_loads(BENCHMARK_PATH.read_text(encoding="utf-8"))
     assert isinstance(payload, dict)
@@ -354,6 +368,54 @@ def test_benchmark_separates_direct_derived_timings_and_python_native_memory() -
                 float(measurement["rss_after_mb"]) - float(measurement["rss_before_mb"]),
                 abs=1e-5,
             )
+            assert measurement["warmup_performed"] is True
+            assert measurement["ru_maxrss_isolated"] is False
+            assert isinstance(measurement["ru_maxrss_note"], str)
+            assert measurement["ru_maxrss_note"].strip()
+            assert float(measurement["initial_rss_before_mb"]) > 0.0
+            assert float(measurement["warmup_rss_after_mb"]) > 0.0
+            assert float(measurement["warmup_rss_after_mb"]) == pytest.approx(
+                float(measurement["baseline_rss_mb"]), abs=1e-6
+            )
+            assert float(measurement["warmup_rss_after_mb"]) == pytest.approx(
+                float(measurement["rss_before_mb"]), abs=1e-6
+            )
+            assert float(measurement["initial_vmhwm_before_mb"]) > 0.0
+            assert float(measurement["warmup_vmhwm_after_mb"]) > 0.0
+            assert float(measurement["warmup_vmhwm_after_mb"]) == pytest.approx(
+                float(measurement["vmhwm_before_mb"]), abs=1e-6
+            )
+            assert float(measurement["warmup_delta_mb"]) == pytest.approx(
+                max(
+                    0.0,
+                    float(measurement["warmup_vmhwm_after_mb"])
+                    - float(measurement["initial_vmhwm_before_mb"]),
+                ),
+                abs=1e-5,
+            )
+            assert float(measurement["native_peak_delta_mb"]) == pytest.approx(
+                max(
+                    0.0,
+                    float(measurement["vmhwm_after_mb"]) - float(measurement["vmhwm_before_mb"]),
+                ),
+                abs=1e-5,
+            )
+            assert float(measurement["cold_total_delta_mb"]) == pytest.approx(
+                max(
+                    0.0,
+                    float(measurement["vmhwm_after_mb"])
+                    - float(measurement["initial_vmhwm_before_mb"]),
+                ),
+                abs=1e-5,
+            )
+            expected_memory = max(
+                float(measurement["python_tracemalloc_peak_mb"]),
+                float(measurement["native_peak_delta_mb"]),
+                1e-6,
+            )
+            assert float(measurement["legacy_memory_mb"]) == pytest.approx(
+                expected_memory, abs=1e-5
+            )
         for stats in (h0, h1):
             assert float(stats["memory_mb"]) > 0.0
             assert np.isfinite(float(stats["memory_mb"]))
@@ -369,10 +431,12 @@ def _parent_vmhwm_mb() -> float:
 def test_benchmark_memory_uses_isolated_subprocess_vmhwm() -> None:
     """Given the regenerated benchmark artifact and the parent test process memory.
     When each per-call memory block is inspected.
-    Then every measurement declares the isolated-subprocess VmHWM method, its
-    native peak delta equals max(0, vmhwm_after - vmhwm_before), its baseline is
-    a fresh child baseline rather than the parent global high-water mark, and
-    memory_mb follows max(python_tracemalloc_peak_mb, native_peak_delta_mb).
+    Then every measurement declares the warmed isolated-subprocess VmHWM method,
+    separates the one-time warmup delta from the recurring native delta in a
+    warmed process, uses a fresh post-warmup child baseline rather than the
+    parent global high-water mark, marks ru_maxrss as non-isolated informational
+    data outside every memory formula, and memory_mb follows
+    max(python_tracemalloc_peak_mb, native_peak_delta_mb).
     """
     payload = _strict_json_loads(BENCHMARK_PATH.read_text(encoding="utf-8"))
     assert isinstance(payload, dict)
@@ -385,15 +449,47 @@ def test_benchmark_memory_uses_isolated_subprocess_vmhwm() -> None:
             measurement = entry["memory"][scope]
             assert isinstance(measurement, dict)
             assert measurement["measurement_method"] == "isolated_subprocess_vmhwm"
-            assert "baseline_rss_mb" in measurement
-            assert "after_rss_mb" in measurement
-            assert "native_peak_delta_mb" in measurement
+            assert measurement["warmup_performed"] is True
+            assert measurement["ru_maxrss_isolated"] is False
+            assert isinstance(measurement["ru_maxrss_note"], str)
+            lowered_note = measurement["ru_maxrss_note"].lower()
+            assert "parent" in lowered_note
+            assert "fork" in lowered_note or "exec" in lowered_note
+            assert "informational" in lowered_note or "not isolated" in lowered_note
+            required = {
+                "warmup_delta_mb",
+                "cold_total_delta_mb",
+                "native_peak_delta_mb",
+                "initial_vmhwm_before_mb",
+                "warmup_vmhwm_after_mb",
+                "vmhwm_before_mb",
+                "vmhwm_after_mb",
+                "baseline_rss_mb",
+                "after_rss_mb",
+                "initial_rss_before_mb",
+                "warmup_rss_after_mb",
+                "python_tracemalloc_peak_mb",
+                "native_peak_rss_mb",
+                "legacy_memory_mb",
+                "ru_maxrss_before_mb",
+                "ru_maxrss_after_mb",
+            }
+            assert required.issubset(measurement)
             assert float(measurement["baseline_rss_mb"]) == pytest.approx(
                 float(measurement["rss_before_mb"]), abs=1e-6
             )
             assert float(measurement["after_rss_mb"]) == pytest.approx(
                 float(measurement["rss_after_mb"]), abs=1e-6
             )
+            assert float(measurement["vmhwm_before_mb"]) == pytest.approx(
+                float(measurement["warmup_vmhwm_after_mb"]), abs=1e-6
+            )
+            warmup_delta = max(
+                0.0,
+                float(measurement["warmup_vmhwm_after_mb"])
+                - float(measurement["initial_vmhwm_before_mb"]),
+            )
+            assert float(measurement["warmup_delta_mb"]) == pytest.approx(warmup_delta, abs=1e-5)
             expected_delta = max(
                 0.0,
                 float(measurement["vmhwm_after_mb"]) - float(measurement["vmhwm_before_mb"]),
@@ -401,16 +497,27 @@ def test_benchmark_memory_uses_isolated_subprocess_vmhwm() -> None:
             assert float(measurement["native_peak_delta_mb"]) == pytest.approx(
                 expected_delta, abs=1e-5
             )
+            expected_cold = max(
+                0.0,
+                float(measurement["vmhwm_after_mb"])
+                - float(measurement["initial_vmhwm_before_mb"]),
+            )
+            assert float(measurement["cold_total_delta_mb"]) == pytest.approx(
+                expected_cold, abs=1e-5
+            )
             assert float(measurement["native_peak_rss_mb"]) == pytest.approx(
                 max(
                     float(measurement["vmhwm_after_mb"]),
                     float(measurement["rss_before_mb"]),
                     float(measurement["rss_after_mb"]),
+                    1e-6,
                 ),
                 abs=1e-6,
             )
             assert float(measurement["baseline_rss_mb"]) < parent_hwm
             assert float(measurement["vmhwm_before_mb"]) < parent_hwm
+            assert float(measurement["initial_vmhwm_before_mb"]) < parent_hwm
+            assert float(measurement["warmup_vmhwm_after_mb"]) < parent_hwm
             stats = entry["homology"][homology_key]
             expected_memory_mb = max(
                 float(measurement["python_tracemalloc_peak_mb"]),
@@ -418,6 +525,14 @@ def test_benchmark_memory_uses_isolated_subprocess_vmhwm() -> None:
                 1e-6,
             )
             assert float(stats["memory_mb"]) == pytest.approx(expected_memory_mb, abs=1e-5)
+            assert float(measurement["legacy_memory_mb"]) == pytest.approx(
+                expected_memory_mb, abs=1e-5
+            )
+            # Informational ru_maxrss values never enter the memory formulas.
+            ru_before = float(measurement["ru_maxrss_before_mb"])
+            ru_after = float(measurement["ru_maxrss_after_mb"])
+            assert np.isfinite(ru_before) and np.isfinite(ru_after)
+            assert expected_memory_mb >= float(measurement["native_peak_delta_mb"]) - 1e-9
 
 
 def test_committed_lab_artifact_records_calibration_and_per_seed_diagnostics() -> None:
