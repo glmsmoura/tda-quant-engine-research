@@ -8,10 +8,10 @@ import json
 import os
 import platform
 import resource
+import subprocess
 import sys
 import time
 import tracemalloc
-from collections.abc import Callable
 from importlib import metadata
 from pathlib import Path
 
@@ -31,6 +31,8 @@ TAU = 1
 WINDOW_REPLICATES = 100
 DAILY_WINDOWS = 6000
 PRIMARY_BUDGET_SECONDS = 900.0
+MEMORY_MEASUREMENT_METHOD = "isolated_subprocess_vmhwm"
+MEMORY_PROBE_TIMEOUT_SECONDS = 120.0
 _MB = 1024.0 * 1024.0
 
 
@@ -80,54 +82,9 @@ def _current_rss_mb() -> float:
     return _ru_maxrss_mb()
 
 
-def _measure_call(action: Callable[[], object]) -> tuple[float, dict[str, float]]:
-    """Measure one call with Python tracemalloc and native RSS instrumentation.
-
-    ``tracemalloc`` observes Python allocations only, while the ``ripser``
-    backend performs native allocations outside Python's allocator. Both
-    measurements are always recorded (there is no fallback that discards RSS
-    when the Python-traced peak is positive).
-    """
-    rss_before = max(_current_rss_mb(), 1e-6)
-    vmhwm_before = max(_proc_status_mb("VmHWM") or 1e-6, 1e-6)
-    ru_before = max(_ru_maxrss_mb(), 1e-6)
-
-    tracemalloc.start()
-    try:
-        start = time.perf_counter()
-        action()
-        elapsed = time.perf_counter() - start
-        _, traced_peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
-
-    rss_after = max(_current_rss_mb(), 1e-6)
-    vmhwm_after = max(_proc_status_mb("VmHWM") or 1e-6, 1e-6)
-    ru_after = max(_ru_maxrss_mb(), 1e-6)
-    python_peak_mb = max(float(traced_peak) / _MB, 1e-6)
-    native_peak_mb = max(
-        vmhwm_before,
-        vmhwm_after,
-        ru_before,
-        ru_after,
-        rss_before,
-        rss_after,
-    )
-    rss_delta = rss_after - rss_before
-    legacy_memory_mb = max(python_peak_mb, max(rss_delta, 0.0), 1e-6)
-    memory = {
-        "python_tracemalloc_peak_mb": round(python_peak_mb, 6),
-        "rss_before_mb": round(rss_before, 6),
-        "rss_after_mb": round(rss_after, 6),
-        "rss_delta_mb": round(rss_delta, 6),
-        "vmhwm_before_mb": round(vmhwm_before, 6),
-        "vmhwm_after_mb": round(vmhwm_after, 6),
-        "ru_maxrss_before_mb": round(ru_before, 6),
-        "ru_maxrss_after_mb": round(ru_after, 6),
-        "native_peak_rss_mb": round(max(native_peak_mb, 1e-6), 6),
-        "legacy_memory_mb": round(legacy_memory_mb, 6),
-    }
-    return _positive_seconds(elapsed), memory
+def _benchmark_series() -> np.ndarray:
+    rng = np.random.default_rng(20261224)
+    return rng.standard_normal(WINDOW + WINDOW_REPLICATES - 1) * 0.01
 
 
 def _window_points(values: np.ndarray, offset: int, dim: int) -> np.ndarray:
@@ -135,9 +92,86 @@ def _window_points(values: np.ndarray, offset: int, dim: int) -> np.ndarray:
     return takens_embedding(window, dim, TAU).points
 
 
+def _run_memory_probe(dim: int, maxdim: int) -> dict[str, object]:
+    """Run one isolated memory probe after imports and synthetic setup."""
+    series = _benchmark_series()
+    points = _window_points(series, 0, dim)
+
+    rss_before = round(max(_current_rss_mb(), 1e-6), 6)
+    vmhwm_before = round(max(_proc_status_mb("VmHWM") or rss_before, 1e-6), 6)
+    ru_before = round(max(_ru_maxrss_mb(), 1e-6), 6)
+
+    tracemalloc.start()
+    try:
+        start = time.perf_counter()
+        compute_persistence(points, maxdim=maxdim)
+        elapsed = time.perf_counter() - start
+        _, traced_peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    rss_after = round(max(_current_rss_mb(), 1e-6), 6)
+    vmhwm_after = round(max(_proc_status_mb("VmHWM") or rss_after, 1e-6), 6)
+    ru_after = round(max(_ru_maxrss_mb(), 1e-6), 6)
+    python_peak_mb = round(max(float(traced_peak) / _MB, 1e-6), 6)
+    rss_delta = round(rss_after - rss_before, 6)
+    native_peak_delta = round(max(0.0, vmhwm_after - vmhwm_before), 6)
+    native_peak = round(max(vmhwm_after, rss_after, rss_before, 1e-6), 6)
+    legacy_memory_mb = round(max(python_peak_mb, native_peak_delta, 1e-6), 6)
+    memory = {
+        "measurement_method": MEMORY_MEASUREMENT_METHOD,
+        "python_tracemalloc_peak_mb": python_peak_mb,
+        "baseline_rss_mb": rss_before,
+        "after_rss_mb": rss_after,
+        "rss_before_mb": rss_before,
+        "rss_after_mb": rss_after,
+        "rss_delta_mb": rss_delta,
+        "vmhwm_before_mb": vmhwm_before,
+        "vmhwm_after_mb": vmhwm_after,
+        "native_peak_delta_mb": native_peak_delta,
+        "ru_maxrss_before_mb": ru_before,
+        "ru_maxrss_after_mb": ru_after,
+        "native_peak_rss_mb": native_peak,
+        "legacy_memory_mb": legacy_memory_mb,
+    }
+    return {"elapsed_seconds": _positive_seconds(elapsed), "memory": memory}
+
+
+def _measure_call_isolated(dim: int, maxdim: int) -> tuple[float, dict[str, object]]:
+    """Measure one call in a fresh Python subprocess.
+
+    Each probe starts with a clean process high-water mark after imports and
+    synthetic setup, so ``native_peak_delta_mb`` reflects only the persistence
+    call above that child's baseline rather than inherited parent VmHWM.
+    """
+    command = [
+        sys.executable,
+        str(Path(__file__).resolve()),
+        "--memory-probe",
+        "--probe-dim",
+        str(dim),
+        "--probe-maxdim",
+        str(maxdim),
+    ]
+    completed = subprocess.run(
+        command,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=MEMORY_PROBE_TIMEOUT_SECONDS,
+    )
+    lines = [line for line in completed.stdout.splitlines() if line.strip()]
+    if not lines:
+        raise RuntimeError("isolated memory probe produced no JSON output")
+    payload = json.loads(lines[-1])
+    memory = payload["memory"]
+    if memory.get("measurement_method") != MEMORY_MEASUREMENT_METHOD:
+        raise RuntimeError("isolated memory probe returned an unexpected method")
+    return _positive_seconds(float(payload["elapsed_seconds"])), dict(memory)
+
+
 def _benchmark_windows() -> tuple[dict[str, object], object]:
-    rng = np.random.default_rng(20261224)
-    series = rng.standard_normal(WINDOW + WINDOW_REPLICATES - 1) * 0.01
+    series = _benchmark_series()
     benchmarks: dict[str, object] = {}
     representative_diagram = None
     for dim in (3, 5):
@@ -163,12 +197,8 @@ def _benchmark_windows() -> tuple[dict[str, object], object]:
                 # Ensure the H0 result is exercised even when only H1 is kept.
                 assert diagrams_h0[0].n_features >= 1
 
-        _, h0_memory = _measure_call(
-            lambda dim=dim: compute_persistence(_window_points(series, 0, dim), maxdim=0)
-        )
-        _, full_memory = _measure_call(
-            lambda dim=dim: compute_persistence(_window_points(series, 0, dim), maxdim=1)
-        )
+        _, h0_memory = _measure_call_isolated(dim, 0)
+        _, full_memory = _measure_call_isolated(dim, 1)
         h0_direct = {
             **_summary_seconds(h0_times),
             "timing_basis": "direct_maxdim_0",
@@ -256,7 +286,16 @@ def main() -> None:
         default="reports/phase1_benchmark.json",
         help="Output JSON path relative to the project root.",
     )
+    parser.add_argument("--memory-probe", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--probe-dim", type=int, choices=(3, 5), default=3, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--probe-maxdim", type=int, choices=(0, 1), default=0, help=argparse.SUPPRESS
+    )
     args = parser.parse_args()
+
+    if args.memory_probe:
+        print(json.dumps(_run_memory_probe(args.probe_dim, args.probe_maxdim), allow_nan=False))
+        return
 
     total_start = time.perf_counter()
 

@@ -359,6 +359,67 @@ def test_benchmark_separates_direct_derived_timings_and_python_native_memory() -
             assert np.isfinite(float(stats["memory_mb"]))
 
 
+def _parent_vmhwm_mb() -> float:
+    for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
+        if line.startswith("VmHWM:"):
+            return float(line.split()[1]) / 1024.0
+    raise AssertionError("VmHWM is unavailable")
+
+
+def test_benchmark_memory_uses_isolated_subprocess_vmhwm() -> None:
+    """Given the regenerated benchmark artifact and the parent test process memory.
+    When each per-call memory block is inspected.
+    Then every measurement declares the isolated-subprocess VmHWM method, its
+    native peak delta equals max(0, vmhwm_after - vmhwm_before), its baseline is
+    a fresh child baseline rather than the parent global high-water mark, and
+    memory_mb follows max(python_tracemalloc_peak_mb, native_peak_delta_mb).
+    """
+    payload = _strict_json_loads(BENCHMARK_PATH.read_text(encoding="utf-8"))
+    assert isinstance(payload, dict)
+    parent_hwm = _parent_vmhwm_mb()
+    window_benchmarks = payload["window_benchmarks"]
+    assert isinstance(window_benchmarks, dict)
+    for dimension in ("d3", "d5"):
+        entry = window_benchmarks[dimension]
+        for scope, homology_key in (("maxdim_0", "0"), ("maxdim_1", "1")):
+            measurement = entry["memory"][scope]
+            assert isinstance(measurement, dict)
+            assert measurement["measurement_method"] == "isolated_subprocess_vmhwm"
+            assert "baseline_rss_mb" in measurement
+            assert "after_rss_mb" in measurement
+            assert "native_peak_delta_mb" in measurement
+            assert float(measurement["baseline_rss_mb"]) == pytest.approx(
+                float(measurement["rss_before_mb"]), abs=1e-6
+            )
+            assert float(measurement["after_rss_mb"]) == pytest.approx(
+                float(measurement["rss_after_mb"]), abs=1e-6
+            )
+            expected_delta = max(
+                0.0,
+                float(measurement["vmhwm_after_mb"]) - float(measurement["vmhwm_before_mb"]),
+            )
+            assert float(measurement["native_peak_delta_mb"]) == pytest.approx(
+                expected_delta, abs=1e-5
+            )
+            assert float(measurement["native_peak_rss_mb"]) == pytest.approx(
+                max(
+                    float(measurement["vmhwm_after_mb"]),
+                    float(measurement["rss_before_mb"]),
+                    float(measurement["rss_after_mb"]),
+                ),
+                abs=1e-6,
+            )
+            assert float(measurement["baseline_rss_mb"]) < parent_hwm
+            assert float(measurement["vmhwm_before_mb"]) < parent_hwm
+            stats = entry["homology"][homology_key]
+            expected_memory_mb = max(
+                float(measurement["python_tracemalloc_peak_mb"]),
+                float(measurement["native_peak_delta_mb"]),
+                1e-6,
+            )
+            assert float(stats["memory_mb"]) == pytest.approx(expected_memory_mb, abs=1e-5)
+
+
 def test_committed_lab_artifact_records_calibration_and_per_seed_diagnostics() -> None:
     """Given the regenerated committed reports/phase1_lab.json artifact.
     When scenario diagnostics and control per-seed records are inspected.

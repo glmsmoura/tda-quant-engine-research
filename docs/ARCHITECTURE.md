@@ -800,18 +800,32 @@ oracles, missing-data/eligibility tests and input/config validation tests.
     `homology["1"]["median_seconds"]`/`p95_seconds` retain the derived
     incremental H1 values, while `homology["1"]["direct_maxdim_1"]` and the
     per-dimension `timings` block expose the direct H0+H1 summary explicitly.
-  - **Memory methodology:** Python heap memory is measured with `tracemalloc`
-    (`python_tracemalloc_peak_mb`, positive even for the small Python-side
-    peak) and native/process memory is always measured separately as RSS
-    before/after (`rss_before_mb`, `rss_after_mb`, `rss_delta_mb`), Linux
-    `VmHWM` high-water values before/after, `ru_maxrss` before/after and
-    `native_peak_rss_mb`; RSS is never skipped when `tracemalloc` is positive.
-    Legacy `memory_mb` remains a positive compatibility scalar (maximum of the
-    Python-traced peak and positive RSS delta), while the authoritative
-    per-call Python and native/RSS values are recorded in the `memory` block
-    for both `maxdim=0` and `maxdim=1`. Wall-clock times are recorded per
-    benchmark section in `section_wall_seconds` (`h2_cases`, `h2_oracles`,
-    `window_benchmarks`, `feature_battery`, `persistence_image`, `total`).
+  - **Memory methodology:** each of the four representative calls
+    (`d3`/`d5` × `maxdim=0`/`maxdim=1`) runs in a fresh Python subprocess via
+    the script's internal `--memory-probe` mode
+    (`measurement_method = "isolated_subprocess_vmhwm"`). The child imports the
+    libraries and generates the synthetic setup first, then reads baseline
+    RSS/VmHWM, executes one `compute_persistence` call, and returns final
+    RSS/VmHWM plus Python `tracemalloc` peak and `ru_maxrss` as JSON. This
+    avoids inheriting the parent process's high-water mark: "baseline" values
+    are fresh child values (`baseline_rss_mb`/`after_rss_mb`, mirrored by
+    `rss_before_mb`/`rss_after_mb` and `rss_delta_mb`), and
+    `native_peak_delta_mb = max(0, vmhwm_after_mb - vmhwm_before_mb)` is the
+    additional native resident peak of that call above baseline.
+    `native_peak_rss_mb` is the child's post-call `VmHWM`/RSS high-water value
+    and `ru_maxrss_before_mb`/`ru_maxrss_after_mb` remain informational.
+    Python heap memory is measured separately with `tracemalloc`
+    (`python_tracemalloc_peak_mb`). The isolated-subprocess RSS delta measures
+    additional resident memory, not total bytes allocated inside native code;
+    a zero delta can be legitimate when allocator pages are reused.
+    Legacy `memory_mb` is redefined explicitly as a positive compatibility
+    scalar equal to `max(python_tracemalloc_peak_mb, native_peak_delta_mb)`
+    (floored at `1e-6`), while the authoritative per-call values are recorded
+    in the `memory` block for both `maxdim=0` and `maxdim=1`. The 100 timing
+    samples per dimension remain in the parent process and are unaffected by
+    probe startup. Wall-clock times are recorded per benchmark section in
+    `section_wall_seconds` (`h2_cases`, `h2_oracles`, `window_benchmarks`,
+    `feature_battery`, `persistence_image`, `total`).
 
 ## 12. What is not implemented yet
 
