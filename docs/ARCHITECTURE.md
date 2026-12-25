@@ -729,10 +729,14 @@ oracles, missing-data/eligibility tests and input/config validation tests.
   same test folds/mask, reports `delta_pr_auc`, `delta_roc_auc` and fold sign
   counts. `shuffled_kfold_evaluate` is isolated as the leaky-split negative
   control (demonstrably high ROC-AUC/AP on a constructed block-leaky dataset
-  while purged walk-forward stays low). `lead_times` returns earliest
-  qualifying alarm leads per event block and `NaN` for misses;
-  `permute_labels_in_blocks` deterministically permutes whole blocks without
-  mutating inputs.
+  while purged walk-forward stays low). The frozen helper signatures are
+  `lead_times(signal, event_mask, *, threshold: float, max_lead: int = 252)`
+  (threshold is required keyword-only; the synthetic lab P1 lead check passes
+  `threshold=0.5` and `max_lead=60` explicitly) and
+  `permute_labels_in_blocks(labels, *, block_length: int = 20, seed: int = 0)`.
+  `lead_times` returns earliest qualifying alarm leads per event block and
+  `NaN` for misses; `permute_labels_in_blocks` deterministically permutes whole
+  blocks without mutating inputs.
 - **Calibration lab (`evaluation/lab.py`).** `build_scenario_simulation`
   deterministically maps `SCENARIO_NAMES = ("N0", "N1", "P1", "P2")` to
   `iid_market` (N0), `garch_t_market` (N1), `topology_planted_market` (P1)
@@ -746,11 +750,35 @@ oracles, missing-data/eligibility tests and input/config validation tests.
   least 50 seeds (with reduced quick counts), moving-block bootstrap
   (block 60, 5000 replicates, seed 20261219), and negative controls
   (`shuffled_kfold`, `label_permutation`, and `phase_randomized`/`iaaft`/
-  `moving_block_bootstrap` surrogate checks). `scripts/run_phase1_lab.py`
-  writes strict JSON to `reports/phase1_lab.json` with `protocol_version`,
-  `master_seed`, `config`, `thresholds`, per-scenario
-  `n_seeds`/`metrics`/`pass`/`failures`, `controls`, `all_passed` and
-  `runtime_seconds`.
+  `moving_block_bootstrap` surrogate checks).
+  - **Splitter exception:** the frozen market protocol default of
+    `WalkForwardSplit`/`evaluate_walk_forward` remains
+    `train_years=5, test_months=6, embargo_days=20, horizon_days=20,
+    min_train_days=252, expanding=True` (`purge_days=40`). The N=720 synthetic
+    lab cannot support a five-year training window, so it uses the named
+    short-series `LAB_SPLITTER_CONFIG` (`train_years=1, test_months=3,
+    embargo_days=5, horizon_days=20, min_train_days=100, expanding=True`,
+    `purge_days=25 > horizon_days=20`) through `_lab_splitter()`. The report
+    records the exact effective values in `config["splitter"]` together with a
+    note identifying the exception and confirming the frozen market default is
+    unchanged.
+  - **Artifact diagnostics:** each scenario records `per_seed` aligned with
+    `seeds`, including the existing PR/ROC, bootstrap CI, event-rate, lead,
+    row/fold and failure fields plus baseline and augmented pooled OOS
+    diagnostics (`brier_score`, `log_loss`, `calibration_intercept`,
+    `calibration_slope`, `lift_top_decile` at 0.10, `lift_top_5pct` at 0.05,
+    `recall_at_fpr_10pct` at 0.10 and `confusion` counts/rates at threshold
+    0.5). `metrics` aggregates those diagnostics with explicit
+    `mean_baseline_*`/`mean_augmented_*` and
+    `mean_*_confusion_*` names. The label-permutation control records
+    `per_seed` PR-AUC/ROC-AUC/failure and each surrogate method records
+    `per_seed` delta PR-AUC, baseline PR-AUC, topology-regime correlation and
+    failure. Non-finite diagnostics are serialized as `null`; thresholds and
+    `all_passed` logic are unchanged. `scripts/run_phase1_lab.py` writes strict
+    JSON to `reports/phase1_lab.json` with `protocol_version`, `master_seed`,
+    `config`, `thresholds`, per-scenario
+    `n_seeds`/`seeds`/`metrics`/`pass`/`failures`/`per_seed`, `controls`,
+    `all_passed` and `runtime_seconds`.
 - **Benchmark extension (`scripts/benchmark_topology.py`).**
   `reports/phase1_benchmark.json` preserves the legacy H2 decision/oracle,
   cutoff, four case timings and Python/ripser/persim environment fields, and
@@ -762,6 +790,28 @@ oracles, missing-data/eligibility tests and input/config validation tests.
   (`platform`, `processor`, `cpu_count`) and `package_versions` (`python`,
   `numpy`, `pandas`, `scipy`, `scikit-learn`, `ripser`, `persim`). All
   windows use synthetic data only.
+  - **Timing methodology:** each window records direct H0 time
+    (`compute_persistence(..., maxdim=0)`, `derived=false`,
+    `timing_basis="direct_maxdim_0"`), direct H0+H1 time (`maxdim=1`,
+    `derived=false`, `timing_basis="direct_maxdim_1"`) and the incremental H1
+    time derived by subtracting the paired H0 call from the paired H0+H1 call
+    (`derived=true`,
+    `timing_basis="derived_incremental_h1_from_maxdim1_minus_maxdim0"`). Legacy
+    `homology["1"]["median_seconds"]`/`p95_seconds` retain the derived
+    incremental H1 values, while `homology["1"]["direct_maxdim_1"]` and the
+    per-dimension `timings` block expose the direct H0+H1 summary explicitly.
+  - **Memory methodology:** Python heap memory is measured with `tracemalloc`
+    (`python_tracemalloc_peak_mb`, positive even for the small Python-side
+    peak) and native/process memory is always measured separately as RSS
+    before/after (`rss_before_mb`, `rss_after_mb`, `rss_delta_mb`), Linux
+    `VmHWM` high-water values before/after, `ru_maxrss` before/after and
+    `native_peak_rss_mb`; RSS is never skipped when `tracemalloc` is positive.
+    Legacy `memory_mb` remains a positive compatibility scalar (maximum of the
+    Python-traced peak and positive RSS delta), while the authoritative
+    per-call Python and native/RSS values are recorded in the `memory` block
+    for both `maxdim=0` and `maxdim=1`. Wall-clock times are recorded per
+    benchmark section in `section_wall_seconds` (`h2_cases`, `h2_oracles`,
+    `window_benchmarks`, `feature_battery`, `persistence_image`, `total`).
 
 ## 12. What is not implemented yet
 

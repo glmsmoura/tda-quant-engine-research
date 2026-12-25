@@ -532,6 +532,16 @@ extrapolations, the <=15-minute primary budget, feature-battery and
 persistence-image costs, machine/package provenance and deferred GARCH(1,1)
 status. P1.8 remains for the consolidated report and role sign-off.
 
+The N=720 synthetic lab series cannot support the frozen market protocol's
+five-year training window, so the lab uses the named short-series splitter
+exception (`train_years=1, test_months=3, embargo_days=5, horizon_days=20,
+min_train_days=100, expanding=True`, `purge_days=25`) and records every
+effective parameter plus an explanatory note in `reports/phase1_lab.json`
+under `config["splitter"]`. This is a synthetic lab exception only: the
+frozen primary/market evaluation default `5y/6m/20/252` (and purge gap 40
+trading days) remains unchanged in `WalkForwardSplit` and
+`evaluate_walk_forward`.
+
 Tasks:
 
 1. `evaluation/metrics.py`:

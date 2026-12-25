@@ -34,7 +34,7 @@ for the current test count.
 | P1.4 — Takens embedding and diagnostics | Complete | Causal univariate/multivariate Takens embeddings with exact end-index/timestamp alignment; deterministic AMI delay selection and FNN dimension selection; lazy causal sliding windows with private slice copies; periodic, white-noise, Lorenz and Rossler diagnostic oracles plus truncation/future-poisoning and selection-isolation tests; Cao E1/E2 deliberately omitted and documented. |
 | P1.5 — topological feature contract | Complete | Causal topological extractor with frozen primary `h1_landscape_l2_norm(_z)` / `h1_wasserstein2_prev(_z)` block, secondary battery, diagnostic masks, exploratory persistence-image summaries, strictly H0/H1 homology-dimension contract, trailing robust daily trading-day z normalization with IQR=0 fallback (independent of stride), exact derivative/degenerate/stride-5/10-causality/determinism oracles, and versioned `1.1.0` schema exported to `reports/phase1_feature_schema.json` (including `ANALYSIS_PLAN` derivative aliases). |
 | P1.6 — baseline and CSD contract | Complete | `features/baseline.py` implements the frozen seven-column contract (`rv20`, `rv60`, `vix_log`, `corr_mean_60`, `corr_eig1_60`, `csd_ar1_60`, `csd_var_60`) with exact RV/CSD oracles (`ddof=1`, `sqrt(252)`), causal VIX forward fill with configurable limit and no backfill, trailing 60-session pairwise-complete correlations with eligibility/minimum-overlap/constant-ticker rules, deterministic `eigvalsh` leading eigenvalue, aligned bool row mask, input/config validation, non-mutation/determinism, truncation/future-poisoning causality for all seven features, and realistic 583×120 runtime budget test; GARCH(1,1) explicitly deferred as a secondary baseline (gate decision, no new dependency or GARCH column). |
-| P1.7 — calibration, controls, benchmark | Complete | `evaluation/metrics.py` implements average precision (group-tie exact), ROC-AUC, Brier, log loss, unpenalized logit calibration with NaN fallback, lift, recall at FPR and threshold confusion metrics with explicit empty/single-class NaN handling; `evaluation/bootstrap.py` implements non-circular moving-block bootstrap CIs and paired metric differences (block 60, seed 20261219, non-finite replicate exclusion/counting); `evaluation/controls.py` implements deterministic scaled logistic/tree models, purged walk-forward evaluation, shared-fold feature-set comparison with fold sign counts, isolated shuffled-k-fold leakage control, event-block lead times and block label permutation; `evaluation/lab.py` and `scripts/run_phase1_lab.py` implement deterministic N0/N1/P1/P2 features/calibration with `reports/phase1_lab.json` (100/100/50/50 seeds, 5000 bootstrap replicates, shuffled-k-fold, label permutation and phase-randomized/IAAFT/moving-block surrogates); `scripts/benchmark_topology.py` extends `reports/phase1_benchmark.json` with W=100 d3/d5 H0/H1 median/p95/memory, stride 1/5/10 6000-window extrapolations, 900 s budget, feature-battery/persistence-image timings, deferred GARCH status and machine/package metadata. |
+| P1.7 — calibration, controls, benchmark | Complete | `evaluation/metrics.py` implements average precision (group-tie exact), ROC-AUC, Brier, log loss, unpenalized logit calibration with NaN fallback, lift, recall at FPR and threshold confusion metrics with explicit empty/single-class NaN handling; `evaluation/bootstrap.py` implements non-circular moving-block bootstrap CIs and paired metric differences (block 60, seed 20261219, non-finite replicate exclusion/counting); `evaluation/controls.py` implements deterministic scaled logistic/tree models, purged walk-forward evaluation, shared-fold feature-set comparison with fold sign counts, isolated shuffled-k-fold leakage control, event-block lead times and block label permutation; `evaluation/lab.py` and `scripts/run_phase1_lab.py` implement deterministic N0/N1/P1/P2 features/calibration with `reports/phase1_lab.json` (100/100/50/50 seeds, 5000 bootstrap replicates, shuffled-k-fold, label permutation and phase-randomized/IAAFT/moving-block surrogates); `scripts/benchmark_topology.py` extends `reports/phase1_benchmark.json` with W=100 d3/d5 H0/H1 median/p95/memory, stride 1/5/10 6000-window extrapolations, 900 s budget, feature-battery/persistence-image timings, deferred GARCH status and machine/package metadata. P1.7 audit follow-up restored the frozen helper defaults (`lead_times` requires `threshold` and defaults `max_lead=252`; block permutation defaults `block_length=20, seed=0`), records the named short-series synthetic lab splitter exception in `config["splitter"]` while leaving the frozen 5y/6m/20/252 market default unchanged, adds baseline/augmented calibration and confusion diagnostics plus aligned `per_seed` scenario/control records to `reports/phase1_lab.json`, and separates direct H0/H0+H1 timings from explicitly derived incremental H1 plus Python `tracemalloc` and always-recorded native RSS/VmHWM/ru_maxrss memory and per-section wall times in `reports/phase1_benchmark.json`. |
 | P1.8 — reports and review | Pending | `reports/phase1_synthetic.md` and three-role sign-off remain open. |
 | G1 — repository/dependency hygiene | Passed locally | Python >= 3.15, pinned requirements, mypy/ruff/pytest green, manifest check OK. First GitHub Actions run pending initial remote push. |
 | G3 — embedding diagnostics | Passed locally | AMI/FNN/Takens/window oracles, alignment and selection-isolation tests green; Cao E1/E2 omitted as optional. |
@@ -108,9 +108,9 @@ From `reports/phase1_benchmark.json` (produced by
 - `h2_decision`: `secondary_only`
 - `h2_oracles_passed`: `true` (sphere n=64 and torus 12×12 H2 oracles pass)
 - `budget_seconds_per_case`: 5.0
-- Timings (seconds): `sphere_n64_maxdim1` 0.004307,
-  `sphere_n64_maxdim2` 0.013097, `torus_12x12_maxdim1` 0.010958,
-  `torus_12x12_maxdim2` 0.164465
+- Timings (seconds): `sphere_n64_maxdim1` 0.004326,
+  `sphere_n64_maxdim2` 0.013012, `torus_12x12_maxdim1` 0.010156,
+  `torus_12x12_maxdim2` 0.159506
 - Recorded environment: Python 3.15.3, ripser 0.7.1, persim 0.4.3
 
 H2 is therefore supported by the backend and oracles but stays out of the
@@ -121,11 +121,33 @@ timings for W=100 at `d=3` and `d=5`, `tau=1`, H0/H1 (`n_windows=100`,
 median/p95/memory), 6,000-daily-window stride extrapolations, the 900-second
 primary extraction budget check, feature-battery and persistence-image
 timings, `garch_status: "deferred"` (no GARCH fit timing), machine details and
-pinned package versions. The committed `reports/phase1_lab.json` records the
-N0/N1/P1/P2 calibration scenarios, thresholds, seed counts, failures and
-shuffled-k-fold/label-permutation/surrogate negative controls; P1.8 turns
-these results into the consolidated narrative report and role sign-off.
-The committed full lab run (`all_passed=true`, 350.8 seconds) reports N0
+pinned package versions. Direct H0 (`maxdim=0`) and direct H0+H1 (`maxdim=1`)
+times are recorded separately (`timings.direct_maxdim_0`,
+`timings.direct_maxdim_1`); incremental H1 is derived from the paired
+subtraction and explicitly marked `derived=true` with a derived timing basis,
+while legacy `homology["1"]` median/p95 retain the derived incremental values
+and expose the direct H0+H1 summary under `direct_maxdim_1`. Python memory is
+measured with `tracemalloc`, and native RSS (`VmRSS` before/after, `VmHWM`
+before/after, `ru_maxrss` before/after and `native_peak_rss_mb`) is always
+recorded separately without skipping RSS when the Python peak is positive;
+legacy `memory_mb` remains a positive compatibility scalar, with the
+authoritative per-call values in the `memory` block. `section_wall_seconds`
+records wall time for H2 cases, H2 oracles, window benchmarks, feature
+battery, persistence image and total.
+The committed `reports/phase1_lab.json` records the N0/N1/P1/P2 calibration
+scenarios, thresholds, seed counts, failures, baseline/augmented pooled OOS
+calibration and confusion diagnostics and aligned `per_seed` records, plus
+shuffled-k-fold/label-permutation/surrogate negative controls with per-seed
+label-permutation and surrogate entries; P1.8 turns these results into the
+consolidated narrative report and role sign-off. The synthetic lab splitter
+exception (`train_years=1, test_months=3, embargo_days=5, horizon_days=20,
+min_train_days=100, expanding=true`, `purge_days=25`) is reported explicitly
+under `config["splitter"]` with a short-series note because N=720 cannot
+support the frozen 5-year training protocol, which remains the default in
+`WalkForwardSplit` and `evaluate_walk_forward`. Non-finite calibration/lift
+diagnostics serialize as `null`.
+The committed full lab run (`all_passed=true`, 325.3 seconds; shell wall
+326.6 seconds) reports N0
 (100 seeds) mean `Delta_PR_AUC` 0.0004 and false-positive rate 0.05, N1 (100
 seeds) mean `Delta_PR_AUC` 0.0008 and false-positive rate 0.01, P1 (50 seeds)
 power 0.90 with mean `Delta_PR_AUC` 0.410 and mean lead time 32.69 trading
@@ -133,7 +155,12 @@ days, and P2 (50 seeds) mean baseline PR-AUC 0.149 over event rate 0.113 with
 mean `Delta_PR_AUC` -0.003 and attribution sanity true. Negative controls pass:
 shuffled k-fold leaky ROC-AUC 1.000 versus purged 0.504, block label
 permutation mean PR-AUC 0.127 / ROC-AUC 0.466, and phase-randomized/IAAFT/
-moving-block surrogates all remove incremental TDA power.
+moving-block surrogates all remove incremental TDA power. The added pooled OOS
+calibration diagnostics preserve those decisions: in P1 the augmented model
+has lower mean Brier/log-loss (0.093/0.341 versus baseline 0.179/0.618),
+positive calibration slope (0.666 versus 0.235), lift top decile 4.84 versus
+0.89 and recall at FPR 10% 0.681 versus 0.099, while N0/N1 slopes remain near
+zero/negative and all `per_seed` scenario/control records are retained.
 
 ## 5. Audit register R01–R36
 
