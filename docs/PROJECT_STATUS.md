@@ -1,11 +1,11 @@
 # Project Status Snapshot
 
-Snapshot date: 2026-12-24
+Snapshot date: 2026-12-25
 Code baseline: commit `a8f5f4d` (`fix: warn on stale OHLCV output and trim fetch pacing`),
-plus follow-up P1.1, P1.3, P1.4, P1.5 and P1.6 completion and Python 3.15 stack refresh
+plus follow-up P1.1, P1.3, P1.4, P1.5, P1.6 and P1.7 completion and Python 3.15 stack refresh
 Protocol version: `1.0.1`
-Phases: Phase 0 complete; Phase 1 active (P1.0–P1.6 complete,
-P1.7–P1.8 pending)
+Phases: Phase 0 complete; Phase 1 active (P1.0–P1.7 complete,
+P1.8 pending)
 Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TODO.md](../TODO.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [TESTING.md](TESTING.md), [DATA.md](DATA.md),
@@ -16,8 +16,8 @@ at the code baseline above. **No market TDA feature has been computed or
 interpreted**; Phase 2/3 remain blocked until all Phase 1 exit gates pass.
 Documentation and hygiene tests added after this code baseline (starting in
 commit `ff8d8eb`, with documentation-contract checks extended alongside later
-updates) and subsequent P1.1/P1.3/P1.4/P1.5/P1.6 modules and tests are not
-included in the test, formatted-file or mypy source-file counts below. The `ff8d8eb`
+updates) and subsequent P1.1/P1.3/P1.4/P1.5/P1.6/P1.7 modules and tests are
+not included in the test, formatted-file or mypy source-file counts below. The `ff8d8eb`
 docs baseline collected 211 tests, `ruff format --check .` reported 69 files
 and `mypy src` covered 27 source files; run `python -m pytest --collect-only -q`
 for the current test count.
@@ -34,8 +34,8 @@ for the current test count.
 | P1.4 — Takens embedding and diagnostics | Complete | Causal univariate/multivariate Takens embeddings with exact end-index/timestamp alignment; deterministic AMI delay selection and FNN dimension selection; lazy causal sliding windows with private slice copies; periodic, white-noise, Lorenz and Rossler diagnostic oracles plus truncation/future-poisoning and selection-isolation tests; Cao E1/E2 deliberately omitted and documented. |
 | P1.5 — topological feature contract | Complete | Causal topological extractor with frozen primary `h1_landscape_l2_norm(_z)` / `h1_wasserstein2_prev(_z)` block, secondary battery, diagnostic masks, exploratory persistence-image summaries, strictly H0/H1 homology-dimension contract, trailing robust daily trading-day z normalization with IQR=0 fallback (independent of stride), exact derivative/degenerate/stride-5/10-causality/determinism oracles, and versioned `1.1.0` schema exported to `reports/phase1_feature_schema.json` (including `ANALYSIS_PLAN` derivative aliases). |
 | P1.6 — baseline and CSD contract | Complete | `features/baseline.py` implements the frozen seven-column contract (`rv20`, `rv60`, `vix_log`, `corr_mean_60`, `corr_eig1_60`, `csd_ar1_60`, `csd_var_60`) with exact RV/CSD oracles (`ddof=1`, `sqrt(252)`), causal VIX forward fill with configurable limit and no backfill, trailing 60-session pairwise-complete correlations with eligibility/minimum-overlap/constant-ticker rules, deterministic `eigvalsh` leading eigenvalue, aligned bool row mask, input/config validation, non-mutation/determinism, truncation/future-poisoning causality for all seven features, and realistic 583×120 runtime budget test; GARCH(1,1) explicitly deferred as a secondary baseline (gate decision, no new dependency or GARCH column). |
-| P1.7 — calibration, controls, benchmark | Pending | Not implemented. |
-| P1.8 — reports and review | Pending | Not implemented. |
+| P1.7 — calibration, controls, benchmark | Complete | `evaluation/metrics.py` implements average precision (group-tie exact), ROC-AUC, Brier, log loss, unpenalized logit calibration with NaN fallback, lift, recall at FPR and threshold confusion metrics with explicit empty/single-class NaN handling; `evaluation/bootstrap.py` implements non-circular moving-block bootstrap CIs and paired metric differences (block 60, seed 20261219, non-finite replicate exclusion/counting); `evaluation/controls.py` implements deterministic scaled logistic/tree models, purged walk-forward evaluation, shared-fold feature-set comparison with fold sign counts, isolated shuffled-k-fold leakage control, event-block lead times and block label permutation; `evaluation/lab.py` and `scripts/run_phase1_lab.py` implement deterministic N0/N1/P1/P2 features/calibration with `reports/phase1_lab.json` (100/100/50/50 seeds, 5000 bootstrap replicates, shuffled-k-fold, label permutation and phase-randomized/IAAFT/moving-block surrogates); `scripts/benchmark_topology.py` extends `reports/phase1_benchmark.json` with W=100 d3/d5 H0/H1 median/p95/memory, stride 1/5/10 6000-window extrapolations, 900 s budget, feature-battery/persistence-image timings, deferred GARCH status and machine/package metadata. |
+| P1.8 — reports and review | Pending | `reports/phase1_synthetic.md` and three-role sign-off remain open. |
 | G1 — repository/dependency hygiene | Passed locally | Python >= 3.15, pinned requirements, mypy/ruff/pytest green, manifest check OK. First GitHub Actions run pending initial remote push. |
 | G3 — embedding diagnostics | Passed locally | AMI/FNN/Takens/window oracles, alignment and selection-isolation tests green; Cao E1/E2 omitted as optional. |
 | G2, G4–G8 — topology, contract, baselines, calibration, runtime, review | Pending | G8 is the three-role review and Phase 1 report sign-off. |
@@ -116,6 +116,25 @@ From `reports/phase1_benchmark.json` (produced by
 H2 is therefore supported by the backend and oracles but stays out of the
 primary feature block (secondary/exploratory only).
 
+The P1.7 benchmark extension in the same artifact adds synthetic per-window
+timings for W=100 at `d=3` and `d=5`, `tau=1`, H0/H1 (`n_windows=100`,
+median/p95/memory), 6,000-daily-window stride extrapolations, the 900-second
+primary extraction budget check, feature-battery and persistence-image
+timings, `garch_status: "deferred"` (no GARCH fit timing), machine details and
+pinned package versions. The committed `reports/phase1_lab.json` records the
+N0/N1/P1/P2 calibration scenarios, thresholds, seed counts, failures and
+shuffled-k-fold/label-permutation/surrogate negative controls; P1.8 turns
+these results into the consolidated narrative report and role sign-off.
+The committed full lab run (`all_passed=true`, 350.8 seconds) reports N0
+(100 seeds) mean `Delta_PR_AUC` 0.0004 and false-positive rate 0.05, N1 (100
+seeds) mean `Delta_PR_AUC` 0.0008 and false-positive rate 0.01, P1 (50 seeds)
+power 0.90 with mean `Delta_PR_AUC` 0.410 and mean lead time 32.69 trading
+days, and P2 (50 seeds) mean baseline PR-AUC 0.149 over event rate 0.113 with
+mean `Delta_PR_AUC` -0.003 and attribution sanity true. Negative controls pass:
+shuffled k-fold leaky ROC-AUC 1.000 versus purged 0.504, block label
+permutation mean PR-AUC 0.127 / ROC-AUC 0.466, and phase-randomized/IAAFT/
+moving-block surrogates all remove incremental TDA power.
+
 ## 5. Audit register R01–R36
 
 The risk audit was closed in commits `e6ada12` (R01–R30), `9dce4c2`
@@ -164,12 +183,12 @@ invariant test or structured hygiene check.
 
 ## 6. Known limitations and operational notes
 
-- **Phase 1 incomplete:** P1.0–P1.6 are complete, including the P1.1
+- **Phase 1 incomplete:** P1.0–P1.7 are complete, including the P1.1
   synthetic generators/surrogates, P1.3 vectorization/distance utilities,
-  P1.4 embeddings/diagnostics/windows, the P1.5 topological feature contract
-  and the P1.6 baseline/CSD contract, but the P1.7 calibration lab has not
-  been run; P1.7 and P1.8 (calibration/controls/benchmark and Phase 1 report)
-  are not implemented yet.
+  P1.4 embeddings/diagnostics/windows, the P1.5 topological feature contract,
+  the P1.6 baseline/CSD contract and the P1.7 evaluation utilities,
+  calibration lab and extended benchmark; only P1.8 (consolidated Phase 1
+  report and final three-role review/sign-off) remains.
 - **GARCH(1,1) is a deferred secondary baseline:** the P1.6 gate decision is to
   defer GARCH(1,1), add no `arch` or other dependency, and emit no GARCH
   column or feature; the frozen primary baseline remains the seven P1.6
@@ -183,8 +202,8 @@ invariant test or structured hygiene check.
   trading-day normalization, `stride > 1` runs an additional daily
   persistence/vectorization pass (`_daily_normalization_sources`) to build the
   daily normalization source series. The cost is intentional with no cache or
-  optimization in this phase; the P1.7 benchmark will measure strides 5 and
-  10.
+  optimization in this phase; the P1.7 benchmark extrapolates strides 5 and
+  10 in `reports/phase1_benchmark.json`.
 - **CI hosted run pending:** no `git remote` is configured, so GitHub Actions
   has not executed yet; all gates are verified locally with the same commands.
 - **H2 is secondary only:** benchmark supports H2 correctness but the primary
@@ -219,11 +238,15 @@ python scripts/make_data_manifest.py --check
 
 # Recompute the topology benchmark / H2 decision (writes report)
 python scripts/benchmark_topology.py
+
+# Run the synthetic calibration lab and controls (full or --quick; writes report)
+python scripts/run_phase1_lab.py
+python scripts/run_phase1_lab.py --quick --output /tmp/phase1_lab_quick.json
 ```
 
 ## 8. Next steps
 
-1. The topological (P1.5) and baseline/CSD (P1.6) contracts are frozen; run
-   calibration/controls/benchmark (P1.7) and Phase 1 report/review (P1.8).
+1. P1.7 calibration/controls/benchmark are complete; write the consolidated
+   Phase 1 report and complete the three-role review/sign-off (P1.8).
 2. Push to a GitHub remote to get the first hosted CI confirmation (G1 note)
    and close G2 and G4–G8 before any Phase 2 market TDA work.

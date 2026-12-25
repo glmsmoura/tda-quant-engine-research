@@ -1,8 +1,8 @@
 # Project Roadmap — TDA Quant Engine
 
-Last aligned: 2026-12-24
-Status: Phase 1 active — P1.0, P1.1, P1.2, P1.3, P1.4, P1.5 and P1.6 complete;
-G1 and G3 passed locally. P1.7–P1.8 pending. No market TDA result before G2–G8.
+Last aligned: 2026-12-25
+Status: Phase 1 active — P1.0, P1.1, P1.2, P1.3, P1.4, P1.5, P1.6 and P1.7 complete;
+G1 and G3 passed locally. P1.8 pending. No market TDA result before G2–G8.
 
 Project references:
 
@@ -143,13 +143,18 @@ not implemented; all required Takens/AMI/FNN/window oracles pass locally.
 
 ### P1.7 — Calibration, controls and benchmark
 
-- [ ] PR-AUC/ROC-AUC, calibration, lift and lead/lag metrics.
-- [ ] Moving-block bootstrap for pooled metric differences.
-- [ ] Shuffled-k-fold leakage control versus purged walk-forward.
-- [ ] N0/N1 null calibration and P1/P2 planted-signal power scenarios.
-- [ ] Full Phase 1 runtime/memory benchmark for features and vectorizations;
+- [x] PR-AUC/ROC-AUC, calibration, lift and lead/lag metrics in
+  `evaluation/metrics.py`.
+- [x] Moving-block bootstrap for pooled metric differences in
+  `evaluation/bootstrap.py`.
+- [x] Shuffled-k-fold leakage control versus purged walk-forward in
+  `evaluation/controls.py`.
+- [x] N0/N1 null calibration and P1/P2 planted-signal power scenarios with
+  committed `reports/phase1_lab.json` and `scripts/run_phase1_lab.py`.
+- [x] Full Phase 1 runtime/memory benchmark for features and vectorizations;
   the H2 backend decision is already recorded as `secondary_only` in
   `reports/phase1_benchmark.json` (see P1.2).
+- [x] Benchmark records `garch_status: "deferred"` and no GARCH fit timing.
 
 ### P1.8 — Reports and review
 

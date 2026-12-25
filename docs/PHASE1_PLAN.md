@@ -1,7 +1,7 @@
 # Phase 1 Plan — Topological Feature Engine and Synthetic Validation Lab
 
-Status: **in progress** (P1.0–P1.6 complete; G1 and G3 pass locally; see
-[PROJECT_STATUS.md](PROJECT_STATUS.md))
+Status: **in progress** (P1.0–P1.7 complete; P1.8 pending; G1 and G3 pass
+locally; see [PROJECT_STATUS.md](PROJECT_STATUS.md))
 Version: 1.0
 Date: 2026-12-19
 Pre-requisites: Phase 0 complete (data pipeline, labels, walk-forward splits,
@@ -521,6 +521,16 @@ Acceptance:
   benchmark budget recorded in `reports/phase1_benchmark.json`.
 
 ### P1.7 — Evaluation utilities, calibration lab, negative controls, benchmark
+
+Status: **complete** — `evaluation/metrics.py`, `evaluation/bootstrap.py`,
+`evaluation/controls.py`, `evaluation/lab.py` and
+`scripts/run_phase1_lab.py` implement metrics, moving-block bootstrap, purged
+walk-forward comparison, negative controls and the N0/N1/P1/P2 calibration lab
+with committed `reports/phase1_lab.json`; `scripts/benchmark_topology.py` and
+`reports/phase1_benchmark.json` record per-window d3/d5 timings, stride 1/5/10
+extrapolations, the <=15-minute primary budget, feature-battery and
+persistence-image costs, machine/package provenance and deferred GARCH(1,1)
+status. P1.8 remains for the consolidated report and role sign-off.
 
 Tasks:
 

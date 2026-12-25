@@ -9,9 +9,9 @@ is deliberately falsifiable and may be rejected.
 
 ## Current Status
 
-Status snapshot 2026-12-24 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1, P1.3, P1.4, P1.5 and P1.6 completion; protocol version `1.0.1`); full
-evidence in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+Status snapshot 2026-12-25 (code baseline commit `a8f5f4d`, plus follow-up
+P1.1, P1.3, P1.4, P1.5, P1.6 and P1.7 completion; protocol version `1.0.1`);
+full evidence in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 - **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels, walk-forward splits with purge/embargo, baseline
@@ -21,13 +21,16 @@ evidence in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
   (persistence backend and diagram contract), P1.3 (vectorizations and
   diagram distances), P1.4 (Takens embeddings, AMI/FNN diagnostics and
   causal windows), P1.5 (causal topological feature contract and frozen
-  schema `reports/phase1_feature_schema.json`) and P1.6 (causal baseline/CSD
+  schema `reports/phase1_feature_schema.json`), P1.6 (causal baseline/CSD
   feature contract in `features/baseline.py`, with GARCH(1,1) explicitly
-  deferred as a secondary baseline at the gate) are complete; P1.7–P1.8 are
-  pending. Gates G1 and G3 pass
-  locally with the first hosted GitHub Actions run pending remote push;
-  G2 and G4–G8 remain open. The H2 benchmark decision is `secondary_only`. No
-  market TDA result has been computed or interpreted.
+  deferred as a secondary baseline at the gate) and P1.7 (evaluation metrics,
+  moving-block bootstrap, purged walk-forward controls, N0/N1/P1/P2
+  calibration lab and extended benchmark, with `reports/phase1_lab.json` and
+  `reports/phase1_benchmark.json`) are complete; P1.8 is pending. Gates G1
+  and G3 pass locally with the first hosted GitHub Actions run pending remote
+  push; G2 and G4–G8 remain open pending the final review. The H2 benchmark
+  decision is `secondary_only`. No market TDA result has been computed or
+  interpreted.
 - **Phase 2/3 (later):** market feature generation, purged walk-forward
   evaluation, negative controls, episode lead/lag diagnostics and final report.
 
@@ -73,10 +76,12 @@ Project references:
   provides bottleneck distance in the P1.3 distance utilities; `giotto-tda`
   is not a project dependency.
 - **Data handling:** `pandas`, `numpy`, `pyarrow`
-- **Modeling/evaluation:** `scikit-learn` is pinned; baseline/CSD features are
-  implemented in P1.6 without an `arch` dependency (GARCH deferred), while
-  walk-forward and bootstrap evaluation utilities are pending P1.7 (not in the
-  current tree).
+- **Modeling/evaluation:** `scikit-learn` is pinned and implements the P1.7
+  evaluation utilities in `tda_engine/evaluation/` (metrics, moving-block
+  bootstrap, purged walk-forward controls, shuffled-k-fold and label/surrogate
+  negative controls, and the N0/N1/P1/P2 calibration lab); baseline/CSD
+  features are implemented in P1.6 without an `arch` dependency (GARCH
+  deferred).
 - **Testing:** `pytest`, `hypothesis`, `ruff`
 - **Visualization:** `matplotlib` for diagnostics only
 

@@ -1,9 +1,9 @@
 # Architecture and Contracts
 
-Status snapshot: 2026-12-24 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1, P1.3, P1.4, P1.5 and P1.6 completion). This document describes how the
-code currently in `src/tda_engine/` is structured, which invariants it enforces
-and which parts of the Phase 1 plan are not implemented yet. Related documents:
+Status snapshot: 2026-12-25 (code baseline commit `a8f5f4d`, plus follow-up
+P1.1, P1.3, P1.4, P1.5, P1.6 and P1.7 completion). This document describes how
+the code currently in `src/tda_engine/` is structured, which invariants it
+enforces and which parts of the Phase 1 plan are not implemented yet. Related documents:
 [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TESTING.md](TESTING.md), [PROJECT_STATUS.md](PROJECT_STATUS.md),
 [DATA.md](DATA.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
@@ -13,11 +13,12 @@ and which parts of the Phase 1 plan are not implemented yet. Related documents:
 
 The package implements the Phase 0 data foundation plus the Phase 1 synthetic
 laboratory, persistence backend, topology vectorization/distance utilities,
-causal embedding diagnostics, the frozen causal topological feature contract
-and the causal baseline/CSD feature contract (P1.0–P1.6 complete). There is
-**no** market TDA feature extraction or evaluation harness in the code yet;
-those belong to P1.7–P1.8 and must not be started on market data before the
-Phase 1 exit gates pass.
+causal embedding diagnostics, the frozen causal topological feature contract,
+the causal baseline/CSD feature contract and the evaluation/calibration
+utilities (P1.0–P1.7 complete). There is **no** market TDA feature extraction
+or market evaluation result in the code yet; market feature generation and
+evaluation belong to Phase 2/3 and must not start before the Phase 1 exit
+gates pass.
 
 Layers, from inputs to outputs:
 
@@ -78,6 +79,11 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `features/baseline.py` | Causal baseline/CSD feature builder (RV 20/60, VIX log, mean pairwise correlation, leading eigenvalue, CSD variance and lag-1 AR(1)). | `BASELINE_FEATURE_COLUMNS`, `BaselineFeatureConfig`, `BaselineFeatureBuilder`, `BaselineFeatureResult`, `build_baseline_features` |
 | `features/normalization.py` | Strictly causal trailing robust z-score with median/IQR and mean/std fallback. | `DEFAULT_LOOKBACK`, `trailing_robust_z` |
 | `features/topological.py` | Causal topological feature extractor, frozen tiered schema and JSON export. | `FEATURE_SCHEMA_VERSION`, `PRIMARY_FEATURE_COLUMNS`, `DIAGNOSTIC_COLUMNS`, `TopologicalFeatureConfig`, `TopologicalFeatureExtractor`, `TopologicalFeatureResult`, `extract_topological_features`, `feature_schema`, `export_feature_schema` |
+| `evaluation/__init__.py` | Public evaluation namespace exporting metrics, bootstrap, controls and lab APIs. | package re-exports |
+| `evaluation/metrics.py` | Binary probability/score metrics, calibration and threshold confusion metrics with explicit NaN edge handling. | `average_precision`, `roc_auc`, `brier_score`, `log_loss_score`, `calibration_slope_intercept`, `lift_at_top_fraction`, `recall_at_fpr`, `confusion_metrics`, `ConfusionMetrics` |
+| `evaluation/bootstrap.py` | Deterministic non-circular moving-block bootstrap indices, metric CIs and paired metric differences. | `BootstrapResult`, `iter_moving_block_indices`, `bootstrap_metric_ci`, `bootstrap_metric_difference` |
+| `evaluation/controls.py` | Purged walk-forward evaluation, model factory, feature-set comparison, shuffled k-fold leakage control and episode helpers. | `build_model`, `WalkForwardResult`, `evaluate_walk_forward`, `ComparisonResult`, `evaluate_feature_sets`, `shuffled_kfold_evaluate`, `lead_times`, `permute_labels_in_blocks` |
+| `evaluation/lab.py` | Deterministic N0/N1/P1/P2 synthetic calibration lab, negative controls and strict-JSON report. | `SCENARIO_NAMES`, `build_scenario_simulation`, `build_lab_features`, `run_lab` |
 | `synthetic/manifolds.py` | Deterministic point clouds with known topology. | `circle`, `regular_polygon`, `unit_square`, `two_circles`, `annulus`, `figure_eight`, `gaussian_clusters`, `torus`, `sphere`, `uniform_square`, `degenerate_cloud`, `noisy_circle` |
 | `synthetic/dynamics.py` | Deterministic time series and chaotic systems. | `periodic_series`, `white_noise`, `ar1_series`, `lorenz_attractor`, `rossler_attractor` |
 | `synthetic/market.py` | Seeded market-like returns, planted regimes/crash masks and shared Phase 0 forward-drawdown labels. | `MarketSimulation`, `iid_market`, `garch_t_market`, `volatility_planted_market`, `topology_planted_market` |
@@ -549,8 +555,11 @@ Registered in `pyproject.toml` under `[project.scripts]` and implemented in
 | `tda-make-manifest` | `--check` | Writes `data/manifest.json` or verifies it (exit 1 on drift). |
 
 Thin wrapper scripts in `scripts/` call these entry points without mutating
-`sys.path`; `scripts/benchmark_topology.py` runs the H2 benchmark and
-`scripts/benchmark_topology.py --output PATH` writes the JSON artifact.
+`sys.path`; `scripts/benchmark_topology.py` runs the H2/window/runtime
+benchmark and `scripts/benchmark_topology.py --output PATH` writes the JSON
+artifact, while `scripts/run_phase1_lab.py` runs the calibration lab
+(`--quick`, `--output PATH`) and exits nonzero unless all scenarios and
+controls pass.
 
 ## 9. Topological feature contract (P1.5)
 
@@ -589,7 +598,8 @@ additional daily persistence/vectorization pass over every full-window end
 position (`_daily_normalization_sources`) beyond emitted-row extraction. That
 cost is intentional to preserve the exact 252 trading-day causal
 normalization; no cache or optimization is applied in this phase, and the
-P1.7 benchmark will measure strides 5 and 10.
+P1.7 benchmark extrapolates strides 5 and 10 in
+`reports/phase1_benchmark.json`.
 
 Primary columns are exactly `h1_landscape_l2_norm`,
 `h1_landscape_l2_norm_z`, `h1_wasserstein2_prev` and
@@ -687,14 +697,81 @@ finishes within `budget_seconds_per_case` from
 future-poisoning causality tests, synthetic AR(1)/common-factor/independent
 oracles, missing-data/eligibility tests and input/config validation tests.
 
-## 11. What is not implemented yet
+## 11. Evaluation utilities, calibration lab and benchmark (P1.7)
 
-The following Phase 1 work packages remain open and have no modules in the
-current tree: evaluation/metrics, calibration harness and negative controls
-(P1.7; generator-level GARCH-t and moving-block bootstrap utilities exist in
-`synthetic/surrogates.py`), and Phase 1 reports/sign-off (P1.8). P1.4 Takens
-embeddings, AMI/FNN diagnostics and causal windows are implemented; Cao
-E1/E2 remains an optional omitted diagnostic. P1.5 implements the frozen
+- **Metrics (`evaluation/metrics.py`).** All metric inputs are 1D equal-length
+  arrays; labels are finite binary values, scores are finite, and probability
+  inputs must lie in `[0, 1]`. Empty or single-class inputs return `NaN`
+  scalars (a pair of `NaN`s for calibration intercept/slope), never a silent
+  zero. `average_precision` matches the `sklearn` average-precision tie
+  convention, `roc_auc`/`brier_score`/`log_loss_score` match `sklearn`,
+  calibration fits unpenalized logistic regression on
+  `logit(clip(p, eps, 1 - eps))` with `NaN` fallback on non-convergence or
+  perfect separation, and `confusion_metrics` returns exact `tp/fp/tn/fn`
+  counts with `precision`, `recall`, `fpr` and `accuracy` using `p >= threshold`
+  as positive and rejecting invalid or `NaN` thresholds.
+- **Moving-block bootstrap (`evaluation/bootstrap.py`).**
+  `iter_moving_block_indices(block_length=60, n_replicates=5000,
+  seed=20261219)` draws contiguous non-circular blocks of length `block_length`;
+  `bootstrap_metric_ci` and `bootstrap_metric_difference` use the same
+  resampled indices for paired series, compute `delta = metric(a) - metric(b)`,
+  take `alpha/2` and `1 - alpha/2` percentiles and exclude/count non-finite
+  replicate metrics (returning `NaN` point/CI when no valid replicate exists).
+  Seed determinism and parameter/length validation are tested.
+- **Controls (`evaluation/controls.py`).** `build_model("logistic")` returns a
+  fresh deterministic `StandardScaler` + `LogisticRegression` pipeline
+  (`alpha=1.0`; no deprecated `C`); `"tree"` returns a fresh deterministic
+  decision tree and unknown kinds raise `ValueError`. `evaluate_walk_forward`
+  fits scaler and model on training rows only, scores the shared valid test
+  mask, reports `NaN` metrics and counts single-class folds, and returns
+  prediction frames with `fold`, `y_true`, `score` indexed by dates.
+  `evaluate_feature_sets` compares baseline and augmented feature sets on the
+  same test folds/mask, reports `delta_pr_auc`, `delta_roc_auc` and fold sign
+  counts. `shuffled_kfold_evaluate` is isolated as the leaky-split negative
+  control (demonstrably high ROC-AUC/AP on a constructed block-leaky dataset
+  while purged walk-forward stays low). `lead_times` returns earliest
+  qualifying alarm leads per event block and `NaN` for misses;
+  `permute_labels_in_blocks` deterministically permutes whole blocks without
+  mutating inputs.
+- **Calibration lab (`evaluation/lab.py`).** `build_scenario_simulation`
+  deterministically maps `SCENARIO_NAMES = ("N0", "N1", "P1", "P2")` to
+  `iid_market` (N0), `garch_t_market` (N1), `topology_planted_market` (P1)
+  and `volatility_planted_market` (P2), preserving the generator
+  regime/crash-mask semantics and shorter `--quick` series.
+  `build_lab_features` returns exact column order
+  `(*BASELINE_FEATURE_COLUMNS, *PRIMARY_TDA_COLUMNS, "label")` from a
+  deterministic fixed panel and causal trailing volatility VIX proxy, with
+  warm-up NaNs and prefix-stable causal feature rows. `run_lab(quick=False,
+  master_seed=20261224)` runs N0/N1 over at least 100 seeds and P1/P2 over at
+  least 50 seeds (with reduced quick counts), moving-block bootstrap
+  (block 60, 5000 replicates, seed 20261219), and negative controls
+  (`shuffled_kfold`, `label_permutation`, and `phase_randomized`/`iaaft`/
+  `moving_block_bootstrap` surrogate checks). `scripts/run_phase1_lab.py`
+  writes strict JSON to `reports/phase1_lab.json` with `protocol_version`,
+  `master_seed`, `config`, `thresholds`, per-scenario
+  `n_seeds`/`metrics`/`pass`/`failures`, `controls`, `all_passed` and
+  `runtime_seconds`.
+- **Benchmark extension (`scripts/benchmark_topology.py`).**
+  `reports/phase1_benchmark.json` preserves the legacy H2 decision/oracle,
+  cutoff, four case timings and Python/ripser/persim environment fields, and
+  adds `window_benchmarks` (`d3`/`d5`, 100 synthetic W=100 windows, `tau=1`,
+  H0/H1 median/p95/memory), `extrapolation` (6000 daily windows at strides
+  1/5/10), `primary_extraction_budget_seconds = 900.0`, `within_budget`,
+  `feature_battery_seconds`, `persistence_image_seconds`,
+  `garch_status = "deferred"` (no `garch_fit_seconds`), `machine`
+  (`platform`, `processor`, `cpu_count`) and `package_versions` (`python`,
+  `numpy`, `pandas`, `scipy`, `scikit-learn`, `ripser`, `persim`). All
+  windows use synthetic data only.
+
+## 12. What is not implemented yet
+
+The remaining Phase 1 work package is P1.8: the consolidated Phase 1 report
+`reports/phase1_synthetic.md`, final three-role review/sign-off and closing
+of the remaining exit-gate checklist. P1.7 evaluation utilities, calibration
+harness, negative controls, `reports/phase1_lab.json` and the extended
+`reports/phase1_benchmark.json` are implemented. P1.4 Takens embeddings,
+AMI/FNN diagnostics and causal windows are implemented; Cao E1/E2 remains an
+optional omitted diagnostic. P1.5 implements the frozen
 `reports/phase1_feature_schema.json` contract and causal extraction; P1.6
 implements the frozen baseline/CSD contract with GARCH(1,1) deferred. Market
 feature generation remains blocked until Phase 1 exit gates pass.

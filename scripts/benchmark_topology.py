@@ -5,21 +5,146 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
+import resource
 import time
+import tracemalloc
+from collections.abc import Callable
 from importlib import metadata
 from pathlib import Path
 
 import numpy as np
 
+from tda_engine.embedding.takens import takens_embedding
+from tda_engine.features.topological import (
+    TopologicalFeatureConfig,
+    TopologicalFeatureExtractor,
+)
 from tda_engine.synthetic.manifolds import sphere, torus
 from tda_engine.topology.backend import compute_persistence
+from tda_engine.topology.persistence_images import persistence_image
+
+WINDOW = 100
+TAU = 1
+WINDOW_REPLICATES = 100
+DAILY_WINDOWS = 6000
+PRIMARY_BUDGET_SECONDS = 900.0
 
 
 def _timed(points: np.ndarray, maxdim: int) -> float:
     start = time.perf_counter()
     compute_persistence(points, maxdim=maxdim)
     return round(time.perf_counter() - start, 6)
+
+
+def _positive_seconds(value: float) -> float:
+    return max(round(float(value), 6), 1e-6)
+
+
+def _summary_seconds(samples: list[float]) -> dict[str, float]:
+    array = np.asarray(samples, dtype=float)
+    median = _positive_seconds(float(np.median(array)))
+    p95 = max(_positive_seconds(float(np.percentile(array, 95.0))), median)
+    return {"median_seconds": median, "p95_seconds": p95}
+
+
+def _peak_memory_mb(action: Callable[[], object]) -> float:
+    tracemalloc.start()
+    action()
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    peak_mb = float(peak) / (1024.0 * 1024.0)
+    if peak_mb <= 0.0:
+        # tracemalloc does not observe every native allocation; fall back to the
+        # process high-water mark (kB on Linux) reported by the kernel.
+        peak_mb = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss) / 1024.0
+    return max(peak_mb, 1e-6)
+
+
+def _window_points(values: np.ndarray, offset: int, dim: int) -> np.ndarray:
+    window = values[offset : offset + WINDOW]
+    return takens_embedding(window, dim, TAU).points
+
+
+def _benchmark_windows() -> tuple[dict[str, object], object]:
+    rng = np.random.default_rng(20261224)
+    series = rng.standard_normal(WINDOW + WINDOW_REPLICATES - 1) * 0.01
+    benchmarks: dict[str, object] = {}
+    representative_diagram = None
+    for dim in (3, 5):
+        h0_times: list[float] = []
+        h1_times: list[float] = []
+        for offset in range(WINDOW_REPLICATES):
+            points = _window_points(series, offset, dim)
+            start = time.perf_counter()
+            diagrams_h0 = compute_persistence(points, maxdim=0)
+            h0_elapsed = time.perf_counter() - start
+
+            start = time.perf_counter()
+            diagrams_full = compute_persistence(points, maxdim=1)
+            full_elapsed = time.perf_counter() - start
+            h1_elapsed = max(full_elapsed - h0_elapsed, 0.0)
+
+            h0_times.append(h0_elapsed)
+            h1_times.append(h1_elapsed)
+            if dim == 3 and offset == 0:
+                representative_diagram = diagrams_full[1]
+                # Ensure the H0 result is exercised even when only H1 is kept.
+                assert diagrams_h0[0].n_features >= 1
+
+        h0_memory = _peak_memory_mb(
+            lambda dim=dim: compute_persistence(_window_points(series, 0, dim), maxdim=0)
+        )
+        h1_memory = _peak_memory_mb(
+            lambda dim=dim: compute_persistence(_window_points(series, 0, dim), maxdim=1)
+        )
+        h0_stats = _summary_seconds(h0_times)
+        h1_stats = _summary_seconds(h1_times)
+        h0_stats["memory_mb"] = max(round(h0_memory, 6), 1e-6)
+        h1_stats["memory_mb"] = max(round(h1_memory, 6), 1e-6)
+        benchmarks[f"d{dim}"] = {
+            "n_windows": WINDOW_REPLICATES,
+            "tau": TAU,
+            "homology": {"0": h0_stats, "1": h1_stats},
+        }
+    return benchmarks, representative_diagram
+
+
+def _benchmark_feature_battery() -> tuple[float, int]:
+    rng = np.random.default_rng(20261225)
+    returns = rng.standard_normal(140) * 0.01
+    extractor = TopologicalFeatureExtractor(
+        TopologicalFeatureConfig(window=WINDOW, stride=1, dim=3, delay=TAU, maxdim=1)
+    )
+    start = time.perf_counter()
+    result = extractor.extract(returns)
+    elapsed = time.perf_counter() - start
+    if result.to_frame().empty:
+        raise RuntimeError("feature battery benchmark produced no feature rows")
+    extracted_windows = max(len(returns) - WINDOW + 1, 1)
+    return _positive_seconds(elapsed), extracted_windows
+
+
+def _benchmark_persistence_image(diagram: object) -> float:
+    iterations = 50
+    start = time.perf_counter()
+    for _ in range(iterations):
+        image = persistence_image(diagram, resolution=16, sigma=0.1)  # type: ignore[arg-type]
+        assert image.shape == (16, 16)
+    return _positive_seconds((time.perf_counter() - start) / iterations)
+
+
+def _package_versions() -> dict[str, str]:
+    return {
+        "python": platform.python_version(),
+        "numpy": metadata.version("numpy"),
+        "pandas": metadata.version("pandas"),
+        "scipy": metadata.version("scipy"),
+        "scikit-learn": metadata.version("scikit-learn"),
+        "ripser": metadata.version("ripser"),
+        "persim": metadata.version("persim"),
+    }
 
 
 def main() -> None:
@@ -49,6 +174,27 @@ def main() -> None:
         and torus_diagrams[2].positive_bars(min_lifetime=0.05).n_features >= 1
     )
     supported = h2_oracles_passed and max(cases.values()) <= 5.0
+
+    window_benchmarks, representative_diagram = _benchmark_windows()
+    feature_battery_seconds, extracted_windows = _benchmark_feature_battery()
+    if representative_diagram is None:  # pragma: no cover - defensive
+        representative_diagram = torus_diagrams[1]
+    persistence_image_seconds = _benchmark_persistence_image(representative_diagram)
+
+    window_d3 = window_benchmarks["d3"]["homology"]  # type: ignore[index]
+    h0_d3 = float(window_d3["0"]["median_seconds"])  # type: ignore[index]
+    h1_d3 = float(window_d3["1"]["median_seconds"])  # type: ignore[index]
+    feature_seconds_per_window = feature_battery_seconds / float(extracted_windows)
+    primary_seconds_per_window = max(h0_d3 + h1_d3, feature_seconds_per_window)
+    stride_1_seconds = _positive_seconds(primary_seconds_per_window * DAILY_WINDOWS)
+    extrapolation = {
+        "daily_windows": DAILY_WINDOWS,
+        "stride_1_seconds": stride_1_seconds,
+        "stride_5_seconds": _positive_seconds(stride_1_seconds / 5.0),
+        "stride_10_seconds": _positive_seconds(stride_1_seconds / 10.0),
+    }
+    within_budget = bool(stride_1_seconds <= PRIMARY_BUDGET_SECONDS)
+
     payload = {
         "h2_decision": "secondary_only" if supported else "off",
         "h2_oracles_passed": h2_oracles_passed,
@@ -59,10 +205,26 @@ def main() -> None:
             "ripser": metadata.version("ripser"),
             "persim": metadata.version("persim"),
         },
+        "window_benchmarks": window_benchmarks,
+        "extrapolation": extrapolation,
+        "primary_extraction_budget_seconds": PRIMARY_BUDGET_SECONDS,
+        "within_budget": within_budget,
+        "feature_battery_seconds": feature_battery_seconds,
+        "persistence_image_seconds": persistence_image_seconds,
+        "garch_status": "deferred",
+        "machine": {
+            "platform": platform.platform(),
+            "processor": platform.processor() or platform.machine() or "unknown",
+            "cpu_count": int(os.cpu_count() or 1),
+        },
+        "package_versions": _package_versions(),
     }
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    output.write_text(
+        json.dumps(payload, indent=2, allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
     print(f"Wrote {output} (H2 decision: {payload['h2_decision']})")
 
 
