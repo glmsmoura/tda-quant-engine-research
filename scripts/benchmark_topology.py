@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import os
 import platform
@@ -93,13 +94,33 @@ def _window_points(values: np.ndarray, offset: int, dim: int) -> np.ndarray:
 
 
 def _run_memory_probe(dim: int, maxdim: int) -> dict[str, object]:
-    """Run one isolated memory probe after imports and synthetic setup."""
+    """Run one warmed isolated memory probe after imports and synthetic setup.
+
+    The child reads ``initial_vmhwm_before_mb`` and ``initial_rss_before_mb``
+    after imports and point generation, runs one warmup persistence call with
+    the same points and ``maxdim``, then reads the post-warmup baseline
+    ``warmup_vmhwm_after_mb``/``warmup_rss_after_mb``. The measured call runs
+    from that baseline with ``tracemalloc`` active. This separates the one-time
+    warmup cost (``warmup_delta_mb``) from the recurring per-call native peak in
+    a warmed process (``native_peak_delta_mb``), while
+    ``cold_total_delta_mb`` reports warmup plus measured call. ``ru_maxrss`` is
+    retained only as non-isolated informational data and never enters formulas.
+    """
     series = _benchmark_series()
     points = _window_points(series, 0, dim)
 
-    rss_before = round(max(_current_rss_mb(), 1e-6), 6)
-    vmhwm_before = round(max(_proc_status_mb("VmHWM") or rss_before, 1e-6), 6)
+    initial_rss = round(max(_current_rss_mb(), 1e-6), 6)
+    initial_vmhwm = round(max(_proc_status_mb("VmHWM") or initial_rss, 1e-6), 6)
     ru_before = round(max(_ru_maxrss_mb(), 1e-6), 6)
+
+    # One-time warmup call: same points and maxdim as the measured call.
+    warmup_start = time.perf_counter()
+    compute_persistence(points, maxdim=maxdim)
+    warmup_elapsed = time.perf_counter() - warmup_start
+    gc.collect()
+
+    warm_rss = round(max(_current_rss_mb(), 1e-6), 6)
+    warm_vmhwm = round(max(_proc_status_mb("VmHWM") or warm_rss, 1e-6), 6)
 
     tracemalloc.start()
     try:
@@ -114,23 +135,39 @@ def _run_memory_probe(dim: int, maxdim: int) -> dict[str, object]:
     vmhwm_after = round(max(_proc_status_mb("VmHWM") or rss_after, 1e-6), 6)
     ru_after = round(max(_ru_maxrss_mb(), 1e-6), 6)
     python_peak_mb = round(max(float(traced_peak) / _MB, 1e-6), 6)
-    rss_delta = round(rss_after - rss_before, 6)
-    native_peak_delta = round(max(0.0, vmhwm_after - vmhwm_before), 6)
-    native_peak = round(max(vmhwm_after, rss_after, rss_before, 1e-6), 6)
+    rss_delta = round(rss_after - warm_rss, 6)
+    warmup_delta = round(max(0.0, warm_vmhwm - initial_vmhwm), 6)
+    native_peak_delta = round(max(0.0, vmhwm_after - warm_vmhwm), 6)
+    cold_total_delta = round(max(0.0, vmhwm_after - initial_vmhwm), 6)
+    native_peak = round(max(vmhwm_after, rss_after, warm_rss, initial_rss, 1e-6), 6)
     legacy_memory_mb = round(max(python_peak_mb, native_peak_delta, 1e-6), 6)
     memory = {
         "measurement_method": MEMORY_MEASUREMENT_METHOD,
+        "warmup_performed": True,
+        "warmup_elapsed_seconds": _positive_seconds(warmup_elapsed),
         "python_tracemalloc_peak_mb": python_peak_mb,
-        "baseline_rss_mb": rss_before,
+        "initial_rss_before_mb": initial_rss,
+        "warmup_rss_after_mb": warm_rss,
+        "baseline_rss_mb": warm_rss,
         "after_rss_mb": rss_after,
-        "rss_before_mb": rss_before,
+        "rss_before_mb": warm_rss,
         "rss_after_mb": rss_after,
         "rss_delta_mb": rss_delta,
-        "vmhwm_before_mb": vmhwm_before,
+        "initial_vmhwm_before_mb": initial_vmhwm,
+        "warmup_vmhwm_after_mb": warm_vmhwm,
+        "vmhwm_before_mb": warm_vmhwm,
         "vmhwm_after_mb": vmhwm_after,
+        "warmup_delta_mb": warmup_delta,
         "native_peak_delta_mb": native_peak_delta,
+        "cold_total_delta_mb": cold_total_delta,
         "ru_maxrss_before_mb": ru_before,
         "ru_maxrss_after_mb": ru_after,
+        "ru_maxrss_isolated": False,
+        "ru_maxrss_note": (
+            "Informational only (not isolated on Linux): ru_maxrss can inherit "
+            "the parent process high-water mark through fork/exec and is "
+            "excluded from all memory formulas."
+        ),
         "native_peak_rss_mb": native_peak,
         "legacy_memory_mb": legacy_memory_mb,
     }
@@ -141,8 +178,11 @@ def _measure_call_isolated(dim: int, maxdim: int) -> tuple[float, dict[str, obje
     """Measure one call in a fresh Python subprocess.
 
     Each probe starts with a clean process high-water mark after imports and
-    synthetic setup, so ``native_peak_delta_mb`` reflects only the persistence
-    call above that child's baseline rather than inherited parent VmHWM.
+    synthetic setup, runs one warmup persistence call, and then measures the
+    following call. ``native_peak_delta_mb`` therefore reflects only the
+    recurring native peak above the warmed child baseline (not inherited parent
+    VmHWM or one-time backend initialization), while ``warmup_delta_mb`` records
+    the one-time initialization cost separately.
     """
     command = [
         sys.executable,
