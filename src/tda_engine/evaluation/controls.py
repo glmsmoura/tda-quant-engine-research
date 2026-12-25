@@ -457,7 +457,12 @@ def shuffled_kfold_evaluate(
     )
 
 
-def permute_labels_in_blocks(labels: pd.Series, *, block_length: int, seed: int) -> pd.Series:
+def permute_labels_in_blocks(
+    labels: pd.Series,
+    *,
+    block_length: int = 20,
+    seed: int = 0,
+) -> pd.Series:
     """Return a copy of ``labels`` with contiguous blocks randomly permuted."""
     if not isinstance(labels, pd.Series):
         raise ValueError("labels must be a pandas Series")
@@ -485,8 +490,8 @@ def lead_times(
     signal: pd.Series,
     event_mask: pd.Series,
     *,
-    threshold: float = 0.5,
-    max_lead: int = 20,
+    threshold: float,
+    max_lead: int = 252,
 ) -> pd.Series:
     """Return trading-day lead from the earliest alarm to each event-block start."""
     if not isinstance(signal, pd.Series) or not isinstance(event_mask, pd.Series):
