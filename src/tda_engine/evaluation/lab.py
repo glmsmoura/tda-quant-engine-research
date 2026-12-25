@@ -6,6 +6,7 @@ import math
 import os
 import time
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 from typing import Any, cast
 
 import numpy as np
@@ -26,7 +27,15 @@ from tda_engine.evaluation.controls import (
     permute_labels_in_blocks,
     shuffled_kfold_evaluate,
 )
-from tda_engine.evaluation.metrics import average_precision
+from tda_engine.evaluation.metrics import (
+    average_precision,
+    brier_score,
+    calibration_slope_intercept,
+    confusion_metrics,
+    lift_at_top_fraction,
+    log_loss_score,
+    recall_at_fpr,
+)
 from tda_engine.features.baseline import BASELINE_FEATURE_COLUMNS, BaselineFeatureBuilder
 from tda_engine.features.topological import (
     TopologicalFeatureConfig,
@@ -87,6 +96,47 @@ LAB_TOPOLOGICAL_CONFIG = TopologicalFeatureConfig(
 )
 _PANEL_TICKERS = 5
 _PANEL_SEED_OFFSET = 7919
+_DIAGNOSTIC_SCALAR_KEYS: tuple[str, ...] = (
+    "brier_score",
+    "log_loss",
+    "calibration_intercept",
+    "calibration_slope",
+    "lift_top_decile",
+    "lift_top_5pct",
+    "recall_at_fpr_10pct",
+)
+_CONFUSION_FIELDS: tuple[str, ...] = (
+    "tp",
+    "fp",
+    "tn",
+    "fn",
+    "precision",
+    "recall",
+    "fpr",
+    "accuracy",
+)
+
+
+@dataclass(frozen=True)
+class LabSplitterConfig:
+    """Short-series synthetic lab exception to the frozen market splitter."""
+
+    train_years: int = 1
+    test_months: int = 3
+    embargo_days: int = 5
+    horizon_days: int = 20
+    min_train_days: int = 100
+    expanding: bool = True
+
+
+LAB_SPLITTER_CONFIG = LabSplitterConfig()
+LAB_SPLITTER_NOTE = (
+    "Synthetic short-series lab exception: N=720 days cannot accommodate the "
+    "frozen market protocol's 5-year training window. The frozen market "
+    "protocol (train_years=5, test_months=6, embargo_days=20, horizon_days=20, "
+    "min_train_days=252, expanding=true) remains the default in "
+    "WalkForwardSplit and evaluate_walk_forward."
+)
 
 
 def _fast_ap(y_true: np.ndarray, scores: np.ndarray) -> float:
@@ -94,13 +144,29 @@ def _fast_ap(y_true: np.ndarray, scores: np.ndarray) -> float:
 
 
 def _lab_splitter() -> WalkForwardSplit:
+    config = LAB_SPLITTER_CONFIG
     return WalkForwardSplit(
-        train_years=1,
-        test_months=3,
-        embargo_days=5,
-        horizon_days=20,
-        min_train_days=100,
+        train_years=config.train_years,
+        test_months=config.test_months,
+        embargo_days=config.embargo_days,
+        horizon_days=config.horizon_days,
+        min_train_days=config.min_train_days,
+        expanding=config.expanding,
     )
+
+
+def _lab_splitter_report() -> dict[str, object]:
+    splitter = _lab_splitter()
+    return {
+        "train_years": splitter.train_years,
+        "test_months": splitter.test_months,
+        "embargo_days": splitter.embargo_days,
+        "horizon_days": splitter.horizon_days,
+        "min_train_days": splitter.min_train_days,
+        "expanding": splitter.expanding,
+        "purge_days": splitter.purge_days,
+        "note": LAB_SPLITTER_NOTE,
+    }
 
 
 def _synthetic_panel(returns: pd.Series) -> pd.DataFrame:
@@ -243,6 +309,37 @@ def _seed_lead_time(simulation: MarketSimulation, comparison: ComparisonResult) 
     return float(np.mean(finite))
 
 
+def _confusion_record(y_true: np.ndarray, scores: np.ndarray) -> dict[str, object]:
+    confusion = confusion_metrics(y_true, scores, threshold=0.5)
+    return {
+        "tp": int(confusion.tp),
+        "fp": int(confusion.fp),
+        "tn": int(confusion.tn),
+        "fn": int(confusion.fn),
+        "precision": float(confusion.precision),
+        "recall": float(confusion.recall),
+        "fpr": float(confusion.fpr),
+        "accuracy": float(confusion.accuracy),
+    }
+
+
+def _prediction_diagnostics(
+    y_true: np.ndarray,
+    scores: np.ndarray,
+) -> dict[str, object]:
+    intercept, slope = calibration_slope_intercept(y_true, scores)
+    return {
+        "brier_score": float(brier_score(y_true, scores)),
+        "log_loss": float(log_loss_score(y_true, scores)),
+        "calibration_intercept": float(intercept),
+        "calibration_slope": float(slope),
+        "lift_top_decile": float(lift_at_top_fraction(y_true, scores, fraction=0.1)),
+        "lift_top_5pct": float(lift_at_top_fraction(y_true, scores, fraction=0.05)),
+        "recall_at_fpr_10pct": float(recall_at_fpr(y_true, scores, max_fpr=0.10)),
+        "confusion": _confusion_record(y_true, scores),
+    }
+
+
 def _evaluate_seed(
     scenario: str,
     seed: int,
@@ -264,7 +361,10 @@ def _evaluate_seed(
     augmented_predictions = comparison.augmented.predictions
     y_true = baseline_predictions["y_true"].to_numpy(dtype=float)
     baseline_scores = baseline_predictions["score"].to_numpy(dtype=float)
+    augmented_y = augmented_predictions["y_true"].to_numpy(dtype=float)
     augmented_scores = augmented_predictions["score"].to_numpy(dtype=float)
+    baseline_diagnostics = _prediction_diagnostics(y_true, baseline_scores)
+    augmented_diagnostics = _prediction_diagnostics(augmented_y, augmented_scores)
     ci_low, ci_high, _, n_valid = _bootstrap_paired(
         y_true,
         augmented_scores,
@@ -284,7 +384,7 @@ def _evaluate_seed(
     )
     event_rate = float(np.mean(y_true)) if y_true.size else float("nan")
     lead = _seed_lead_time(simulation, comparison) if scenario == "P1" else None
-    return {
+    record: dict[str, object] = {
         "seed": int(seed),
         "delta_pr_auc": delta_pr,
         "delta_roc_auc": delta_roc,
@@ -303,6 +403,40 @@ def _evaluate_seed(
         "n_single_class_folds": int(comparison.augmented.n_single_class_folds),
         "failure": None,
     }
+    for prefix, diagnostics in (
+        ("baseline", baseline_diagnostics),
+        ("augmented", augmented_diagnostics),
+    ):
+        for key, value in diagnostics.items():
+            record[f"{prefix}_{key}"] = value
+    return record
+
+
+def _failed_seed_record(seed: int, message: str) -> dict[str, object]:
+    record: dict[str, object] = {
+        "seed": int(seed),
+        "delta_pr_auc": None,
+        "delta_roc_auc": None,
+        "ci_low": None,
+        "ci_high": None,
+        "n_valid_replicates": 0,
+        "decision_positive": False,
+        "chance_ci_includes": False,
+        "baseline_pr_auc": None,
+        "baseline_roc_auc": None,
+        "augmented_pr_auc": None,
+        "augmented_roc_auc": None,
+        "event_rate": None,
+        "lead_time": None,
+        "n_test_rows": 0,
+        "n_single_class_folds": 0,
+        "failure": message,
+    }
+    for prefix in ("baseline", "augmented"):
+        for key in _DIAGNOSTIC_SCALAR_KEYS:
+            record[f"{prefix}_{key}"] = None
+        record[f"{prefix}_confusion"] = {field: None for field in _CONFUSION_FIELDS}
+    return record
 
 
 def _evaluate_seed_safe(
@@ -314,10 +448,7 @@ def _evaluate_seed_safe(
     try:
         return _evaluate_seed(scenario, seed, quick, n_replicates)
     except Exception as exc:  # pragma: no cover - reported as scenario failure
-        return {
-            "seed": int(seed),
-            "failure": f"{type(exc).__name__}: {exc}",
-        }
+        return _failed_seed_record(seed, f"{type(exc).__name__}: {exc}")
 
 
 def _finite_values(results: list[dict[str, object]], key: str) -> list[float]:
@@ -333,6 +464,22 @@ def _finite_values(results: list[dict[str, object]], key: str) -> list[float]:
 
 def _mean_or_none(results: list[dict[str, object]], key: str) -> float | None:
     values = _finite_values(results, key)
+    if not values:
+        return None
+    return float(np.mean(values))
+
+
+def _nested_mean_or_none(results: list[dict[str, object]], key: str, field: str) -> float | None:
+    values: list[float] = []
+    for result in results:
+        nested = result.get(key)
+        if not isinstance(nested, dict):
+            continue
+        raw = nested.get(field)
+        if isinstance(raw, (int, float, np.integer, np.floating)) and not isinstance(raw, bool):
+            value = float(raw)
+            if np.isfinite(value):
+                values.append(value)
     if not values:
         return None
     return float(np.mean(values))
@@ -389,6 +536,15 @@ def _aggregate_scenario(
         "mean_event_rate": _mean_or_none(results, "event_rate"),
         "mean_test_rows": _mean_or_none(results, "n_test_rows"),
     }
+    for prefix in ("baseline", "augmented"):
+        for key in _DIAGNOSTIC_SCALAR_KEYS:
+            metrics[f"mean_{prefix}_{key}"] = _mean_or_none(results, f"{prefix}_{key}")
+        for field in _CONFUSION_FIELDS:
+            metrics[f"mean_{prefix}_confusion_{field}"] = _nested_mean_or_none(
+                results,
+                f"{prefix}_confusion",
+                field,
+            )
     if scenario == "P1":
         metrics["mean_lead_time"] = _mean_or_none(results, "lead_time")
     elif scenario == "P2":
@@ -469,6 +625,7 @@ def _aggregate_scenario(
         "metrics": metrics,
         "pass": passed,
         "failures": failures,
+        "per_seed": results,
     }
 
 
@@ -555,6 +712,7 @@ def _label_permutation_control(quick: bool) -> dict[str, object]:
     pr_values: list[float] = []
     roc_values: list[float] = []
     failures: list[str] = []
+    per_seed: list[dict[str, object]] = []
     for seed in seeds:
         try:
             simulation = build_scenario_simulation("P1", seed=seed, quick=quick)
@@ -573,10 +731,29 @@ def _label_permutation_control(quick: bool) -> dict[str, object]:
                 splitter=_lab_splitter(),
                 threshold=0.5,
             )
-            pr_values.append(float(comparison.augmented.pooled_metrics["average_precision"]))
-            roc_values.append(float(comparison.augmented.pooled_metrics["roc_auc"]))
+            pr_auc = float(comparison.augmented.pooled_metrics["average_precision"])
+            roc_auc = float(comparison.augmented.pooled_metrics["roc_auc"])
+            pr_values.append(pr_auc)
+            roc_values.append(roc_auc)
+            per_seed.append(
+                {
+                    "seed": int(seed),
+                    "pr_auc": pr_auc,
+                    "roc_auc": roc_auc,
+                    "failure": None,
+                }
+            )
         except Exception as exc:  # pragma: no cover - reported failure
-            failures.append(f"seed {seed}: {type(exc).__name__}: {exc}")
+            message = f"{type(exc).__name__}: {exc}"
+            failures.append(f"seed {seed}: {message}")
+            per_seed.append(
+                {
+                    "seed": int(seed),
+                    "pr_auc": None,
+                    "roc_auc": None,
+                    "failure": message,
+                }
+            )
     finite_pr = [value for value in pr_values if np.isfinite(value)]
     finite_roc = [value for value in roc_values if np.isfinite(value)]
     mean_pr = float(np.mean(finite_pr)) if finite_pr else None
@@ -594,6 +771,7 @@ def _label_permutation_control(quick: bool) -> dict[str, object]:
         "mean_pr_auc": mean_pr,
         "mean_roc_auc": mean_roc,
         "n_seeds": count,
+        "per_seed": per_seed,
         "runtime_seconds": max(time.perf_counter() - start, 1e-9),
         "failures": failures,
     }
@@ -635,6 +813,7 @@ def _surrogate_controls(quick: bool) -> dict[str, object]:
         deltas: list[float] = []
         baseline_prs: list[float] = []
         regime_correlations: list[float] = []
+        per_seed: list[dict[str, object]] = []
         negative_seed_shift = 50000 + method_index * 1000
         for seed in seeds:
             try:
@@ -666,14 +845,35 @@ def _surrogate_controls(quick: bool) -> dict[str, object]:
                     splitter=_lab_splitter(),
                     threshold=0.5,
                 )
-                deltas.append(float(comparison.delta_pr_auc))
-                baseline_prs.append(float(comparison.baseline.pooled_metrics["average_precision"]))
+                delta_pr = float(comparison.delta_pr_auc)
+                baseline_pr = float(comparison.baseline.pooled_metrics["average_precision"])
+                deltas.append(delta_pr)
+                baseline_prs.append(baseline_pr)
+                correlation: float | None = None
                 if simulation.regime is not None:
-                    regime_correlations.append(
-                        _topology_regime_correlation(frame, simulation.regime)
-                    )
+                    correlation = _topology_regime_correlation(frame, simulation.regime)
+                    regime_correlations.append(correlation)
+                per_seed.append(
+                    {
+                        "seed": int(seed),
+                        "delta_pr_auc": delta_pr,
+                        "baseline_pr_auc": baseline_pr,
+                        "topology_regime_correlation": correlation,
+                        "failure": None,
+                    }
+                )
             except Exception as exc:  # pragma: no cover - reported failure
-                failures.append(f"{method} seed {seed}: {type(exc).__name__}: {exc}")
+                message = f"{type(exc).__name__}: {exc}"
+                failures.append(f"{method} seed {seed}: {message}")
+                per_seed.append(
+                    {
+                        "seed": int(seed),
+                        "delta_pr_auc": None,
+                        "baseline_pr_auc": None,
+                        "topology_regime_correlation": None,
+                        "failure": message,
+                    }
+                )
         finite_deltas = [value for value in deltas if np.isfinite(value)]
         finite_baseline = [value for value in baseline_prs if np.isfinite(value)]
         finite_corr = [value for value in regime_correlations if np.isfinite(value)]
@@ -696,6 +896,7 @@ def _surrogate_controls(quick: bool) -> dict[str, object]:
             "mean_delta_pr_auc": mean_delta,
             "mean_baseline_pr_auc": mean_baseline,
             "mean_abs_topology_regime_correlation": mean_corr,
+            "per_seed": per_seed,
             "runtime_seconds": max(time.perf_counter() - method_start, 1e-9),
         }
     return {
@@ -793,6 +994,7 @@ def run_lab(quick: bool = False, master_seed: int = MASTER_SEED) -> dict[str, An
             "bootstrap_n_replicates": n_replicates,
             "bootstrap_seed": DEFAULT_BOOTSTRAP_SEED,
             "bootstrap_alpha": THRESHOLDS["nominal_alpha"],
+            "splitter": _lab_splitter_report(),
             "model": LAB_MODEL,
             "topological_window": LAB_TOPOLOGICAL_CONFIG.window,
             "topological_dim": LAB_TOPOLOGICAL_CONFIG.dim,
