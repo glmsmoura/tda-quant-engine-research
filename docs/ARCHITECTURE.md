@@ -803,27 +803,48 @@ oracles, missing-data/eligibility tests and input/config validation tests.
   - **Memory methodology:** each of the four representative calls
     (`d3`/`d5` × `maxdim=0`/`maxdim=1`) runs in a fresh Python subprocess via
     the script's internal `--memory-probe` mode
-    (`measurement_method = "isolated_subprocess_vmhwm"`). The child imports the
-    libraries and generates the synthetic setup first, then reads baseline
-    RSS/VmHWM, executes one `compute_persistence` call, and returns final
-    RSS/VmHWM plus Python `tracemalloc` peak and `ru_maxrss` as JSON. This
-    avoids inheriting the parent process's high-water mark: "baseline" values
-    are fresh child values (`baseline_rss_mb`/`after_rss_mb`, mirrored by
-    `rss_before_mb`/`rss_after_mb` and `rss_delta_mb`), and
-    `native_peak_delta_mb = max(0, vmhwm_after_mb - vmhwm_before_mb)` is the
-    additional native resident peak of that call above baseline.
-    `native_peak_rss_mb` is the child's post-call `VmHWM`/RSS high-water value
-    and `ru_maxrss_before_mb`/`ru_maxrss_after_mb` remain informational.
-    Python heap memory is measured separately with `tracemalloc`
-    (`python_tracemalloc_peak_mb`). The isolated-subprocess RSS delta measures
-    additional resident memory, not total bytes allocated inside native code;
-    a zero delta can be legitimate when allocator pages are reused.
-    Legacy `memory_mb` is redefined explicitly as a positive compatibility
-    scalar equal to `max(python_tracemalloc_peak_mb, native_peak_delta_mb)`
-    (floored at `1e-6`), while the authoritative per-call values are recorded
-    in the `memory` block for both `maxdim=0` and `maxdim=1`. The 100 timing
-    samples per dimension remain in the parent process and are unaffected by
-    probe startup. Wall-clock times are recorded per benchmark section in
+    (`measurement_method = "isolated_subprocess_vmhwm"`,
+    `warmup_performed = true`). The child imports the libraries and generates
+    the synthetic points, reads `initial_vmhwm_before_mb` and
+    `initial_rss_before_mb`, runs one warmup `compute_persistence` call with
+    the same points and `maxdim` (discarding its result), stabilizes the Python
+    heap, then reads the post-warmup baseline `warmup_vmhwm_after_mb` and
+    `warmup_rss_after_mb` (mirrored by `vmhwm_before_mb` and
+    `baseline_rss_mb`/`rss_before_mb`; `warmup_elapsed_seconds` is recorded).
+    `tracemalloc` starts only after the warmup, and the measured call then runs
+    from that baseline, producing `vmhwm_after_mb`, `after_rss_mb`/
+    `rss_after_mb`, `rss_delta_mb = rss_after_mb - rss_before_mb`, and
+    `python_tracemalloc_peak_mb` for the measured call only.
+    - `warmup_delta_mb = max(0, warmup_vmhwm_after_mb -
+      initial_vmhwm_before_mb)` is the one-time backend/allocator
+      initialization cost of the first call; it is excluded from the
+      recurring per-call memory scalar but remains available for audit.
+    - `native_peak_delta_mb = max(0, vmhwm_after_mb - vmhwm_before_mb)` is the
+      incremental native resident peak of one additional call in an already
+      warmed child process.
+    - `cold_total_delta_mb = max(0, vmhwm_after_mb - initial_vmhwm_before_mb)`
+      is warmup plus the measured call (total cold-process cost).
+    - `native_peak_rss_mb = max(vmhwm_after_mb, rss_after_mb, rss_before_mb,
+      1e-6)` is the absolute peak footprint of the child process after the
+      measured call.
+    - Legacy `memory_mb` and the per-call `legacy_memory_mb` scalar are
+      explicitly `max(python_tracemalloc_peak_mb, native_peak_delta_mb,
+      1e-6)`: the recurring warmed native cost combined with the Python peak,
+      not the warmup initialization cost. The authoritative per-call values
+      are recorded in the `memory` block for both `maxdim=0` and `maxdim=1`.
+    - `ru_maxrss_before_mb`/`ru_maxrss_after_mb` are kept only for schema
+      compatibility and auditability, with `ru_maxrss_isolated = false` and a
+      `ru_maxrss_note`. On Linux `ru_maxrss` can inherit the parent process
+      high-water mark through fork/exec, so it is informational and never
+      enters any memory formula, isolation assertion or conclusion. The probe
+      does not reset `VmHWM` via `/proc/self/clear_refs`; isolation comes from
+      the fresh subprocess plus post-warmup baseline.
+    - The resident-RSS delta measures additional resident memory, not total
+      bytes allocated inside native code; allocator page reuse can
+      legitimately yield a zero delta.
+    The 100 timing samples per dimension remain in the parent process; the
+    warmup and four memory probes run in child processes and do not enter them.
+    Wall-clock times are recorded per benchmark section in
     `section_wall_seconds` (`h2_cases`, `h2_oracles`, `window_benchmarks`,
     `feature_battery`, `persistence_image`, `total`).
 

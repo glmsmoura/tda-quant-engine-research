@@ -530,7 +530,18 @@ with committed `reports/phase1_lab.json`; `scripts/benchmark_topology.py` and
 `reports/phase1_benchmark.json` record per-window d3/d5 timings, stride 1/5/10
 extrapolations, the <=15-minute primary budget, feature-battery and
 persistence-image costs, machine/package provenance and deferred GARCH(1,1)
-status. P1.8 remains for the consolidated report and role sign-off.
+status. Memory probes run in warmed isolated subprocesses
+(`measurement_method="isolated_subprocess_vmhwm"`, `warmup_performed=true`):
+`warmup_delta_mb` records one-time backend initialization,
+`native_peak_delta_mb` records the recurring per-call native delta above the
+post-warmup baseline, `cold_total_delta_mb` records warmup plus measured call,
+`native_peak_rss_mb` records the absolute child peak, `memory_mb`/
+`legacy_memory_mb` take `max(python_tracemalloc_peak_mb,
+native_peak_delta_mb, 1e-6)`, and `ru_maxrss` stays informational and excluded
+from formulas (`ru_maxrss_isolated=false`) because Linux fork/exec can inherit
+the parent high-water mark. RSS deltas measure additional resident memory, not
+total native allocated bytes; allocator page reuse can legitimately yield
+zero. P1.8 remains for the consolidated report and role sign-off.
 
 The N=720 synthetic lab series cannot support the frozen market protocol's
 five-year training window, so the lab uses the named short-series splitter
