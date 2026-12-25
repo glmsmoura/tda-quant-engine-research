@@ -3,10 +3,10 @@
   "h2_oracles_passed": true,
   "budget_seconds_per_case": 5.0,
   "benchmarks_seconds": {
-    "sphere_n64_maxdim1": 0.005395,
-    "sphere_n64_maxdim2": 0.017907,
-    "torus_12x12_maxdim1": 0.014024,
-    "torus_12x12_maxdim2": 0.278425
+    "sphere_n64_maxdim1": 0.004326,
+    "sphere_n64_maxdim2": 0.013012,
+    "torus_12x12_maxdim1": 0.010156,
+    "torus_12x12_maxdim2": 0.159506
   },
   "environment": {
     "python": "3.15.3",
@@ -19,14 +19,100 @@
       "tau": 1,
       "homology": {
         "0": {
-          "median_seconds": 0.001488,
-          "p95_seconds": 0.004547,
-          "memory_mb": 0.278925
+          "median_seconds": 0.000838,
+          "p95_seconds": 0.000937,
+          "timing_basis": "direct_maxdim_0",
+          "derived": false,
+          "memory_mb": 0.2791,
+          "memory": {
+            "python_tracemalloc_peak_mb": 0.2791,
+            "rss_before_mb": 263.261719,
+            "rss_after_mb": 263.261719,
+            "rss_delta_mb": 0.0,
+            "vmhwm_before_mb": 266.253906,
+            "vmhwm_after_mb": 266.253906,
+            "ru_maxrss_before_mb": 266.253906,
+            "ru_maxrss_after_mb": 266.253906,
+            "native_peak_rss_mb": 266.253906,
+            "legacy_memory_mb": 0.2791
+          }
         },
         "1": {
-          "median_seconds": 0.001372,
-          "p95_seconds": 0.004494,
-          "memory_mb": 0.278878
+          "median_seconds": 0.000776,
+          "p95_seconds": 0.000982,
+          "timing_basis": "derived_incremental_h1_from_maxdim1_minus_maxdim0",
+          "derived": true,
+          "memory_mb": 0.279057,
+          "memory": {
+            "python_tracemalloc_peak_mb": 0.279057,
+            "rss_before_mb": 263.261719,
+            "rss_after_mb": 263.261719,
+            "rss_delta_mb": 0.0,
+            "vmhwm_before_mb": 266.253906,
+            "vmhwm_after_mb": 266.253906,
+            "ru_maxrss_before_mb": 266.253906,
+            "ru_maxrss_after_mb": 266.253906,
+            "native_peak_rss_mb": 266.253906,
+            "legacy_memory_mb": 0.279057
+          },
+          "derived_incremental": {
+            "median_seconds": 0.000776,
+            "p95_seconds": 0.000982,
+            "timing_basis": "derived_incremental_h1_from_maxdim1_minus_maxdim0",
+            "derived": true
+          },
+          "direct_maxdim_1": {
+            "median_seconds": 0.001623,
+            "p95_seconds": 0.001831,
+            "timing_basis": "direct_maxdim_1",
+            "derived": false
+          }
+        }
+      },
+      "timings": {
+        "direct_maxdim_0": {
+          "median_seconds": 0.000838,
+          "p95_seconds": 0.000937,
+          "timing_basis": "direct_maxdim_0",
+          "derived": false
+        },
+        "direct_maxdim_1": {
+          "median_seconds": 0.001623,
+          "p95_seconds": 0.001831,
+          "timing_basis": "direct_maxdim_1",
+          "derived": false
+        },
+        "derived_incremental_h1": {
+          "median_seconds": 0.000776,
+          "p95_seconds": 0.000982,
+          "timing_basis": "derived_incremental_h1_from_maxdim1_minus_maxdim0",
+          "derived": true
+        }
+      },
+      "memory": {
+        "maxdim_0": {
+          "python_tracemalloc_peak_mb": 0.2791,
+          "rss_before_mb": 263.261719,
+          "rss_after_mb": 263.261719,
+          "rss_delta_mb": 0.0,
+          "vmhwm_before_mb": 266.253906,
+          "vmhwm_after_mb": 266.253906,
+          "ru_maxrss_before_mb": 266.253906,
+          "ru_maxrss_after_mb": 266.253906,
+          "native_peak_rss_mb": 266.253906,
+          "legacy_memory_mb": 0.2791
+        },
+        "maxdim_1": {
+          "python_tracemalloc_peak_mb": 0.279057,
+          "rss_before_mb": 263.261719,
+          "rss_after_mb": 263.261719,
+          "rss_delta_mb": 0.0,
+          "vmhwm_before_mb": 266.253906,
+          "vmhwm_after_mb": 266.253906,
+          "ru_maxrss_before_mb": 266.253906,
+          "ru_maxrss_after_mb": 266.253906,
+          "native_peak_rss_mb": 266.253906,
+          "legacy_memory_mb": 0.279057
         }
       }
     },
@@ -35,28 +121,122 @@
       "tau": 1,
       "homology": {
         "0": {
-          "median_seconds": 0.002553,
-          "p95_seconds": 0.004414,
-          "memory_mb": 0.269193
+          "median_seconds": 0.00082,
+          "p95_seconds": 0.000951,
+          "timing_basis": "direct_maxdim_0",
+          "derived": false,
+          "memory_mb": 0.269371,
+          "memory": {
+            "python_tracemalloc_peak_mb": 0.269371,
+            "rss_before_mb": 263.28125,
+            "rss_after_mb": 263.28125,
+            "rss_delta_mb": 0.0,
+            "vmhwm_before_mb": 266.253906,
+            "vmhwm_after_mb": 266.253906,
+            "ru_maxrss_before_mb": 266.253906,
+            "ru_maxrss_after_mb": 266.253906,
+            "native_peak_rss_mb": 266.253906,
+            "legacy_memory_mb": 0.269371
+          }
         },
         "1": {
-          "median_seconds": 0.003049,
-          "p95_seconds": 0.005918,
-          "memory_mb": 0.269239
+          "median_seconds": 0.000917,
+          "p95_seconds": 0.001093,
+          "timing_basis": "derived_incremental_h1_from_maxdim1_minus_maxdim0",
+          "derived": true,
+          "memory_mb": 0.269324,
+          "memory": {
+            "python_tracemalloc_peak_mb": 0.269324,
+            "rss_before_mb": 263.28125,
+            "rss_after_mb": 263.28125,
+            "rss_delta_mb": 0.0,
+            "vmhwm_before_mb": 266.253906,
+            "vmhwm_after_mb": 266.253906,
+            "ru_maxrss_before_mb": 266.253906,
+            "ru_maxrss_after_mb": 266.253906,
+            "native_peak_rss_mb": 266.253906,
+            "legacy_memory_mb": 0.269324
+          },
+          "derived_incremental": {
+            "median_seconds": 0.000917,
+            "p95_seconds": 0.001093,
+            "timing_basis": "derived_incremental_h1_from_maxdim1_minus_maxdim0",
+            "derived": true
+          },
+          "direct_maxdim_1": {
+            "median_seconds": 0.001765,
+            "p95_seconds": 0.001913,
+            "timing_basis": "direct_maxdim_1",
+            "derived": false
+          }
+        }
+      },
+      "timings": {
+        "direct_maxdim_0": {
+          "median_seconds": 0.00082,
+          "p95_seconds": 0.000951,
+          "timing_basis": "direct_maxdim_0",
+          "derived": false
+        },
+        "direct_maxdim_1": {
+          "median_seconds": 0.001765,
+          "p95_seconds": 0.001913,
+          "timing_basis": "direct_maxdim_1",
+          "derived": false
+        },
+        "derived_incremental_h1": {
+          "median_seconds": 0.000917,
+          "p95_seconds": 0.001093,
+          "timing_basis": "derived_incremental_h1_from_maxdim1_minus_maxdim0",
+          "derived": true
+        }
+      },
+      "memory": {
+        "maxdim_0": {
+          "python_tracemalloc_peak_mb": 0.269371,
+          "rss_before_mb": 263.28125,
+          "rss_after_mb": 263.28125,
+          "rss_delta_mb": 0.0,
+          "vmhwm_before_mb": 266.253906,
+          "vmhwm_after_mb": 266.253906,
+          "ru_maxrss_before_mb": 266.253906,
+          "ru_maxrss_after_mb": 266.253906,
+          "native_peak_rss_mb": 266.253906,
+          "legacy_memory_mb": 0.269371
+        },
+        "maxdim_1": {
+          "python_tracemalloc_peak_mb": 0.269324,
+          "rss_before_mb": 263.28125,
+          "rss_after_mb": 263.28125,
+          "rss_delta_mb": 0.0,
+          "vmhwm_before_mb": 266.253906,
+          "vmhwm_after_mb": 266.253906,
+          "ru_maxrss_before_mb": 266.253906,
+          "ru_maxrss_after_mb": 266.253906,
+          "native_peak_rss_mb": 266.253906,
+          "legacy_memory_mb": 0.269324
         }
       }
     }
   },
+  "section_wall_seconds": {
+    "h2_cases": 0.187208,
+    "h2_oracles": 0.174334,
+    "window_benchmarks": 0.520976,
+    "feature_battery": 0.481527,
+    "persistence_image": 0.012931,
+    "total": 1.38134
+  },
   "extrapolation": {
     "daily_windows": 6000,
-    "stride_1_seconds": 212.824683,
-    "stride_5_seconds": 42.564937,
-    "stride_10_seconds": 21.282468
+    "stride_1_seconds": 70.21522,
+    "stride_5_seconds": 14.043044,
+    "stride_10_seconds": 7.021522
   },
   "primary_extraction_budget_seconds": 900.0,
   "within_budget": true,
-  "feature_battery_seconds": 1.454302,
-  "persistence_image_seconds": 0.000447,
+  "feature_battery_seconds": 0.479804,
+  "persistence_image_seconds": 0.000259,
   "garch_status": "deferred",
   "machine": {
     "platform": "Linux-7.3.9-zen1-1-zen-x86_64-with-glibc2.44",
