@@ -1,8 +1,9 @@
 # Project Roadmap — TDA Quant Engine
 
-Last aligned: 2026-12-25
-Status: Phase 1 active — P1.0, P1.1, P1.2, P1.3, P1.4, P1.5, P1.6 and P1.7 complete;
-G1 and G3 passed locally. P1.8 pending. No market TDA result before G2–G8.
+Last aligned: 2026-12-26
+Status: Phase 1 complete locally — P1.0–P1.8 complete; G1–G8 pass locally;
+all three role sign-offs recorded 2026-12-26; hosted CI pending the initial
+remote push. No market TDA feature or result exists; Phase 2 not started.
 
 Project references:
 
@@ -26,6 +27,10 @@ Project references:
   commands.
 - [reports/phase0_summary.md](reports/phase0_summary.md) — Phase 0 results
   summary.
+- [reports/phase1_synthetic.md](reports/phase1_synthetic.md) — consolidated
+  Phase 1 synthetic validation report.
+- [docs/PHASE1_RESULTS.md](docs/PHASE1_RESULTS.md) — short Phase 1 results
+  page and artifact links.
 
 Working rules:
 
@@ -158,24 +163,26 @@ not implemented; all required Takens/AMI/FNN/window oracles pass locally.
 
 ### P1.8 — Reports and review
 
-- [ ] Write `reports/phase1_synthetic.md`.
-- [ ] Commit schema, lab and benchmark JSON artifacts.
-- [ ] Run full pytest/ruff checks.
-- [ ] TDA Architect, Quant Developer and Financial Validator sign-off.
+- [x] Write `reports/phase1_synthetic.md`.
+- [x] Commit schema, lab and benchmark JSON artifacts.
+- [x] Run full pytest/ruff checks.
+- [x] TDA Architect, Quant Developer and Financial Validator sign-off
+  (all approved 2026-12-26; G8 closed locally; hosted CI pending initial
+  remote push).
 
 ### Phase 1 exit gates
 
 - [x] G1 repository/dependency hygiene (verified locally: Python >=3.15,
   pinned requirements, mypy/ruff/pytest green; first GitHub Actions CI run
   pending initial remote push).
-- [ ] G2 topological oracle matrix.
+- [x] G2 topological oracle matrix.
 - [x] G3 embedding diagnostics (Takens/AMI/FNN oracles, alignment and
   selection-isolation tests green locally; Cao E1/E2 omitted).
-- [ ] G4 frozen causal feature contract.
-- [ ] G5 baseline/CSD contract.
-- [ ] G6 null calibration and negative controls.
-- [ ] G7 runtime and resource budget.
-- [ ] G8 three-role review and report.
+- [x] G4 frozen causal feature contract.
+- [x] G5 baseline/CSD contract.
+- [x] G6 null calibration and negative controls.
+- [x] G7 runtime and resource budget.
+- [x] G8 three-role review and report (all three sign-offs recorded 2026-12-26; G8 closed locally).
 
 ---
 

@@ -9,28 +9,20 @@ is deliberately falsifiable and may be rejected.
 
 ## Current Status
 
-Status snapshot 2026-12-25 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1, P1.3, P1.4, P1.5, P1.6 and P1.7 completion; protocol version `1.0.1`);
-full evidence in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+Status snapshot 2026-12-26 (code baseline commit `9f5cd76`, plus completed P1.8
+report, three-role sign-offs and documentation updates; protocol version
+`1.0.1`); full evidence in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 - **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels, walk-forward splits with purge/embargo, baseline
   volatility features, reports and tests.
-- **Phase 1 (active):** P1.0 (governance, dependencies, config), P1.1
-  (manifolds, dynamical systems, market-like generators and surrogates), P1.2
-  (persistence backend and diagram contract), P1.3 (vectorizations and
-  diagram distances), P1.4 (Takens embeddings, AMI/FNN diagnostics and
-  causal windows), P1.5 (causal topological feature contract and frozen
-  schema `reports/phase1_feature_schema.json`), P1.6 (causal baseline/CSD
-  feature contract in `features/baseline.py`, with GARCH(1,1) explicitly
-  deferred as a secondary baseline at the gate) and P1.7 (evaluation metrics,
-  moving-block bootstrap, purged walk-forward controls, N0/N1/P1/P2
-  calibration lab and extended benchmark, with `reports/phase1_lab.json` and
-  `reports/phase1_benchmark.json`) are complete; P1.8 is pending. Gates G1
-  and G3 pass locally with the first hosted GitHub Actions run pending remote
-  push; G2 and G4–G8 remain open pending the final review. The H2 benchmark
+- **Phase 1 (complete locally):** P1.0–P1.7 and the P1.8 consolidated report
+  `reports/phase1_synthetic.md` plus `docs/PHASE1_RESULTS.md` are complete.
+  Gates G1–G8 pass locally; all three role sign-offs (TDA Architect, Quant
+  Developer, Financial Validator) were recorded 2026-12-26. Hosted GitHub
+  Actions CI remains pending the initial remote push. The H2 benchmark
   decision is `secondary_only`. No market TDA result has been computed or
-  interpreted.
+  interpreted; Phase 2 has not started.
 - **Phase 2/3 (later):** market feature generation, purged walk-forward
   evaluation, negative controls, episode lead/lag diagnostics and final report.
 
@@ -54,6 +46,10 @@ Project references:
 - [docs/DATA.md](docs/DATA.md) — data layout and provenance.
 - [reports/phase0_summary.md](reports/phase0_summary.md) — Phase 0 results
   summary.
+- [reports/phase1_synthetic.md](reports/phase1_synthetic.md) — consolidated
+  Phase 1 synthetic validation report.
+- [docs/PHASE1_RESULTS.md](docs/PHASE1_RESULTS.md) — short Phase 1 results
+  page and gate status.
 
 ## Theoretical Foundation
 

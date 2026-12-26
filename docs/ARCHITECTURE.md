@@ -1,7 +1,7 @@
 # Architecture and Contracts
 
-Status snapshot: 2026-12-25 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1, P1.3, P1.4, P1.5, P1.6 and P1.7 completion). This document describes how
+Status snapshot: 2026-12-26 (code baseline commit `9f5cd76`, plus completed
+P1.8 report, three-role sign-offs and documentation updates). This document describes how
 the code currently in `src/tda_engine/` is structured, which invariants it
 enforces and which parts of the Phase 1 plan are not implemented yet. Related documents:
 [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
@@ -848,15 +848,17 @@ oracles, missing-data/eligibility tests and input/config validation tests.
     `section_wall_seconds` (`h2_cases`, `h2_oracles`, `window_benchmarks`,
     `feature_battery`, `persistence_image`, `total`).
 
-## 12. What is not implemented yet
+## 12. P1.8 report, omissions and current scope
 
-The remaining Phase 1 work package is P1.8: the consolidated Phase 1 report
-`reports/phase1_synthetic.md`, final three-role review/sign-off and closing
-of the remaining exit-gate checklist. P1.7 evaluation utilities, calibration
-harness, negative controls, `reports/phase1_lab.json` and the extended
-`reports/phase1_benchmark.json` are implemented. P1.4 Takens embeddings,
-AMI/FNN diagnostics and causal windows are implemented; Cao E1/E2 remains an
-optional omitted diagnostic. P1.5 implements the frozen
+The P1.8 consolidated report `reports/phase1_synthetic.md` and short results
+page `docs/PHASE1_RESULTS.md` are written, and all three role sign-offs are
+recorded (2026-12-26), closing G8 locally. G1–G8 pass locally; hosted CI
+remains pending the initial remote push. P1.7 evaluation utilities,
+calibration harness, negative controls, `reports/phase1_lab.json` and the
+extended `reports/phase1_benchmark.json` are implemented. P1.4 Takens
+embeddings, AMI/FNN diagnostics and causal windows are implemented; Cao E1/E2
+remains an optional omitted diagnostic. P1.5 implements the frozen
 `reports/phase1_feature_schema.json` contract and causal extraction; P1.6
-implements the frozen baseline/CSD contract with GARCH(1,1) deferred. Market
-feature generation remains blocked until Phase 1 exit gates pass.
+implements the frozen baseline/CSD contract with GARCH(1,1) deferred. H2 is
+`secondary_only` and persistence images are exploratory only. Market feature
+generation remains unimplemented and Phase 2 has not started.

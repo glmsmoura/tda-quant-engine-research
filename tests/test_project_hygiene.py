@@ -291,15 +291,16 @@ def test_readme_documents_entry_points_and_doc_index() -> None:
         assert relative in text, f"README.md does not link {relative}"
 
 
-def test_phase1_plan_header_reflects_in_progress_status() -> None:
+def test_phase1_plan_header_reflects_completed_status() -> None:
     """Given docs/PHASE1_PLAN.md.
     When its status header is checked.
-    Then it reflects in-progress status and omits stale planned-status and test-count text.
+    Then it reflects completed status and omits stale planned/in-progress and test-count text.
     """
     text = (ROOT / "docs" / "PHASE1_PLAN.md").read_text(encoding="utf-8")
     assert "Status: **planned**" not in text
     assert "72 passing tests" not in text
-    assert "Status: **in progress**" in text
+    assert "Status: **in progress**" not in text
+    assert "Status: **complete**" in text
 
 
 def test_project_status_matches_tracked_reports() -> None:

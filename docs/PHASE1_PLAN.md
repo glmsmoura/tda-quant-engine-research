@@ -1,7 +1,9 @@
 # Phase 1 Plan — Topological Feature Engine and Synthetic Validation Lab
 
-Status: **in progress** (P1.0–P1.7 complete; P1.8 pending; G1 and G3 pass
-locally; see [PROJECT_STATUS.md](PROJECT_STATUS.md))
+Status: **complete** (P1.0–P1.8 complete; G1–G8 pass locally; all three role
+sign-offs recorded 2026-12-26; hosted CI pending the initial remote push; see
+[PROJECT_STATUS.md](PROJECT_STATUS.md) and
+[PHASE1_RESULTS.md](PHASE1_RESULTS.md))
 Version: 1.0
 Date: 2026-12-19
 Pre-requisites: Phase 0 complete (data pipeline, labels, walk-forward splits,
@@ -12,7 +14,8 @@ Related project documents: [README.md](../README.md),
 [CONTEXT.md](../CONTEXT.md), [TODO.md](../TODO.md), [AGENTS.md](../AGENTS.md),
 [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [INSPIRATIONS.md](INSPIRATIONS.md),
 [ARCHITECTURE.md](ARCHITECTURE.md), [TESTING.md](TESTING.md),
-[PROJECT_STATUS.md](PROJECT_STATUS.md), [DATA.md](DATA.md).
+[PROJECT_STATUS.md](PROJECT_STATUS.md), [PHASE1_RESULTS.md](PHASE1_RESULTS.md),
+[DATA.md](DATA.md).
 
 ---
 
@@ -541,7 +544,9 @@ native_peak_delta_mb, 1e-6)`, and `ru_maxrss` stays informational and excluded
 from formulas (`ru_maxrss_isolated=false`) because Linux fork/exec can inherit
 the parent high-water mark. RSS deltas measure additional resident memory, not
 total native allocated bytes; allocator page reuse can legitimately yield
-zero. P1.8 remains for the consolidated report and role sign-off.
+zero. P1.8 reports `reports/phase1_synthetic.md` and
+`docs/PHASE1_RESULTS.md` are written; all three role sign-offs are recorded
+(2026-12-26); hosted CI remains pending the initial remote push.
 
 The N=720 synthetic lab series cannot support the frozen market protocol's
 five-year training window, so the lab uses the named short-series splitter
@@ -630,6 +635,11 @@ Acceptance:
   before Phase 2).
 
 ### P1.8 — Reports, documentation, final review and exit gate
+
+Status: **complete** on 2026-12-26 — `reports/phase1_synthetic.md` and
+`docs/PHASE1_RESULTS.md` are written, schema/lab/benchmark JSON artifacts are
+tracked, local checks pass, and the three-role sign-offs are recorded. Hosted
+CI remains pending the initial remote push.
 
 Tasks:
 
@@ -809,8 +819,11 @@ checker catches a deliberately leaky stub (as in Phase 0 `test_leakage.py`).
 | G7 — Runtime | Benchmark recorded; primary extraction extrapolation <= 15 min or approved documented exception; memory and H2 decision recorded |
 | G8 — Review | Three-role review sign-off recorded; `reports/phase1_synthetic.md` lists known limitations and exact reproduction commands; no unresolved leakage or correctness bug |
 
-Failure of any gate blocks Phase 2 market feature rollout. Fixing the failure
-is Phase 1 work; gates are not waived silently.
+Gate status at 2026-12-26: G1–G8 are verified locally, with the three-role
+sign-off closing G8 locally. Hosted GitHub Actions CI remains pending the
+initial remote push; no hosted CI pass is claimed. Failure of any gate blocks
+Phase 2 market feature rollout. Fixing a failure is Phase 1 work; gates are
+not waived silently.
 
 ---
 
@@ -850,13 +863,14 @@ is Phase 1 work; gates are not waived silently.
    and synthetic manifold oracles pass.
 2. **Checkpoint B (after P1.3–P1.4):** vectorization/distance oracles pass;
    Takens/AMI/FNN/window causality tests pass. **Reached locally:** P1.3 and
-   P1.4 are complete and their tests/lint pass; G2 remains to be closed and
-   G3 passes locally.
+   P1.4 are complete and their tests/lint pass; G2 and G3 pass locally.
 3. **Checkpoint C (after P1.5–P1.6):** topological and baseline feature
    contracts frozen and schema exported; all causality/baseline tests pass.
 4. **Checkpoint D (after P1.7–P1.8):** synthetic calibration lab (N0/N1/P1/P2),
    negative controls and benchmark pass; reports written; three-role review
-   sign-off; Phase 2 may start.
+   sign-off; Phase 2 may start. **Completed locally (2026-12-26):** P1.7 and
+   P1.8 complete; G1–G8 pass locally; all three role sign-offs recorded;
+   hosted CI pending the first remote push; Phase 2 not started.
 
 Each checkpoint should be committed once tests/lint pass, with an English
 commit message describing the completed work package(s). Any deviation from

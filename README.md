@@ -10,30 +10,25 @@ protocol.
 
 ## Current status
 
-Status snapshot 2026-12-25 (code baseline commit `a8f5f4d`, plus follow-up
-P1.1/P1.3/P1.4/P1.5/P1.6/P1.7 completion and Python 3.15 stack refresh;
-protocol version `1.0.1`). Full evidence and numbers are in
+Status snapshot 2026-12-26 (code baseline commit `9f5cd76`, plus completed P1.8
+report, three-role sign-offs and documentation updates; protocol version
+`1.0.1`). Full evidence and numbers are in
 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 - **Phase 0 — complete:** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels (`H = 20`, `delta = 7%`), purged/embargoed
   walk-forward splits, realized-volatility baseline, reports and manifest.
-- **Phase 1 — in progress:** P1.0 (governance/dependencies/config), P1.1
-  (synthetic manifolds, dynamics, market-like generators and surrogates), P1.2
-  (persistence backend and diagram contract), P1.3 (vectorizations and diagram
-  distances), P1.4 (Takens embeddings, AMI/FNN diagnostics and causal
-  windows), P1.5 (causal topological feature contract and schema
-  `reports/phase1_feature_schema.json`), P1.6 (causal baseline/CSD
-  contract with GARCH(1,1) explicitly deferred as a secondary baseline) and
-  P1.7 (evaluation metrics, moving-block bootstrap, purged walk-forward
-  controls, N0/N1/P1/P2 calibration lab and benchmark extension, with
-  `reports/phase1_lab.json` and `reports/phase1_benchmark.json`) are complete;
-  P1.8 is pending. Gates G1 and G3 pass locally; G2 and G4–G8 remain open.
-- **No market TDA result exists yet.** Market TDA features may only be
-  computed and interpreted after all Phase 1 exit gates (G2–G8) pass.
+- **Phase 1 — complete locally:** P1.0–P1.7 and the consolidated P1.8 report
+  `reports/phase1_synthetic.md` plus `docs/PHASE1_RESULTS.md` are complete.
+  Gates G1–G8 pass locally; all three role sign-offs (TDA Architect, Quant
+  Developer, Financial Validator) were recorded 2026-12-26. Hosted GitHub
+  Actions CI remains pending the initial remote push.
+- **No market TDA result exists yet.** Market TDA features have not been
+  computed or interpreted; Phase 1 exit gates are recorded locally, with
+  hosted CI confirmation pending the initial remote push.
 - `reports/phase1_benchmark.json` records the H2 decision: `secondary_only`.
-- The first GitHub Actions CI run is pending the initial remote push; the
-  local quality gate (`bash scripts/check.sh`) is green.
+- The first hosted GitHub Actions CI run is pending the initial remote
+  push; the local quality gate (`bash scripts/check.sh`) is green.
 
 ## Quickstart
 
@@ -193,6 +188,8 @@ Quant500 panel):
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Module map, data flow, configuration schema, diagram conventions and CLI reference. |
 | [`docs/TESTING.md`](docs/TESTING.md) | Test commands, markers, CI workflow and per-file test map. |
 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | Status snapshot, quality evidence, Phase 0 numbers, H2 decision and R01–R36 audit register. |
+| [`docs/PHASE1_RESULTS.md`](docs/PHASE1_RESULTS.md) | Short Phase 1 results page, gate status and artifact links. |
+| [`reports/phase1_synthetic.md`](reports/phase1_synthetic.md) | Consolidated Phase 1 synthetic validation report, limitations and sign-offs. |
 | [`docs/DATA.md`](docs/DATA.md) | Data layout, raw/processed reconciliation, provenance and refresh commands. |
 | [`docs/INSPIRATIONS.md`](docs/INSPIRATIONS.md) | Related-work survey and design lessons. |
 
