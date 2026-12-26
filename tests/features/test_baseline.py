@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from threadpoolctl import threadpool_limits
 
 import tda_engine.features as features_pkg
 from tda_engine.features.baseline import (
@@ -804,7 +805,8 @@ def test_row_mask_true_iff_all_seven_features_finite_and_exact_columns() -> None
 
 def test_realistic_panel_runtime_within_benchmark_budget() -> None:
     """Given a deterministic realistic synthetic panel of 583 tickers by 120 sessions.
-    When the default baseline builder computes all seven features.
+    When the default baseline builder computes all seven features with BLAS pools
+    capped at one thread to avoid host-contention oversubscription.
     Then the build completes within budget_seconds_per_case from the recorded
     Phase 1 benchmark report and emits finite final-row features.
     """
@@ -826,9 +828,10 @@ def test_realistic_panel_runtime_within_benchmark_budget() -> None:
     index_returns = pd.Series(rng.normal(scale=0.01, size=session_count), index=dates)
     vix_close = pd.Series(rng.uniform(12.0, 30.0, size=session_count), index=dates)
 
-    start = time.perf_counter()
-    result = BaselineFeatureBuilder().build(index_returns, panel_returns, vix_close)
-    elapsed = time.perf_counter() - start
+    with threadpool_limits(limits=1):
+        start = time.perf_counter()
+        result = BaselineFeatureBuilder().build(index_returns, panel_returns, vix_close)
+        elapsed = time.perf_counter() - start
 
     assert elapsed < budget, f"baseline build took {elapsed:.3f}s, budget={budget:.3f}s"
     assert result.features.shape == (session_count, len(BASELINE_FEATURE_COLUMNS))
