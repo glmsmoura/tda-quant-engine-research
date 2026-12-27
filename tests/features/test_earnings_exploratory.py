@@ -1,0 +1,244 @@
+"""Feature: Phase 2 exploratory earnings-conditioned extensions (causal)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from tda_engine.features.earnings import (
+    EARNINGS_BASE_COLUMNS,
+    EARNINGS_EXPLORATORY_COLUMNS,
+    EARNINGS_INTERACTION_COLUMNS,
+    EARNINGS_METADATA_COLUMNS,
+    build_earnings_features,
+)
+
+
+def _calendar() -> pd.DatetimeIndex:
+    return pd.bdate_range("2024-01-02", periods=12)
+
+
+def _earnings() -> pd.DataFrame:
+    dates = _calendar()
+    return pd.DataFrame(
+        {
+            "ticker": ["AAA", "BBB", "AAA", "CCC", "AAA"],
+            "announcement_date": pd.to_datetime([dates[1], dates[2], dates[4], dates[6], dates[8]]),
+            "effective_date": pd.to_datetime([dates[2], dates[2], dates[4], dates[7], dates[9]]),
+            "session_used": [
+                "after_close",
+                "before_open",
+                "before_open",
+                "after_close",
+                "after_close",
+            ],
+        }
+    )
+
+
+def test_earnings_features_are_causal_aligned_and_known_by_hand() -> None:
+    """Given a small announcement table on a trading calendar.
+    When exploratory earnings features are built.
+    Then trailing counts, density, pre/post indicators and interactions follow
+    the effective-date alignment and only announcements known at ``t``.
+    """
+    dates = _calendar()
+    earnings = _earnings()
+    baseline = pd.DataFrame(
+        {
+            "rv20": np.arange(len(dates), dtype=float) + 1.0,
+            "vix_log": np.full(len(dates), 3.0),
+            "csd_ar1_60": np.linspace(-0.2, 0.2, len(dates)),
+        },
+        index=dates,
+    )
+    build = build_earnings_features(
+        earnings,
+        dates,
+        eligible_tickers=("AAA", "BBB", "CCC"),
+        baseline_features=baseline,
+    )
+    features = build.features
+    assert list(features.columns) == [
+        *EARNINGS_BASE_COLUMNS,
+        *EARNINGS_INTERACTION_COLUMNS,
+        *EARNINGS_METADATA_COLUMNS,
+    ]
+    assert features.index.equals(dates)
+    assert build.metadata["tier"] == "exploratory"
+    assert build.metadata["primary_test_allowed"] is False
+
+    # Effective events: dates[2] has two announcements (one after-close from
+    # dates[1], one before-open), dates[4] one, dates[7] one, dates[9] one.
+    assert features["earnings_count_1d"].tolist() == [0, 0, 2, 0, 1, 0, 0, 1, 0, 1, 0, 0]
+    assert features["earnings_count_5d"].tolist() == [0, 0, 2, 2, 3, 3, 3, 2, 2, 2, 2, 2]
+    assert features["earnings_count_20d"].tolist() == [
+        0,
+        0,
+        2,
+        2,
+        3,
+        3,
+        3,
+        4,
+        4,
+        5,
+        5,
+        5,
+    ]
+    assert features["earnings_density_20d"].tolist() == pytest.approx(
+        np.asarray(features["earnings_count_20d"], dtype=float) / 3.0
+    )
+    assert features["earnings_event_today"].tolist() == [
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+    ]
+    assert features["earnings_post_5d"].tolist() == [
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+    ]
+    # Announcement on dates[1] after close is known at dates[1] close and
+    # effective at dates[2]; dates[6] after close effective dates[7]; dates[8]
+    # after close effective dates[9].
+    assert features["earnings_pre_effective_1d"].tolist() == [
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+    ]
+    assert features["earnings_density_20d_x_rv20"].tolist() == pytest.approx(
+        features["earnings_density_20d"].to_numpy(dtype=float)
+        * baseline["rv20"].to_numpy(dtype=float)
+    )
+    assert features["earnings_density_20d_x_vix_log"].tolist() == pytest.approx(
+        features["earnings_density_20d"].to_numpy(dtype=float) * 3.0
+    )
+    assert features["mask_earnings_base"].all()
+    assert features["mask_earnings_with_baseline"].all()
+
+
+def test_earnings_features_future_poisoning_and_truncation_invariance() -> None:
+    """Given announcements known up to a cutoff plus future records.
+    When future announcements are added or the table is truncated.
+    Then rows at or before the cutoff are bit-identical and future rows change.
+    """
+    dates = _calendar()
+    earnings = _earnings()
+    baseline = pd.DataFrame(
+        {"rv20": 20.0, "vix_log": 3.0, "csd_ar1_60": 0.1},
+        index=dates,
+    )
+    baseline[:] = np.linspace(1.0, 12.0, len(dates))[:, None]
+    base = build_earnings_features(
+        earnings, dates, eligible_tickers=("AAA", "BBB", "CCC"), baseline_features=baseline
+    )
+    cutoff = dates[5]
+    future = pd.DataFrame(
+        {
+            "ticker": ["AAA", "BBB", "CCC"],
+            "announcement_date": pd.to_datetime([dates[6], dates[7], dates[10]]),
+            "effective_date": pd.to_datetime([dates[7], dates[8], dates[11]]),
+            "session_used": ["after_close", "after_close", "after_close"],
+        }
+    )
+    poisoned = build_earnings_features(
+        pd.concat([earnings, future], ignore_index=True),
+        dates,
+        eligible_tickers=("AAA", "BBB", "CCC"),
+        baseline_features=baseline,
+    )
+    prefix = dates <= cutoff
+    assert (
+        base.features.loc[prefix].to_numpy(dtype=float).tobytes()
+        == poisoned.features.loc[prefix].to_numpy(dtype=float).tobytes()
+    )
+    assert not np.array_equal(
+        base.features.loc[~prefix, EARNINGS_BASE_COLUMNS].to_numpy(dtype=float),
+        poisoned.features.loc[~prefix, EARNINGS_BASE_COLUMNS].to_numpy(dtype=float),
+    )
+    truncated = build_earnings_features(
+        earnings.loc[earnings["effective_date"] <= cutoff],
+        dates,
+        eligible_tickers=("AAA", "BBB", "CCC"),
+        baseline_features=baseline,
+    )
+    assert (
+        base.features.loc[prefix].to_numpy(dtype=float).tobytes()
+        == truncated.features.loc[prefix].to_numpy(dtype=float).tobytes()
+    )
+
+
+def test_earnings_features_align_nonsession_effective_dates_and_exclude_outside_calendar() -> None:
+    """Given effective dates that are not sessions or lie beyond the calendar.
+    When features are built.
+    Then dates roll forward to the next session and post-calendar records drop.
+    """
+    dates = _calendar()
+    earnings = pd.DataFrame(
+        {
+            "ticker": ["AAA", "BBB"],
+            "announcement_date": pd.to_datetime(["2024-01-06", "2024-03-01"]),
+            "effective_date": pd.to_datetime(["2024-01-08", "2024-02-28"]),
+            "session_used": ["after_close", "before_open"],
+        }
+    )
+    earnings.loc[1, "effective_date"] = pd.Timestamp("2024-03-01")
+    build = build_earnings_features(earnings, dates, eligible_tickers=("AAA", "BBB"))
+    # 2024-01-06 is Saturday -> next session is Monday 2024-01-08 (dates[4]).
+    assert build.features["earnings_count_1d"].iloc[4] == 1.0
+    assert build.features["earnings_pre_effective_1d"].sum() == 0.0
+    assert build.stats["rows_dropped_after_calendar"] == 1
+
+
+def test_earnings_features_masks_when_baseline_missing_and_invalid_inputs() -> None:
+    """Given missing baseline rows or malformed inputs.
+    When features are built.
+    Then interactions are NaN with an explicit mask and invalid inputs raise.
+    """
+    dates = _calendar()
+    earnings = _earnings()
+    baseline = pd.DataFrame({"rv20": np.nan, "vix_log": 3.0, "csd_ar1_60": 0.1}, index=dates)
+    build = build_earnings_features(
+        earnings, dates, eligible_tickers=("AAA", "BBB", "CCC"), baseline_features=baseline
+    )
+    assert build.features["earnings_density_20d_x_rv20"].isna().all()
+    assert build.features["earnings_density_20d_x_vix_log"].notna().all()
+    assert not build.features["mask_earnings_with_baseline"].any()
+    with pytest.raises(ValueError):
+        build_earnings_features(earnings.drop(columns=["effective_date"]), dates)
+    with pytest.raises(ValueError):
+        build_earnings_features(earnings, dates[::-1])
+    with pytest.raises(ValueError):
+        build_earnings_features(earnings, pd.DatetimeIndex([dates[0], dates[0]]))
+    duplicated = pd.concat([earnings, earnings.iloc[[0]]], ignore_index=True)
+    assert len(EARNINGS_EXPLORATORY_COLUMNS) == 10
+    build_earnings_features(duplicated, dates)
