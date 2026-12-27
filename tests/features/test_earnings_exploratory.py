@@ -198,25 +198,29 @@ def test_earnings_features_future_poisoning_and_truncation_invariance() -> None:
 
 
 def test_earnings_features_align_nonsession_effective_dates_and_exclude_outside_calendar() -> None:
-    """Given effective dates that are not sessions or lie beyond the calendar.
+    """Given effective dates that are not sessions, before the calendar or beyond it.
     When features are built.
-    Then dates roll forward to the next session and post-calendar records drop.
+    Then non-session dates roll forward, pre-calendar records are dropped before
+    counting and post-calendar records are excluded.
     """
     dates = _calendar()
     earnings = pd.DataFrame(
         {
-            "ticker": ["AAA", "BBB"],
-            "announcement_date": pd.to_datetime(["2024-01-06", "2024-03-01"]),
-            "effective_date": pd.to_datetime(["2024-01-08", "2024-02-28"]),
-            "session_used": ["after_close", "before_open"],
+            "ticker": ["AAA", "BBB", "CCC"],
+            "announcement_date": pd.to_datetime(["2024-01-06", "2023-12-20", "2024-03-01"]),
+            "effective_date": pd.to_datetime(["2024-01-08", "2023-12-29", "2024-03-01"]),
+            "session_used": ["after_close", "after_close", "before_open"],
         }
     )
-    earnings.loc[1, "effective_date"] = pd.Timestamp("2024-03-01")
-    build = build_earnings_features(earnings, dates, eligible_tickers=("AAA", "BBB"))
+    build = build_earnings_features(earnings, dates, eligible_tickers=("AAA", "BBB", "CCC"))
     # 2024-01-06 is Saturday -> next session is Monday 2024-01-08 (dates[4]).
     assert build.features["earnings_count_1d"].iloc[4] == 1.0
+    assert build.features["earnings_count_1d"].iloc[0] == 0.0
+    assert build.features["earnings_count_1d"].sum() == 1.0
     assert build.features["earnings_pre_effective_1d"].sum() == 0.0
+    assert build.stats["rows_dropped_before_calendar"] == 1
     assert build.stats["rows_dropped_after_calendar"] == 1
+    assert build.stats["announcements_counted"] == 1
 
 
 def test_earnings_features_masks_when_baseline_missing_and_invalid_inputs() -> None:

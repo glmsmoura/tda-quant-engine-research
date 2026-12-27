@@ -164,10 +164,13 @@ def build_earnings_features(
     announce_ns = np.asarray(filtered["announcement_date"].to_numpy(), dtype="datetime64[ns]")
 
     effective_positions = np.searchsorted(values, effective_ns, side="left")
-    valid_effective = effective_ns <= np.datetime64(last_session.to_datetime64(), "ns")
-    pre_before = int(np.sum(effective_ns < np.datetime64(first_session.to_datetime64(), "ns")))
-    after_calendar_dropped = int(np.sum(~valid_effective))
-    before_calendar_dropped = pre_before
+    first_ns = np.datetime64(first_session.to_datetime64(), "ns")
+    last_ns_calendar = np.datetime64(last_session.to_datetime64(), "ns")
+    before_calendar_mask = effective_ns < first_ns
+    after_calendar_mask = effective_ns > last_ns_calendar
+    valid_effective = ~before_calendar_mask & ~after_calendar_mask
+    before_calendar_dropped = int(np.sum(before_calendar_mask))
+    after_calendar_dropped = int(np.sum(after_calendar_mask))
 
     counts = np.zeros(len(sessions), dtype=float)
     event_positions = effective_positions[valid_effective & (effective_positions < len(sessions))]
