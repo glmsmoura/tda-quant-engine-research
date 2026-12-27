@@ -322,6 +322,9 @@ def verify_phase2_snapshot(root: Path | str, snapshot_path: Path | str) -> dict[
     feature_schema = snapshot.get("feature_schema")
     if feature_schema is not None:
         _verify_snapshot_entry(project_root, "feature_schema", feature_schema)
+    episodes = snapshot.get("episodes")
+    if episodes is not None:
+        _verify_snapshot_entry(project_root, "episodes", episodes)
     return snapshot
 
 

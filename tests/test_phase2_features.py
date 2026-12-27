@@ -108,6 +108,8 @@ def _make_snapshot(tmp_path: Path) -> Path:
     schema_path = tmp_path / "reports" / "phase1_feature_schema.json"
     schema_path.parent.mkdir()
     schema_path.write_text(json.dumps({"schema_version": "1.1.0"}), encoding="utf-8")
+    episodes_path = tmp_path / "reports" / "phase2_episodes.csv"
+    episodes_path.write_text("episode_id,name\n1,synthetic\n", encoding="utf-8")
     snapshot = {
         "snapshot_version": "1.0.0",
         "phase": 2,
@@ -134,6 +136,13 @@ def _make_snapshot(tmp_path: Path) -> Path:
             "path": "reports/phase1_feature_schema.json",
             "schema_version": "1.1.0",
             "sha256": _sha256(schema_path),
+        },
+        "episodes": {
+            "path": "reports/phase2_episodes.csv",
+            "rows": 1,
+            "columns": 2,
+            "size_bytes": episodes_path.stat().st_size,
+            "sha256": _sha256(episodes_path),
         },
         "environment": {"python": "3.15.3", "packages": {}},
     }
@@ -283,6 +292,7 @@ def test_verify_phase2_snapshot_detects_hash_drift_missing_files_and_manifest_ch
         tmp_path / "config" / "parameters.yaml",
         tmp_path / "config" / "paths.yaml",
         tmp_path / "reports" / "phase1_feature_schema.json",
+        tmp_path / "reports" / "phase2_episodes.csv",
         tmp_path / "data" / "manifest.json",
     )
     for target in tamper_targets:
