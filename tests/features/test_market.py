@@ -291,7 +291,8 @@ def test_build_market_features_aligns_inputs_and_reports_mask_audit() -> None:
         **_small_settings(),  # type: ignore[arg-type]
     )
     assert build.features.index.equals(dates)
-    assert build.fold_params.columns.tolist() == [
+    fold_params = build.fold_params
+    assert fold_params.columns.tolist() == [
         "fold",
         "train_start",
         "train_end",
@@ -303,8 +304,11 @@ def test_build_market_features_aligns_inputs_and_reports_mask_audit() -> None:
         "embedding_delay",
         "dimension_fallback",
         "delay_fallback",
-        "selection_seconds",
     ]
+    # Frozen fold parameters must be content-deterministic: no runtime column.
+    assert all(not str(column).endswith("_seconds") for column in fold_params.columns)
+    assert "selection_seconds" in build.stats
+    assert "extraction_seconds" in build.stats
     assert build.fold_params["test_rows"].sum() >= len(folds)
     audit = audit_market_feature_masks(build.features, build.fold_params)
     assert audit["mask_compatibility"]["mask_B_T_primary_equals_and"] is True

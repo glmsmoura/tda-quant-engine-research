@@ -219,6 +219,13 @@ def test_build_phase2_feature_tables_aligns_schema_masks_and_is_deterministic() 
     assert audit["market_stats"]["mask_B_T_primary_rows"] == int(mask_bt.sum())
     assert audit["earnings_stats"]["eligible_universe_size"] == 4
     assert audit["earnings_metadata"]["primary_test_allowed"] is False
+    # Frozen fold table and audit must be content-deterministic: runtime lives
+    # only in build stats/runtime and the manifest, never in tracked artifacts.
+    assert first.market.fold_params.equals(second.market.fold_params)
+    assert first.audit == second.audit
+    assert all(not key.endswith("_seconds") for key in audit["market_stats"])
+    assert "selection_seconds" in first.market.stats
+    assert "extraction_seconds" in first.market.stats
 
 
 def test_build_phase2_feature_tables_is_causal_under_future_poisoning(tmp_path: Path) -> None:

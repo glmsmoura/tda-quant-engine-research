@@ -43,7 +43,6 @@ FOLD_PARAM_COLUMNS: tuple[str, ...] = (
     "embedding_delay",
     "dimension_fallback",
     "delay_fallback",
-    "selection_seconds",
 )
 
 
@@ -177,11 +176,9 @@ def select_fold_embedding_parameters(
         train_values = series.iloc[fold.train_idx].dropna().to_numpy(dtype=float)
         if train_values.size == 0:
             raise ValueError(f"fold {fold.fold} has no finite training returns")
-        started = time.perf_counter()
         dim_value, delay_value, diagnostics = fit_embedding_parameters(
             train_values, dim_range, max_delay
         )
-        elapsed = time.perf_counter() - started
         records.append(
             {
                 "fold": int(fold.fold),
@@ -195,7 +192,6 @@ def select_fold_embedding_parameters(
                 "embedding_delay": int(delay_value),
                 "dimension_fallback": bool(diagnostics.dimension_fallback),
                 "delay_fallback": bool(diagnostics.delay_fallback),
-                "selection_seconds": float(elapsed),
             }
         )
     return pd.DataFrame(records, columns=list(FOLD_PARAM_COLUMNS))
@@ -252,9 +248,11 @@ def build_market_features(
     panel_returns = np.log(panel / panel.shift(1))
     baseline = BaselineFeatureBuilder().build(returns, panel_returns, vix, timestamps=dates)
 
+    started_selection = time.perf_counter()
     fold_params = select_fold_embedding_parameters(
         returns=returns, folds=folds, dim_range=dim_range, max_delay=max_delay
     )
+    selection_seconds = time.perf_counter() - started_selection
     started_extract = time.perf_counter()
     pairs = sorted(
         {
@@ -329,7 +327,7 @@ def build_market_features(
         "normalization_window": int(normalization_window),
         "normalization_min_periods": int(normalization_min_periods),
         "distinct_embedding_pairs": int(len(pairs)),
-        "selection_seconds": float(fold_params["selection_seconds"].sum()),
+        "selection_seconds": float(selection_seconds),
         "extraction_seconds": float(extraction_seconds),
         "mask_B_rows": int(mask_b.sum()),
         "mask_T_primary_rows": int(mask_t.sum()),

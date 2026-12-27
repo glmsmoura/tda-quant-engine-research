@@ -210,7 +210,11 @@ def _build_audit(
     return {
         "audit_version": PHASE2_AUDIT_VERSION,
         "market_masks": market_masks,
-        "market_stats": market_build.stats,
+        "market_stats": {
+            key: value
+            for key, value in market_build.stats.items()
+            if not str(key).endswith("_seconds")
+        },
         "earnings_masks": earnings_masks,
         "earnings_stats": earnings_build.stats,
         "earnings_metadata": earnings_build.metadata,
