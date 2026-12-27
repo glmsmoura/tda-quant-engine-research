@@ -1,0 +1,98 @@
+{
+  "snapshot_version": "1.0.0",
+  "phase": 2,
+  "protocol_version": "1.0.1",
+  "generated_at": "2026-12-27T03:05:49+00:00",
+  "git_commit": "8b956b92f99c4b52bf47bd745c50f5de3e924d95",
+  "command": "python scripts/freeze_phase2_snapshot.py",
+  "manifest": {
+    "path": "data/manifest.json",
+    "sha256": "8a5e7a9570755a94c3cca38dd986c21067a881f36b996a53ff0342758ca54e4f"
+  },
+  "manifest_sha256": "8a5e7a9570755a94c3cca38dd986c21067a881f36b996a53ff0342758ca54e4f",
+  "files": {
+    "market_data": {
+      "path": "data/external/market_data.parquet",
+      "rows": 12063,
+      "columns": 8,
+      "size_bytes": 438532,
+      "sha256": "2c73023cb27db0e642e8d8fcf7697a306fa51f97cd9badb809bdeef07d8e72e3"
+    },
+    "prices_clean": {
+      "path": "data/processed/prices_clean.parquet",
+      "rows": 3119743,
+      "columns": 10,
+      "size_bytes": 84091791,
+      "sha256": "a3bfbc34e5326111c42bf084eb8d5421e7719671fd444fc80d3867d07a481e5b"
+    },
+    "earnings_clean_parquet": {
+      "path": "data/processed/earnings_clean.parquet",
+      "rows": 64754,
+      "columns": 20,
+      "size_bytes": 3179230,
+      "sha256": "9ad915167e2b637e9681ff0def7b4d6d2fc482c197e8eb900a524da491599054"
+    },
+    "labels_parquet": {
+      "path": "data/processed/labels.parquet",
+      "rows": 6030,
+      "columns": 5,
+      "size_bytes": 151436,
+      "sha256": "13434bc009deaad715db61f468fa87eefe56f822c25af62c8b7a2df8773cd51e"
+    },
+    "parameters": {
+      "path": "config/parameters.yaml",
+      "rows": 61,
+      "columns": null,
+      "size_bytes": 2226,
+      "sha256": "bd08bfc6e54ffe6ee2d8cdb55a38671c8c50ed6b906f682a1c6f915b6987fda0"
+    },
+    "paths": {
+      "path": "config/paths.yaml",
+      "rows": 21,
+      "columns": null,
+      "size_bytes": 711,
+      "sha256": "ae991b940d8e7b9750b63c50fe4954b21c9f186ac54edecc596b9b2496d3471e"
+    },
+    "feature_schema": {
+      "path": "reports/phase1_feature_schema.json",
+      "rows": 617,
+      "columns": null,
+      "size_bytes": 37562,
+      "sha256": "bbc92e9902b6a6a8c179a0135350bc62b6a5b6723859d640577bf28da46f47c9"
+    }
+  },
+  "config": {
+    "parameters": {
+      "path": "config/parameters.yaml",
+      "sha256": "bd08bfc6e54ffe6ee2d8cdb55a38671c8c50ed6b906f682a1c6f915b6987fda0"
+    },
+    "paths": {
+      "path": "config/paths.yaml",
+      "sha256": "ae991b940d8e7b9750b63c50fe4954b21c9f186ac54edecc596b9b2496d3471e"
+    }
+  },
+  "feature_schema": {
+    "path": "reports/phase1_feature_schema.json",
+    "schema_version": "1.1.0",
+    "sha256": "bbc92e9902b6a6a8c179a0135350bc62b6a5b6723859d640577bf28da46f47c9"
+  },
+  "environment": {
+    "python": "3.15.3",
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.10.0",
+      "pyarrow": "27.0.0",
+      "ripser": "0.7.1",
+      "persim": "0.4.3"
+    }
+  },
+  "episodes": {
+    "path": "reports/phase2_episodes.csv",
+    "rows": 12,
+    "columns": 11,
+    "sha256": "97f5918b0dd76be9a992abec42706f9b7fccc4182904a3678ee163d54566f745",
+    "rule": "drawdown >= 10% from 252-session rolling peak; one recovery-defined episode"
+  }
+}
