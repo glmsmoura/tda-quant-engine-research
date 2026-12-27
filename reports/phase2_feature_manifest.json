@@ -1,0 +1,216 @@
+{
+  "manifest_version": "1.0.0",
+  "phase": 2,
+  "protocol_version": "1.0.1",
+  "generated_at": "2026-12-27T04:00:08+00:00",
+  "git_commit": "e24c137b1bc5912fec1f713345c48c5884c93241",
+  "command": "python scripts/build_phase2_features.py",
+  "snapshot": {
+    "path": "reports/phase2_snapshot.json",
+    "sha256": "26260bcda682b32e59703bd2cb8a9f1ee5409caffeacd6e5386256373908e7c9",
+    "snapshot_version": "1.0.0",
+    "manifest_sha256": "8a5e7a9570755a94c3cca38dd986c21067a881f36b996a53ff0342758ca54e4f",
+    "git_commit": "8b956b92f99c4b52bf47bd745c50f5de3e924d95"
+  },
+  "feature_schema": {
+    "path": "reports/phase1_feature_schema.json",
+    "schema_version": "1.1.0",
+    "sha256": "bbc92e9902b6a6a8c179a0135350bc62b6a5b6723859d640577bf28da46f47c9"
+  },
+  "config": {
+    "parameters": {
+      "path": "config/parameters.yaml",
+      "sha256": "bd08bfc6e54ffe6ee2d8cdb55a38671c8c50ed6b906f682a1c6f915b6987fda0"
+    },
+    "paths": {
+      "path": "config/paths.yaml",
+      "sha256": "ae991b940d8e7b9750b63c50fe4954b21c9f186ac54edecc596b9b2496d3471e"
+    }
+  },
+  "parameters": {
+    "window": 100,
+    "stride": 1,
+    "dim_range": [
+      3,
+      5
+    ],
+    "max_delay": 20,
+    "normalization_window": 252,
+    "normalization_min_periods": 60,
+    "embedding_selection": "AMI/FNN selected on each fold's training rows only and locked for test rows; fold-0 parameters also fill pre-first-fold rows",
+    "protocol_version": "1.0.1",
+    "homology_dimensions": [
+      0,
+      1
+    ],
+    "walk_forward": {
+      "train_years": 5,
+      "test_months": 6,
+      "embargo_days": 20,
+      "horizon_days": 20,
+      "expanding": true,
+      "min_train_days": 252,
+      "purge_days": 40
+    },
+    "label_definition": {
+      "horizon_days": 20,
+      "drawdown_threshold": 0.07,
+      "feature_label_alignment": "feature at t uses data <= t; label starts at t+1"
+    },
+    "normalization": {
+      "method": "trailing robust z (median/IQR, mean/std fallback)",
+      "lookback_sessions": 252,
+      "min_periods": 60,
+      "causal": true
+    },
+    "earnings_exploratory": {
+      "tier": "exploratory",
+      "primary_test_allowed": false,
+      "eligible_ticker_count": 583,
+      "density_window_sessions": 20,
+      "pre_window_sessions": 5,
+      "alignment": "effective_date rolled forward to the next trading session; pre-effective indicator requires announcement_date <= t"
+    }
+  },
+  "outputs": {
+    "market_features": {
+      "path": "data/processed/phase2/market_features.parquet",
+      "rows": 6030,
+      "columns": 18,
+      "size_bytes": 651947,
+      "sha256": "63c5101e0cde20d51af466dabe29a1fc9c49079ff961f7b90b654b97924ccb30",
+      "date_column": "date",
+      "feature_columns": [
+        "rv20",
+        "rv60",
+        "vix_log",
+        "corr_mean_60",
+        "corr_eig1_60",
+        "csd_ar1_60",
+        "csd_var_60",
+        "h1_landscape_l2_norm",
+        "h1_landscape_l2_norm_z",
+        "h1_wasserstein2_prev",
+        "h1_wasserstein2_prev_z",
+        "embedding_fold",
+        "embedding_dim",
+        "embedding_delay",
+        "mask_B",
+        "mask_T_primary",
+        "mask_B_T_primary"
+      ],
+      "tiers": {
+        "baseline": [
+          "rv20",
+          "rv60",
+          "vix_log",
+          "corr_mean_60",
+          "corr_eig1_60",
+          "csd_ar1_60",
+          "csd_var_60"
+        ],
+        "primary_tda": [
+          "h1_landscape_l2_norm",
+          "h1_landscape_l2_norm_z",
+          "h1_wasserstein2_prev",
+          "h1_wasserstein2_prev_z"
+        ],
+        "metadata": [
+          "embedding_fold",
+          "embedding_dim",
+          "embedding_delay",
+          "mask_B",
+          "mask_T_primary",
+          "mask_B_T_primary"
+        ]
+      },
+      "row_masks": [
+        "mask_B",
+        "mask_T_primary",
+        "mask_B_T_primary"
+      ],
+      "schema_version": "1.1.0"
+    },
+    "earnings_features": {
+      "path": "data/processed/phase2/earnings_features.parquet",
+      "rows": 6030,
+      "columns": 13,
+      "size_bytes": 260766,
+      "sha256": "b40e9d91810131bdfdfe42a0a1a67611268559b34a15e36142208adffffc47b3",
+      "date_column": "date",
+      "feature_columns": [
+        "earnings_count_1d",
+        "earnings_count_5d",
+        "earnings_count_20d",
+        "earnings_density_20d",
+        "earnings_event_today",
+        "earnings_post_5d",
+        "earnings_pre_effective_1d",
+        "earnings_density_20d_x_rv20",
+        "earnings_density_20d_x_vix_log",
+        "earnings_density_20d_x_csd_ar1_60",
+        "mask_earnings_base",
+        "mask_earnings_with_baseline"
+      ],
+      "tier": "exploratory",
+      "primary_test_allowed": false,
+      "schema": "phase2_earnings_exploratory",
+      "row_masks": [
+        "mask_earnings_base",
+        "mask_earnings_with_baseline"
+      ]
+    },
+    "fold_parameters": {
+      "path": "reports/phase2_fold_parameters.csv",
+      "rows": 38,
+      "columns": 11,
+      "size_bytes": 2858,
+      "sha256": "54b32a316c66793eda90331e43b4d06799799375156ebf47010ed1ea5dfbde80",
+      "columns_order": [
+        "fold",
+        "train_start",
+        "train_end",
+        "test_start",
+        "test_end",
+        "train_rows",
+        "test_rows",
+        "embedding_dim",
+        "embedding_delay",
+        "dimension_fallback",
+        "delay_fallback"
+      ]
+    },
+    "audit": {
+      "path": "reports/phase2_audit.json",
+      "rows": 2258,
+      "columns": null,
+      "size_bytes": 68277,
+      "sha256": "26f55101bf1475d85425b1ca381d96b69b443ea938b39fb6e68a5dd7a32366f2"
+    }
+  },
+  "runtime": {
+    "selection_seconds": 2.5939204090391286,
+    "extraction_seconds": 46.231037457007915,
+    "earnings_seconds": 0.24652757396688685,
+    "load_seconds": 1.0901633159955963,
+    "build_seconds": 161.03645933204098,
+    "total_seconds": 162.1294490689761
+  },
+  "environment": {
+    "python": "3.15.3",
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.10.0",
+      "pyarrow": "27.0.0",
+      "ripser": "0.7.1",
+      "persim": "0.4.3"
+    }
+  },
+  "evaluation_scope": {
+    "predictive_evaluation_performed": false,
+    "phase3_started": false,
+    "description": "Market and exploratory earnings features frozen only; no predictive model, market metrics, bootstrap evaluation or backtest was executed."
+  }
+}
