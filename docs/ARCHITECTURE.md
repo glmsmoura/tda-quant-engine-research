@@ -1,7 +1,8 @@
 # Architecture and Contracts
 
-Status snapshot: 2026-12-27 (Phase 1 baseline commit `9f5cd76` with P1.8
-sign-offs; Phase 2 feature freeze commits `03cd86d`..`91bfab2`). This document
+Status snapshot: 2026-12-28 (Phase 1 baseline commit `9f5cd76` with P1.8
+sign-offs; Phase 2 feature freeze commits `03cd86d`..`72be1b6`, final `revisor`
+verdict APROVADO). This document
 describes how the code currently in `src/tda_engine/` is structured, which
 invariants it enforces and which parts of the plans are not implemented yet.
 Related documents:

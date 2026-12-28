@@ -360,7 +360,7 @@ drift before feature construction.
 - Runtime reflects the local machine and library versions recorded in the
   manifest; only deterministic output hashes, not timing, are part of the
   frozen contract.
-- Process note: the `arquiteto` planning subagent could not be used because of
-  a provider free-usage limit; implementation followed the frozen
-  `ANALYSIS_PLAN`, `PHASE1_PLAN` and Phase 1 schema contracts. Independent
-  `revisor` audit is recorded with the Phase 2 handoff.
+- Process note: after an initial provider free-usage limit, the `arquiteto`
+  TDA review and independent `revisor` audit completed. Findings were resolved
+  in commits `d7357b0`, `1487a91`, `63ab939`, `8253d23` and `72be1b6`; final
+  `revisor` verdict at `72be1b6`: **APROVADO** (Financial Validator).

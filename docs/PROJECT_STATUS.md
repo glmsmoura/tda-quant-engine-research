@@ -1,9 +1,9 @@
 # Project Status Snapshot
 
-Snapshot date: 2026-12-27
+Snapshot date: 2026-12-28
 Code baseline: commit `9f5cd76` (`docs: document warmed benchmark memory methodology`),
 plus P1.8 report and documentation updates and Phase 2 feature freeze commits
-`03cd86d`..`91bfab2`
+`03cd86d`..`72be1b6`
 Protocol version: `1.0.1`
 Phases: Phase 0 complete; Phase 1 complete locally (P1.0–P1.8 complete,
 three-role sign-offs recorded 2026-12-26, G1–G8 pass locally; hosted CI
@@ -55,10 +55,13 @@ for the current test count.
 At 2026-12-26, Phase 1 is complete locally and G1–G8 pass locally; hosted
 GitHub Actions CI remains pending the initial remote push. At 2026-12-27,
 Phase 2 feature freeze is complete locally (P2.0–P2.3) with **no market
-predictive evaluation performed**; Phase 3 has not started. The `arquiteto`
-and `revisor` subagents were invoked but could not run because the provider
-free-usage limit was reached; implementation followed the frozen
-`ANALYSIS_PLAN`/P1 contracts and a maintainer self-audit is recorded here.
+predictive evaluation performed**; Phase 3 has not started. After the initial
+provider free-usage limit, the `arquiteto` TDA review and independent
+`revisor` audit ran on 2026-12-28; all findings (earnings pre-effective
+timing, `is_locked_test_row`, manifest metadata, date validation,
+integration-test coverage, and episode-peak change control `ANALYSIS_PLAN`
+1.0.2) were resolved, and the final `revisor` verdict at `72be1b6` is
+**APROVADO**.
 
 ## 2. Quality gate evidence at the baseline
 
@@ -326,10 +329,9 @@ invariant test or structured hygiene check.
   completeness only and are excluded from per-fold audit counts; reported
   mask/warm-up audit covers the 4,772 locked test rows. Earnings features are
   exploratory only and never enter the primary `B + T_primary` test. The
-  `arquiteto` and `revisor` subagents were blocked by a provider free-usage
-  limit; a maintainer self-audit covered snapshot verification, causality
-  tests, fold isolation, determinism, mask compatibility and report/artifact
-  hashes.
+  `arquiteto` TDA review and independent `revisor` audit ran after the initial
+  provider free-usage limit; findings were fixed with change control and the
+  final `revisor` verdict at `72be1b6` is **APROVADO** (Financial Validator).
 - **GARCH(1,1) is a deferred secondary baseline:** the P1.6 gate decision is to
   defer GARCH(1,1), add no `arch` or other dependency, and emit no GARCH
   column or feature; the frozen primary baseline remains the seven P1.6
@@ -397,6 +399,7 @@ python -m pytest tests/test_phase2_artifacts.py tests/features/test_market.py \
 2. Phase 3 has not started; run the frozen walk-forward market evaluation
    (baseline `B` vs `B + T_primary`) only with explicit continuation, frozen
    protocol, and no tuning outside training folds.
-3. Re-run the independent `revisor` audit once provider usage allows;
-   `arquiteto`/`revisor` were unavailable during the Phase 2 freeze due to a
-   free-usage limit.
+3. Keep the `ANALYSIS_PLAN` change control version 1.0.2 (episode rolling-peak
+   formalization) and the `revisor` sign-off record with the Phase 2 freeze;
+   Phase 2 is closed locally and any Phase 3 work requires explicit
+   continuation.

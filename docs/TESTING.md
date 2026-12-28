@@ -1,6 +1,6 @@
 # Testing Guide
 
-Status snapshot: 2026-12-27 (code baseline commit `9f5cd76`, with P1.8 report
+Status snapshot: 2026-12-28 (code baseline commit `9f5cd76`, with P1.8 report
 and documentation updates; earlier quality counts were measured at code
 baseline commit `a8f5f4d`; documentation and hygiene tests added from `ff8d8eb`
 onward, with Python 3.15 stack refresh, P1.6 baseline/CSD, P1.7

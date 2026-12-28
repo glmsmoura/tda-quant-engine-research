@@ -9,8 +9,9 @@ is deliberately falsifiable and may be rejected.
 
 ## Current Status
 
-Status snapshot 2026-12-27 (Phase 1 baseline commit `9f5cd76` with P1.8
-sign-offs; Phase 2 feature freeze commits `03cd86d`..`91bfab2`; protocol
+Status snapshot 2026-12-28 (Phase 1 baseline commit `9f5cd76` with P1.8
+sign-offs; Phase 2 feature freeze commits `03cd86d`..`72be1b6`, final `revisor`
+verdict APROVADO; protocol
 version `1.0.1`); full evidence in
 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 

@@ -1,11 +1,12 @@
 # Project Roadmap — TDA Quant Engine
 
-Last aligned: 2026-12-27
+Last aligned: 2026-12-28
 Status: Phase 1 complete locally — P1.0–P1.8 complete; G1–G8 pass locally;
 all three role sign-offs recorded 2026-12-26; hosted CI pending the initial
-remote push. Phase 2 feature freeze complete locally — P2.0–P2.3 complete
-(market and exploratory earnings feature tables frozen; no market predictive
-evaluation performed); Phase 3 not started. No market TDA predictive result
+remote push. Phase 2 feature freeze complete locally and independently
+audited — P2.0–P2.3 complete (market and exploratory earnings feature tables
+frozen; no market predictive evaluation performed; final `revisor` verdict
+APROVADO at `72be1b6`); Phase 3 not started. No market TDA predictive result
 exists yet.
 
 Project references:
@@ -215,9 +216,13 @@ frozen snapshot; no market predictive evaluation was performed.
   output manifest (`reports/phase2_feature_manifest.json`; processed tables
   under `data/processed/phase2/` outside Git).
 
-Independent `arquiteto` planning and `revisor` audit subagents could not run
-because of provider free-usage limits; the frozen `ANALYSIS_PLAN`/P1 contracts
-were followed and a maintainer self-audit was recorded with the handoff.
+The `arquiteto` TDA review and independent `revisor` audit ran after the
+initial provider free-usage limit and their findings were resolved: strict
+known-by-close earnings rule, `is_locked_test_row`, manifest metadata
+correction, defensive date validation, integration-test coverage and change
+control `ANALYSIS_PLAN` 1.0.2 formalizing the 252-session rolling peak. Final
+`revisor` verdict at `72be1b6`: **APROVADO** (Financial Validator); gate
+`bash scripts/check.sh` green.
 
 ---
 

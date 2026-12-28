@@ -10,9 +10,10 @@ protocol.
 
 ## Current status
 
-Status snapshot 2026-12-27 (Phase 1 baseline commit `9f5cd76` with completed
+Status snapshot 2026-12-28 (Phase 1 baseline commit `9f5cd76` with completed
 P1.8 report and three-role sign-offs; Phase 2 feature freeze commits
-`03cd86d`..`91bfab2`; protocol version `1.0.1`). Full evidence and numbers are
+`03cd86d`..`72be1b6`, final `revisor` verdict APROVADO; protocol version
+`1.0.1`, `ANALYSIS_PLAN` change log 1.0.2). Full evidence and numbers are
 in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 - **Phase 0 — complete:** data acquisition, cleaning, earnings alignment,
