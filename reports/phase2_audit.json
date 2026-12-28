@@ -1424,7 +1424,8 @@
     "distinct_embedding_pairs": 4,
     "mask_B_rows": 5970,
     "mask_T_primary_rows": 5870,
-    "mask_B_T_primary_rows": 5870
+    "mask_B_T_primary_rows": 5870,
+    "locked_test_rows": 4772
   },
   "earnings_masks": {
     "columns": [
@@ -2232,7 +2233,7 @@
     "rows_dropped_after_calendar": 0,
     "eligible_universe_size": 583,
     "announcements_counted": 50666,
-    "pre_effective_announcements": 21026,
+    "pre_effective_announcements": 0,
     "first_effective_date": "2003-04-28",
     "last_effective_date": "2026-12-16"
   },

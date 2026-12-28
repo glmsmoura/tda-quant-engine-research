@@ -10,6 +10,16 @@ selection, the warm-up/missingness audit and the artifact checksums. It contains
 no predictive model, no market PR-AUC/ROC-AUC/lift/Brier metric, no bootstrap
 evaluation, no episode lead time and no backtest.
 
+**Revision note (2026-12-28, change control):** the TDA Architect review found
+that `earnings_pre_effective_1d` counted post-close (`after_close`)
+announcements dated at the same session, so a record announced after the close
+of `t` affected row `t` although its effective session is `t+1` (the first
+session of the frozen label window). The exploratory earnings table, audit and
+manifest were regenerated with the strict known-by-close rule, and the market
+table gained an explicit `is_locked_test_row` flag so pre-first-test rows can
+no longer be mistaken for locked test observations. The primary `B +
+T_primary` features and fold parameters are unchanged.
+
 ## 1. Snapshot and frozen inputs
 
 The Phase 2 snapshot was committed in `reports/phase2_snapshot.json` before any
@@ -83,18 +93,29 @@ inside `3 <= d <= 5` and `1 <= tau <= 20`; the selected pair is locked for the
 fold's test rows. No test row contributes to selection. The 38 folds select
 four distinct pairs: `(4, 2)`, `(4, 3)`, `(5, 3)` and `(5, 4)`, with no
 dimension or delay fallback. The parameter table is
-`reports/phase2_fold_parameters.csv`.
+`reports/phase2_fold_parameters.csv`. In that table `train_rows` is the fold's
+training index length (`fold.n_train`); AMI/FNN consumes finite log returns,
+which is one row fewer because the first log return is undefined. All folds
+stay inside the frozen `dim_range`; 31/38 selected the grid ceiling `d=5`
+(legitimate FNN threshold passes, never a fallback), and sensitivity to a
+wider dimension grid is future work outside the frozen protocol.
 
 Rows before the first locked test fold (the first 1,258 sessions) are populated
-with the fold-0 locked parameters so the exported table is complete; these rows
-are not locked test rows and are excluded from per-fold audit counts by the
-`embedding_fold` column. The first locked test fold starts 2008-01-02 after the
-5-year minimum training window, purge and embargo.
+with the fold-0 locked parameters so the exported table is complete; they are
+flagged `is_locked_test_row = false` and excluded from per-fold audit counts,
+which filter on `is_locked_test_row` inside each fold's test window. The first
+locked test fold starts 2008-01-02 after the 5-year minimum training window,
+purge and embargo.
 
 Causal normalization uses a trailing robust z-score over 252 sessions with
 `normalization_min_periods = 60` (median/IQR with mean/std fallback), computed
-causally for each raw primary series at daily stride. Features at `t` use data
-`<= t`; labels (not used here) start at `t+1` per the frozen protocol.
+causally for each raw primary series at daily stride. Normalization is applied
+per extracted `(d, tau)` series: each row's z-score uses the trailing history
+produced under the `(d, tau)` locked for its own regime, so different parameter
+regimes are never mixed in one normalization window (this can create a
+distribution shift at parameter-change boundaries, observed around the four
+switches in 2008–2012). Features at `t` use data `<= t`; labels (not used here)
+start at `t+1` per the frozen protocol.
 
 ### 2.3 Walk-forward folds
 
@@ -159,15 +180,16 @@ checksums:
 
 | Artifact | Path | Rows | Columns | SHA-256 |
 |---|---|---:|---:|---|
-| Market features | `data/processed/phase2/market_features.parquet` | 6,030 | 18 | `63c5101e0cde20d51af466dabe29a1fc9c49079ff961f7b90b654b97924ccb30` |
-| Earnings features | `data/processed/phase2/earnings_features.parquet` | 6,030 | 13 | `b40e9d91810131bdfdfe42a0a1a67611268559b34a15e36142208adffffc47b3` |
+| Market features | `data/processed/phase2/market_features.parquet` | 6,030 | 19 | `2efff028b930f04b104768f79e4e287edfebbdc057335a45b1fb994369dfaebf` |
+| Earnings features | `data/processed/phase2/earnings_features.parquet` | 6,030 | 13 | `a438e7221a8ca2c486f2e39304ffe6ffd7a400de5ba8ba181695460484e7a3fd` |
 | Fold parameters | `reports/phase2_fold_parameters.csv` | 38 | 11 | `54b32a316c66793eda90331e43b4d06799799375156ebf47010ed1ea5dfbde80` |
-| Audit | `reports/phase2_audit.json` | 2,258 lines | n/a | `26f55101bf1475d85425b1ca381d96b69b443ea938b39fb6e68a5dd7a32366f2` |
+| Audit | `reports/phase2_audit.json` | 2,259 lines | n/a | `1112f465d1884e5a2d8c428fc48c6eb097213846744b2c43d3b5daa3cdd4ec1c` |
 | Feature manifest | `reports/phase2_feature_manifest.json` | n/a | n/a | recorded in the manifest's own output entry set |
 
-Market table columns (18): `date`, the seven baseline columns, the four primary
-TDA columns and six metadata columns (`embedding_fold`, `embedding_dim`,
-`embedding_delay`, `mask_B`, `mask_T_primary`, `mask_B_T_primary`).
+Market table columns (19): `date`, the seven baseline columns, the four primary
+TDA columns and seven metadata columns (`embedding_fold`, `embedding_dim`,
+`embedding_delay`, `is_locked_test_row`, `mask_B`, `mask_T_primary`,
+`mask_B_T_primary`).
 Earnings table columns (13): `date`, seven base earnings columns, three
 interaction columns and two row-mask columns. The output manifest records
 schema/version (`1.1.0`), protocol (`1.0.1`), parameters, per-output rows,
@@ -210,14 +232,17 @@ Row-mask counts for `B` and `B + T_primary`:
 | `mask_T_primary` | 5,870 | 97.35% | all four primary TDA columns finite |
 | `mask_B_T_primary` | 5,870 | 97.35% | `mask_B & mask_T_primary` (equality verified) |
 
-Per-fold audit of the 4,772 locked test rows (folds 0–37) shows zero missing
-values for every baseline and primary column, and every locked test row has
-`mask_B`, `mask_T_primary` and `mask_B_T_primary` true. The leading warm-up
-losses above occur entirely in the 1,258 pre-first-test sessions. Overall mask
-compatibility `mask_B_T_primary == mask_B & mask_T_primary` is `true`, and
-per-fold counts sum to 4,772 rows (112–129 rows per fold). The audit file
-contains overall, per-fold and per-column counts plus `first_finite_by_column`
-and `leading_missing_by_column`.
+Per-fold audit of the 4,772 locked test rows (folds 0–37, filtered by
+`is_locked_test_row` inside each fold's test window; the 1,258 pre-first-test
+rows, although parameterized by fold 0, are flagged `is_locked_test_row =
+false` and excluded) shows zero missing values for every baseline and primary
+column, and every locked test row has `mask_B`, `mask_T_primary` and
+`mask_B_T_primary` true. The leading warm-up losses above occur entirely in
+the pre-first-test sessions. Overall mask compatibility
+`mask_B_T_primary == mask_B & mask_T_primary` is `true`, and per-fold counts
+sum to 4,772 rows (112–129 rows per fold). The audit file contains overall,
+per-fold and per-column counts plus `first_finite_by_column`,
+`leading_missing_by_column` and `locked_test_rows`.
 
 ## 6. Exploratory earnings-conditioned extensions
 
@@ -239,19 +264,26 @@ post-announcement indicator (`earnings_post_5d`) and a pre-effective indicator
 `earnings_density_20d_x_csd_ar1_60`.
 
 Alignment and causality: announcement records are mapped by
-`searchsorted(effective_date)` to the first trading session at or after
-`effective_date`; post-calendar records are dropped (none in this snapshot).
-The pre-effective indicator counts only announcements already made by the
-session (`announcement_date <= session`) whose effective session is later, so a
-future announcement cannot alter a past row. The builder records 64,754 input
-announcement rows, 50,666 eligible-ticker rows, 0 missing effective dates,
-0 rows dropped before/after calendar, first effective date 2003-04-28, last
-effective date 2026-12-16, and 21,026 pre-effective announcement/session
-contributions. The earnings masks are `mask_earnings_base` (all seven base
+`effective_date` to the first trading session at or after it; post-calendar
+records are dropped (none in this snapshot). A session may use only records
+known by its close: records dated before `t`, or dated `t` with a session
+timing other than `after_close` (`before_open`, `during_session`, `unknown`);
+post-close records dated `t` become known only from `t+1` onward. The
+pre-effective indicator therefore counts only records already known by the
+close of `t` whose effective session is later than `t`; `after_close` records
+dated `t` never affect row `t` (their effective session is `t+1`, when they
+are already effective). In this frozen snapshot the Phase 0 effective-date
+mapping leaves no session where a known announcement is still pre-effective,
+so `earnings_pre_effective_1d` is identically `0.0` (`pre_effective_announcements
+= 0`); the column is retained for contract completeness. The builder records
+64,754 input announcement rows, 50,666 eligible-ticker rows, 0 missing
+effective dates, 0 rows dropped before/after calendar, first effective date
+2003-04-28, last effective date 2026-12-16, and 50,666 counted effective
+events. The earnings masks are `mask_earnings_base` (all seven base
 columns finite, all 6,030 rows) and `mask_earnings_with_baseline` (also finite
 interactions, 5,970 rows, implication `with_baseline => base` verified); all
-4,772 locked test rows satisfy both. Future-poisoning, truncation and
-non-session alignment tests cover the earnings builder.
+4,772 locked test rows satisfy both. Future-poisoning, truncation, post-close
+and non-session alignment tests cover the earnings builder.
 
 ## 7. Versions, runtime and reproduction
 
@@ -259,12 +291,13 @@ Environment recorded by the output manifest: Python `3.15.3`, numpy `2.5.5`,
 pandas `3.1.2`, scipy `1.18.1`, scikit-learn `1.10.0`, pyarrow `27.0.0`,
 ripser `0.7.1`, persim `0.4.3`.
 
-Runtime recorded by the manifest: selection 2.59 s, extraction 46.23 s,
-earnings 0.25 s, load 1.09 s, build 161.04 s, total 162.13 s on the local
-machine (wall-clock timing; varies slightly across runs). Two full builds
-reproduced byte-identical market/earnings feature tables, fold parameters and
-audit checksums; the manifest `generated_at`, `git_commit` and `runtime`
-fields are the only run-specific metadata.
+Runtime recorded by the manifest: selection 2.60 s, extraction 46.79 s,
+earnings 0.22 s, load 1.15 s, build 180.93 s, total 182.09 s on the local
+machine (wall-clock timing; varies slightly across runs). Two full builds at
+commit `d7357b0` (post-audit re-freeze) reproduced byte-identical
+market/earnings feature tables, fold parameters and audit checksums; the
+manifest `generated_at`, `git_commit` and `runtime` fields are the only
+run-specific metadata.
 
 Reproduction commands (from repository root, using the local virtualenv):
 
@@ -290,8 +323,14 @@ drift before feature construction.
   computed, no detection lead time was evaluated and no backtest was run.
   Phase 3 remains entirely unstarted.
 - The 1,258 pre-first-test sessions use fold-0 parameters for table
-  completeness only; they are not locked out-of-sample rows. All reported
-  locked-test audits cover the 4,772 rows in the 38 test folds.
+  completeness only; they carry `is_locked_test_row = false` and are not
+  locked out-of-sample rows. All reported locked-test audits cover the 4,772
+  rows in the 38 test folds.
+- `earnings_pre_effective_1d` is identically zero on this snapshot because the
+  frozen Phase 0 effective-date mapping makes announcements effective at the
+  first session at or after their announcement (or the next session for
+  post-close filings); it is retained as a causally correct exploratory column
+  but carries no cross-sectional variation here.
 - H2 remains `secondary_only` and is not generated; persistence images remain
   exploratory/secondary and are not part of the primary block; GARCH(1,1) is
   deferred; Cao E1/E2 diagnostics remain omitted. Only the frozen primary TDA

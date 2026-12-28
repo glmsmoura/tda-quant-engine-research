@@ -2,8 +2,8 @@
   "manifest_version": "1.0.0",
   "phase": 2,
   "protocol_version": "1.0.1",
-  "generated_at": "2026-12-27T04:00:08+00:00",
-  "git_commit": "e24c137b1bc5912fec1f713345c48c5884c93241",
+  "generated_at": "2026-12-28T05:02:39+00:00",
+  "git_commit": "d7357b01eda88d8d43ba31d97d2293c746fc58a7",
   "command": "python scripts/build_phase2_features.py",
   "snapshot": {
     "path": "reports/phase2_snapshot.json",
@@ -76,9 +76,9 @@
     "market_features": {
       "path": "data/processed/phase2/market_features.parquet",
       "rows": 6030,
-      "columns": 18,
-      "size_bytes": 651947,
-      "sha256": "63c5101e0cde20d51af466dabe29a1fc9c49079ff961f7b90b654b97924ccb30",
+      "columns": 19,
+      "size_bytes": 652485,
+      "sha256": "2efff028b930f04b104768f79e4e287edfebbdc057335a45b1fb994369dfaebf",
       "date_column": "date",
       "feature_columns": [
         "rv20",
@@ -95,6 +95,7 @@
         "embedding_fold",
         "embedding_dim",
         "embedding_delay",
+        "is_locked_test_row",
         "mask_B",
         "mask_T_primary",
         "mask_B_T_primary"
@@ -119,6 +120,7 @@
           "embedding_fold",
           "embedding_dim",
           "embedding_delay",
+          "is_locked_test_row",
           "mask_B",
           "mask_T_primary",
           "mask_B_T_primary"
@@ -135,8 +137,8 @@
       "path": "data/processed/phase2/earnings_features.parquet",
       "rows": 6030,
       "columns": 13,
-      "size_bytes": 260766,
-      "sha256": "b40e9d91810131bdfdfe42a0a1a67611268559b34a15e36142208adffffc47b3",
+      "size_bytes": 256602,
+      "sha256": "a438e7221a8ca2c486f2e39304ffe6ffd7a400de5ba8ba181695460484e7a3fd",
       "date_column": "date",
       "feature_columns": [
         "earnings_count_1d",
@@ -182,19 +184,19 @@
     },
     "audit": {
       "path": "reports/phase2_audit.json",
-      "rows": 2258,
+      "rows": 2259,
       "columns": null,
-      "size_bytes": 68277,
-      "sha256": "26f55101bf1475d85425b1ca381d96b69b443ea938b39fb6e68a5dd7a32366f2"
+      "size_bytes": 68303,
+      "sha256": "1112f465d1884e5a2d8c428fc48c6eb097213846744b2c43d3b5daa3cdd4ec1c"
     }
   },
   "runtime": {
-    "selection_seconds": 2.5939204090391286,
-    "extraction_seconds": 46.231037457007915,
-    "earnings_seconds": 0.24652757396688685,
-    "load_seconds": 1.0901633159955963,
-    "build_seconds": 161.03645933204098,
-    "total_seconds": 162.1294490689761
+    "selection_seconds": 2.5976506499973766,
+    "extraction_seconds": 46.79363326699968,
+    "earnings_seconds": 0.21667619199797628,
+    "load_seconds": 1.1522424450013204,
+    "build_seconds": 180.93076549300167,
+    "total_seconds": 182.0857889300023
   },
   "environment": {
     "python": "3.15.3",

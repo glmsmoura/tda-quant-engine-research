@@ -888,15 +888,21 @@ evaluation has not started.
   (`normalization_min_periods=60`). For each walk-forward fold, AMI/FNN selects
   `(d, tau)` on that fold's finite training returns only and the pair is
   locked for the fold's test rows; pre-first-test rows use fold-0 parameters
-  for table completeness and are excluded from per-fold audit counts. The
-  exported table carries `embedding_fold`, `embedding_dim`, `embedding_delay`
-  and compatible row masks `mask_B`, `mask_T_primary`, `mask_B_T_primary`.
+  for table completeness, flagged `is_locked_test_row = false`, and excluded
+  from per-fold audit counts (which filter on `is_locked_test_row` inside each
+  fold's test window). Trailing normalization is computed per extracted
+  `(d, tau)` regime so different parameter regimes never mix in one window.
+  The exported table carries `embedding_fold`, `embedding_dim`,
+  `embedding_delay`, `is_locked_test_row` and compatible row masks `mask_B`,
+  `mask_T_primary`, `mask_B_T_primary`.
 - **Exploratory earnings (P2.2):** `features/earnings.py` emits trailing 1/5/20
   session announcement counts, 20-session density over the 583 eligible
   tickers, today/post/pre-effective indicators and three pre-specified
   density-by-baseline interactions. Announcements map by `effective_date` to
-  the first session at or after it; the pre-effective indicator requires
-  `announcement_date <= t`; metadata is `tier="exploratory"`,
+  the first session at or after it; a session uses only announcements known by
+  its close (`announcement_date < t`, or `announcement_date == t` with
+  `session_used != "after_close"`), so post-close records dated `t` never
+  affect row `t`; metadata is `tier="exploratory"`,
   `primary_test_allowed=false` and the block never enters the primary test.
 - **Artifacts (P2.3):** `scripts/build_phase2_features.py` verifies the frozen
   snapshot, writes `data/processed/phase2/{market_features,earnings_features}.parquet`

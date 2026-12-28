@@ -48,9 +48,9 @@ for the current test count.
 | G2, G4–G7 — topology, contract, baselines, calibration, runtime | Passed locally | Oracle matrix, frozen causal feature contract/schema, baseline/CSD contract, N0/N1/P1/P2 calibration and negative controls, and benchmark budget evidence pass locally. |
 | G8 — review and report | Passed locally | Three-role sign-offs recorded 2026-12-26; report, limitations and reproduction evidence verified locally. |
 | P2.0 — freeze snapshot and episodes | Complete locally | `reports/phase2_snapshot.json` (manifest/config/schema/input/episode hashes, shapes, environment, commit `8b956b9`) and `reports/phase2_episodes.csv` (12 episodes: eight confirmed provisional events plus four additional `>=10%` episodes through 2026-12-18) committed in `03cd86d` before any market TDA. |
-| P2.1 — market feature pipeline | Complete locally | `src/tda_engine/features/market.py`: causal seven-column baseline plus four primary TDA columns at stride 1/window 100 with trailing 252-session robust z (`normalization_min_periods=60`); per-fold AMI/FNN `(d, tau)` selected on training rows only and locked for test; 38 folds; no dimension/delay fallbacks; masks `B` (5,970) vs `B + T_primary` (5,870) compatible. |
-| P2.2 — exploratory earnings and controls | Complete locally | `src/tda_engine/features/earnings.py`: causal trailing 1/5/20-session counts, 20-session density over 583 eligible tickers, today/post/pre-effective indicators and three pre-specified density-by-baseline interactions; `effective_date` roll-forward; `tier="exploratory"`, `primary_test_allowed=false`; truncation/future-poisoning/alignment tested. |
-| P2.3 — audit, manifest and report | Complete locally | `src/tda_engine/io/phase2.py`, `scripts/build_phase2_features.py`, `reports/phase2_features.md`, `reports/phase2_audit.json`, `reports/phase2_fold_parameters.csv`, `reports/phase2_feature_manifest.json`; processed tables under `data/processed/phase2/` outside Git; 6,030 rows × 17 features (market) and 6,030 × 12 (earnings); deterministic feature/fold/audit checksums across full rebuilds; explicit `predictive_evaluation_performed=false`. |
+| P2.1 — market feature pipeline | Complete locally | `src/tda_engine/features/market.py`: causal seven-column baseline plus four primary TDA columns at stride 1/window 100 with trailing 252-session robust z (`normalization_min_periods=60`) computed per locked `(d, tau)` regime; per-fold AMI/FNN `(d, tau)` selected on training rows only and locked for test; 38 folds; no dimension/delay fallbacks; explicit `is_locked_test_row` flag (4,772 locked rows; 1,258 pre-first-test rows use fold-0 parameters for completeness only); masks `B` (5,970) vs `B + T_primary` (5,870) compatible. |
+| P2.2 — exploratory earnings and controls | Complete locally | `src/tda_engine/features/earnings.py`: causal trailing 1/5/20-session counts, 20-session density over 583 eligible tickers, today/post/pre-effective indicators and three pre-specified density-by-baseline interactions; `effective_date` roll-forward; known-by-close rule (post-close records dated `t` never affect row `t`; `earnings_pre_effective_1d` is identically 0 on this snapshot); `tier="exploratory"`, `primary_test_allowed=false`; truncation/future-poisoning/alignment tested. |
+| P2.3 — audit, manifest and report | Complete locally | `src/tda_engine/io/phase2.py`, `scripts/build_phase2_features.py`, `reports/phase2_features.md`, `reports/phase2_audit.json`, `reports/phase2_fold_parameters.csv`, `reports/phase2_feature_manifest.json`; processed tables under `data/processed/phase2/` outside Git; 6,030 rows × 19 columns (market) and 6,030 × 13 (earnings); deterministic feature/fold/audit checksums across full rebuilds; explicit `predictive_evaluation_performed=false`. |
 
 At 2026-12-26, Phase 1 is complete locally and G1–G8 pass locally; hosted
 GitHub Actions CI remains pending the initial remote push. At 2026-12-27,
@@ -213,7 +213,7 @@ positive calibration slope (0.666 versus 0.235), lift top decile 4.84 versus
 0.89 and recall at FPR 10% 0.681 versus 0.099, while N0/N1 slopes remain near
 zero/negative and all `per_seed` scenario/control records are retained.
 
-## 4.1 Phase 2 feature freeze evidence (2026-12-27)
+## 4.1 Phase 2 feature freeze evidence (2026-12-27; audited re-freeze 2026-12-28)
 
 Frozen snapshot: `reports/phase2_snapshot.json` SHA-256
 `26260bcda682b32e59703bd2cb8a9f1ee5409caffeacd6e5386256373908e7c9`
@@ -223,10 +223,10 @@ Frozen snapshot: `reports/phase2_snapshot.json` SHA-256
 
 | Artifact | Rows × cols | SHA-256 |
 |---|---|---|
-| `data/processed/phase2/market_features.parquet` | 6,030 × 18 | `63c5101e0cde20d51af466dabe29a1fc9c49079ff961f7b90b654b97924ccb30` |
-| `data/processed/phase2/earnings_features.parquet` | 6,030 × 13 | `b40e9d91810131bdfdfe42a0a1a67611268559b34a15e36142208adffffc47b3` |
+| `data/processed/phase2/market_features.parquet` | 6,030 × 19 | `2efff028b930f04b104768f79e4e287edfebbdc057335a45b1fb994369dfaebf` |
+| `data/processed/phase2/earnings_features.parquet` | 6,030 × 13 | `a438e7221a8ca2c486f2e39304ffe6ffd7a400de5ba8ba181695460484e7a3fd` |
 | `reports/phase2_fold_parameters.csv` | 38 × 11 | `54b32a316c66793eda90331e43b4d06799799375156ebf47010ed1ea5dfbde80` |
-| `reports/phase2_audit.json` | 2,258 lines | `26f55101bf1475d85425b1ca381d96b69b443ea938b39fb6e68a5dd7a32366f2` |
+| `reports/phase2_audit.json` | 2,259 lines | `1112f465d1884e5a2d8c428fc48c6eb097213846744b2c43d3b5daa3cdd4ec1c` |
 
 - Fold-locked embedding pairs: `(4, 2)` × 1, `(4, 3)` × 6, `(5, 4)` × 2,
   `(5, 3)` × 29; zero dimension/delay fallbacks. First locked test fold starts
@@ -239,11 +239,20 @@ Frozen snapshot: `reports/phase2_snapshot.json` SHA-256
   occur entirely in the 1,258 pre-first-test sessions.
 - Earnings masks: `mask_earnings_base` 6,030, `mask_earnings_with_baseline`
   5,970, implication verified; 64,754 input rows, 50,666 eligible-ticker rows,
-  21,026 pre-effective contributions, 0 rows dropped before/after calendar.
-- Determinism: two full builds at commit `e24c137` produced byte-identical
-  parquet/fold/audit SHA-256 values; only manifest `generated_at`, `git_commit`
-  and `runtime` (selection 2.59 s, extraction 46.23 s, earnings 0.25 s, load
-  1.09 s, build 161.04 s, total 162.13 s) vary.
+  50,666 counted effective events, 0 pre-effective contributions under the
+  known-by-close rule, 0 rows dropped before/after calendar.
+- Determinism: two full builds at commit `d7357b0` (post-audit re-freeze)
+  produced byte-identical parquet/fold/audit SHA-256 values; only manifest
+  `generated_at`, `git_commit` and `runtime` (selection 2.60 s, extraction
+  46.79 s, earnings 0.22 s, load 1.15 s, build 180.93 s, total 182.09 s) vary.
+- Audit re-freeze (2026-12-28, change control): the TDA Architect review found
+  `earnings_pre_effective_1d` counted `after_close` announcements dated `t` in
+  row `t`, which is not known until after the close and leaks into the first
+  session (`t+1`) of the frozen label window. The builder now applies the
+  strict known-by-close rule; the market table gained
+  `is_locked_test_row` (4,772 true, 1,258 pre-first-test false). Primary
+  `B`/`T_primary` features and fold parameters are unchanged
+  (`phase2_fold_parameters.csv` hash identical).
 - Scope: explicit `evaluation_scope.predictive_evaluation_performed=false`,
   `phase3_started=false`. No market predictive model, PR-AUC/ROC-AUC/lift/Brier,
   bootstrap performance, lead-time or backtest was computed.
