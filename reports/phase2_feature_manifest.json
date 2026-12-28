@@ -2,8 +2,8 @@
   "manifest_version": "1.0.0",
   "phase": 2,
   "protocol_version": "1.0.1",
-  "generated_at": "2026-12-28T05:02:39+00:00",
-  "git_commit": "d7357b01eda88d8d43ba31d97d2293c746fc58a7",
+  "generated_at": "2026-12-28T05:11:40+00:00",
+  "git_commit": "1487a9138e8242e1cbf65402e56a98445c1bf536",
   "command": "python scripts/build_phase2_features.py",
   "snapshot": {
     "path": "reports/phase2_snapshot.json",
@@ -68,8 +68,7 @@
       "primary_test_allowed": false,
       "eligible_ticker_count": 583,
       "density_window_sessions": 20,
-      "pre_window_sessions": 5,
-      "alignment": "effective_date rolled forward to the next trading session; pre-effective indicator requires announcement_date <= t"
+      "alignment": "effective_date rolled forward to the next trading session; session t uses only announcements known by its close (announcement_date < t, or announcement_date == t with session_used != 'after_close'); pre-effective indicator uses known records whose effective session is later than t"
     }
   },
   "outputs": {
@@ -191,12 +190,12 @@
     }
   },
   "runtime": {
-    "selection_seconds": 2.5976506499973766,
-    "extraction_seconds": 46.79363326699968,
-    "earnings_seconds": 0.21667619199797628,
-    "load_seconds": 1.1522424450013204,
-    "build_seconds": 180.93076549300167,
-    "total_seconds": 182.0857889300023
+    "selection_seconds": 2.644658540000819,
+    "extraction_seconds": 47.00756262399955,
+    "earnings_seconds": 0.21532234199912637,
+    "load_seconds": 1.1278877570002805,
+    "build_seconds": 223.19762423900102,
+    "total_seconds": 224.32824974300092
   },
   "environment": {
     "python": "3.15.3",

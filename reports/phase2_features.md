@@ -20,6 +20,17 @@ table gained an explicit `is_locked_test_row` flag so pre-first-test rows can
 no longer be mistaken for locked test observations. The primary `B +
 T_primary` features and fold parameters are unchanged.
 
+**Revision note 2 (2026-12-28, change control):** the `revisor` audit found
+stale manifest `earnings_exploratory` metadata (`pre_window_sessions` and an
+old `announcement_date <= t` wording), missing defensive validation rejecting
+`announcement_date > effective_date`, and an integration test that skipped all
+tracked-artifact checks when the Git-ignored parquet files were absent. The
+manifest metadata and builder validation were corrected (outputs byte-identical)
+and the integration test now always verifies tracked manifest/audit/fold
+artifacts and verifies parquet contents only when the local processed outputs
+are present. A residual protocol question on drawdown episode peak definition
+(`ANALYSIS_PLAN §7.1`) is recorded as an open audit item.
+
 ## 1. Snapshot and frozen inputs
 
 The Phase 2 snapshot was committed in `reports/phase2_snapshot.json` before any
@@ -291,13 +302,13 @@ Environment recorded by the output manifest: Python `3.15.3`, numpy `2.5.5`,
 pandas `3.1.2`, scipy `1.18.1`, scikit-learn `1.10.0`, pyarrow `27.0.0`,
 ripser `0.7.1`, persim `0.4.3`.
 
-Runtime recorded by the manifest: selection 2.60 s, extraction 46.79 s,
-earnings 0.22 s, load 1.15 s, build 180.93 s, total 182.09 s on the local
-machine (wall-clock timing; varies slightly across runs). Two full builds at
-commit `d7357b0` (post-audit re-freeze) reproduced byte-identical
-market/earnings feature tables, fold parameters and audit checksums; the
-manifest `generated_at`, `git_commit` and `runtime` fields are the only
-run-specific metadata.
+Runtime recorded by the manifest: selection 2.64 s, extraction 47.01 s,
+earnings 0.22 s, load 1.13 s, build 223.20 s, total 224.33 s on the local
+machine (wall-clock timing; varies slightly across runs). Full rebuilds at
+commits `d7357b0` and `1487a91` reproduced byte-identical market/earnings
+feature tables, fold parameters and audit checksums; the manifest
+`generated_at`, `git_commit` and `runtime` fields are the only run-specific
+metadata.
 
 Reproduction commands (from repository root, using the local virtualenv):
 
