@@ -19,8 +19,11 @@ causal embedding diagnostics, the frozen causal topological feature contract,
 the causal baseline/CSD feature contract and the evaluation/calibration
 utilities (P1.0–P1.7 complete), plus the Phase 2 frozen market feature
 pipeline and causal exploratory earnings extensions (P2.0–P2.3 complete
-locally). Market feature tables are generated and frozen without any market
-predictive evaluation or interpretation; Phase 3 evaluation has not started.
+locally). Market feature tables are generated and frozen without regenerating
+them in Phase 3. The Phase 3 walk-forward evaluation, controls, episode
+diagnostics and exploratory sensitivities are implemented on top of the
+frozen artifacts and the explicit H1 decision (REJECTED) is recorded in
+`reports/phase3_report.md`.
 
 Layers, from inputs to outputs:
 
@@ -76,6 +79,7 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `data/ohlcv_fetch.py` | Batch Yahoo Finance OHLCV download with retries and failed-ticker audit. | `unique_tickers`, `fetch_quant500_ohlcv`, `PRICE_ORDER` |
 | `io/snapshot.py` | Phase 2 frozen snapshot provenance (manifest/config/schema/input/episode hashes, shapes, environment, commit). | `SNAPSHOT_VERSION`, `DEFAULT_PHASE2_INPUTS`, `build_phase2_snapshot`, `write_phase2_snapshot` |
 | `io/phase2.py` | Phase 2 input loading, snapshot verification, feature table assembly, audit, artifact writing and output manifest. | `verify_phase2_snapshot`, `load_phase2_inputs`, `build_phase2_feature_tables`, `write_phase2_artifacts`, `Phase2Inputs`, `Phase2FeatureBuild` |
+| `io/phase3.py` | Phase 3 frozen-input verification, strict JSON sanitization, artifact writers, run manifest and report rendering. | `load_phase3_inputs`, `verify_frozen_phase3_inputs`, `PHASE3_OUTPUT_FILENAMES`, `write_phase3_outputs`, `build_phase3_manifest`, `render_phase3_report`, `sanitize_json`, `strict_json_dumps`, `write_strict_json` |
 | `embedding/__init__.py` | Public package namespace re-exporting the Takens, window and diagnostics APIs. | `__all__` (all 12 public symbols) |
 | `embedding/takens.py` | Causal univariate and multivariate delay-coordinate Takens embeddings with exact end-index/timestamp alignment, native timestamp dtypes and read-only result arrays. | `TakensEmbedding`, `takens_embedding`, `multivariate_takens_embedding` |
 | `embedding/diagnostics.py` | Deterministic AMI delay selection, `cKDTree`-accelerated FNN dimension selection with smallest-index tie-break, and training-only parameter fitting; Cao E1/E2 omitted. | `EmbeddingDiagnostics`, `ami_curve`, `choose_delay`, `false_nearest_neighbor_curve`, `choose_dimension`, `select_embedding_parameters`, `fit_embedding_parameters` |
@@ -91,6 +95,7 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `evaluation/bootstrap.py` | Deterministic non-circular moving-block bootstrap indices, metric CIs and paired metric differences. | `BootstrapResult`, `iter_moving_block_indices`, `bootstrap_metric_ci`, `bootstrap_metric_difference` |
 | `evaluation/controls.py` | Purged walk-forward evaluation, model factory, feature-set comparison, shuffled k-fold leakage control and episode helpers. | `build_model`, `WalkForwardResult`, `evaluate_walk_forward`, `ComparisonResult`, `evaluate_feature_sets`, `shuffled_kfold_evaluate`, `lead_times`, `permute_labels_in_blocks` |
 | `evaluation/lab.py` | Deterministic N0/N1/P1/P2 synthetic calibration lab, negative controls and strict-JSON report. | `SCENARIO_NAMES`, `build_scenario_simulation`, `build_lab_features`, `run_lab` |
+| `evaluation/phase3.py` | Phase 3 pre-registered shared-mask walk-forward comparison, literal §9 gates, paired bootstrap, controls, surrogate TDA reconstruction and episode diagnostics. | `validate_design`, `evaluate_primary`, `compute_decision_gates`, `classify_decision`, `fold_sign_summary`, `evaluate_shuffled_control`, `evaluate_permuted_walk_forward`, `build_tda_block_from_returns`, `evaluate_surrogate_run`, `compute_fold_alarm_thresholds`, `run_episode_diagnostics` |
 | `synthetic/manifolds.py` | Deterministic point clouds with known topology. | `circle`, `regular_polygon`, `unit_square`, `two_circles`, `annulus`, `figure_eight`, `gaussian_clusters`, `torus`, `sphere`, `uniform_square`, `degenerate_cloud`, `noisy_circle` |
 | `synthetic/dynamics.py` | Deterministic time series and chaotic systems. | `periodic_series`, `white_noise`, `ar1_series`, `lorenz_attractor`, `rossler_attractor` |
 | `synthetic/market.py` | Seeded market-like returns, planted regimes/crash masks and shared Phase 0 forward-drawdown labels. | `MarketSimulation`, `iid_market`, `garch_t_market`, `volatility_planted_market`, `topology_planted_market` |
@@ -916,3 +921,19 @@ evaluation has not started.
   are byte-deterministic across full rebuilds; runtime/timestamp/commit live
   only in the manifest. No market predictive model, metric, bootstrap,
   lead-time evaluation or backtest exists.
+
+## 14. Phase 3 walk-forward evaluation, controls and reporting
+
+`evaluation/phase3.py` implements the frozen `docs/ANALYSIS_PLAN.md` v1.0.2
+protocol on the Phase 2 artifacts without regenerating features: exact
+date/fold/mask validation, the shared-mask `B` versus `B + T_primary` logistic
+walk-forward comparison (`evaluate_feature_sets`), pooled PR-AUC/ROC-AUC and
+secondary metrics, paired moving-block bootstrap (`block_length=60`,
+`n_replicates=5000`, `seed=20261219`), literal conjunctive §9 gate evaluation
+and decision classification, shuffled k-fold, fixed-seed block label
+permutation and 12-run surrogate TDA controls, fold-locked train-only alarm
+thresholds and episode lead/lag diagnostics. `io/phase3.py` verifies frozen
+inputs and writes the fixed `data/processed/phase3/` artifact set, strict-JSON
+run manifest and Markdown report; `scripts/run_phase3_evaluation.py` runs the
+verification-only check or the complete pre-registered evaluation and records
+exploratory §10 sensitivities separately from the primary decision.
