@@ -217,6 +217,8 @@ def test_build_phase2_feature_tables_aligns_schema_masks_and_is_deterministic() 
     assert audit["earnings_masks"]["mask_compatibility"]["mask_earnings_with_baseline_implies_base"]
     assert len(audit["earnings_masks"]["by_fold"]) == len(folds)
     assert audit["market_stats"]["mask_B_T_primary_rows"] == int(mask_bt.sum())
+    locked_rows = int(market["is_locked_test_row"].to_numpy(dtype=bool).sum())
+    assert sum(record["rows"] for record in audit["market_masks"]["by_fold"]) == locked_rows
     assert audit["earnings_stats"]["eligible_universe_size"] == 4
     assert audit["earnings_metadata"]["primary_test_allowed"] is False
     # Frozen fold table and audit must be content-deterministic: runtime lives

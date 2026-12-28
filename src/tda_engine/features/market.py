@@ -27,6 +27,7 @@ MARKET_METADATA_COLUMNS: tuple[str, ...] = (
     "embedding_fold",
     "embedding_dim",
     "embedding_delay",
+    "is_locked_test_row",
     "mask_B",
     "mask_T_primary",
     "mask_B_T_primary",
@@ -276,6 +277,7 @@ def build_market_features(
     fold_ids = np.full(len(dates), -1, dtype=int)
     dims = np.zeros(len(dates), dtype=int)
     delays = np.zeros(len(dates), dtype=int)
+    locked_test = np.zeros(len(dates), dtype=bool)
     ordered_folds = sorted(folds, key=lambda fold: int(fold.fold))
     params_by_fold = {
         int(row.fold): (int(row.embedding_dim), int(row.embedding_delay))
@@ -299,6 +301,7 @@ def build_market_features(
         fold_ids[positions] = fold_id
         dims[positions] = dim_value
         delays[positions] = delay_value
+        locked_test[positions] = True
         aligned = extractions[(dim_value, delay_value)].reindex(target_dates)
         tda.loc[target_dates, list(PRIMARY_TDA_COLUMNS)] = aligned.to_numpy(dtype=float)
     if (fold_ids < 0).any():
@@ -315,6 +318,7 @@ def build_market_features(
     features["embedding_fold"] = fold_ids
     features["embedding_dim"] = dims
     features["embedding_delay"] = delays
+    features["is_locked_test_row"] = locked_test
     features["mask_B"] = mask_b
     features["mask_T_primary"] = mask_t
     features["mask_B_T_primary"] = mask_bt
@@ -332,6 +336,7 @@ def build_market_features(
         "mask_B_rows": int(mask_b.sum()),
         "mask_T_primary_rows": int(mask_t.sum()),
         "mask_B_T_primary_rows": int(mask_bt.sum()),
+        "locked_test_rows": int(locked_test.sum()),
     }
     return MarketFeatureBuild(features=features, fold_params=fold_params, stats=stats)
 
@@ -363,14 +368,22 @@ def audit_market_feature_masks(
     """Summarize mask compatibility, warm-up losses and per-fold missingness.
 
     Returns a JSON-serializable audit dictionary with overall and per-fold
-    counts. Per-fold records cover only rows whose ``embedding_fold`` matches
-    the fold, i.e. the locked test observations of that fold.
+    counts. Per-fold records cover only rows flagged by ``is_locked_test_row``
+    inside each fold's test window with the matching ``embedding_fold``;
+    pre-first-test rows carry the fold-0 parameters for table completeness but
+    are not locked test observations and are excluded from per-fold counts.
     """
     if not isinstance(features, pd.DataFrame):
         raise ValueError("features must be a pandas DataFrame")
     if not isinstance(fold_params, pd.DataFrame):
         raise ValueError("fold_params must be a pandas DataFrame")
-    required = {"embedding_fold", "mask_B", "mask_T_primary", "mask_B_T_primary"}
+    required = {
+        "embedding_fold",
+        "is_locked_test_row",
+        "mask_B",
+        "mask_T_primary",
+        "mask_B_T_primary",
+    }
     missing = required.difference(features.columns)
     if missing:
         raise ValueError(f"features missing required mask columns: {sorted(missing)}")
@@ -419,13 +432,14 @@ def audit_market_feature_masks(
     if not isinstance(features.index, pd.DatetimeIndex):
         raise ValueError("features index must be a DatetimeIndex")
     by_fold: list[dict[str, Any]] = []
+    locked = features["is_locked_test_row"].to_numpy(dtype=bool)
     for record in fold_params.itertuples(index=False):
         fold_value = int(record.fold)
         test_start = pd.Timestamp(record.test_start)
         test_end = pd.Timestamp(record.test_end)
         in_test_range = (features.index >= test_start) & (features.index <= test_end)
         subset = features.loc[
-            in_test_range & (features["embedding_fold"].to_numpy(dtype=int) == fold_value)
+            in_test_range & locked & (features["embedding_fold"].to_numpy(dtype=int) == fold_value)
         ]
         entry: dict[str, Any] = {
             "fold": fold_value,

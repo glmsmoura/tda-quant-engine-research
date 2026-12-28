@@ -2,10 +2,13 @@
 
 These columns are exploratory only and never enter the frozen primary test
 (``ANALYSIS_PLAN`` §5). Every feature at session ``t`` is derived from
-announcement records whose announcement date is known by the close of ``t``
-and whose effective trading date is at or before ``t`` (or, for the
-pre-effective indicator, from records already announced by ``t`` that take
-effect in a later session). No future announcement can alter a past row.
+announcement records known by the close of ``t`` (``announcement_date < t``, or
+``announcement_date == t`` with ``session_used != "after_close"``). Trailing
+counts use the effective session at or before ``t``; the pre-effective
+indicator uses records already known by the close of ``t`` whose effective
+session is later than ``t``. Post-close announcements dated ``t`` become known
+only at the next session, so they never affect row ``t``. No future
+announcement can alter a past row.
 """
 
 from __future__ import annotations
@@ -130,11 +133,12 @@ def build_earnings_features(
 
     Announcements are aligned to the first calendar session at or after their
     ``effective_date``. Trailing counts use sessions ``t-19..t`` (inclusive)
-    and never look forward. The pre-effective count uses announcements already
-    made by the close of ``t`` (``announcement_date <= t``) whose effective
-    session is later than ``t``. Interactions multiply trailing announcement
-    density by the contemporaneous frozen baseline columns and are NaN when
-    the baseline row is unavailable.
+    and never look forward. The pre-effective count uses announcements known
+    by the close of ``t``: records dated before ``t``, or dated ``t`` with a
+    session timing other than ``after_close``; post-close records dated ``t``
+    only become known at the next session. Interactions multiply trailing
+    announcement density by the contemporaneous frozen baseline columns and
+    are NaN when the baseline row is unavailable.
     """
     sessions = _validate_calendar(calendar)
     frame = _validate_earnings(earnings)
@@ -178,13 +182,19 @@ def build_earnings_features(
 
     pre_counts = np.zeros(len(sessions), dtype=float)
     valid_announce = ~pd.isna(filtered["announcement_date"]).to_numpy()
+    after_close = filtered["session_used"].astype(str).eq("after_close").to_numpy()
     last_ns = np.datetime64(last_session.to_datetime64(), "ns")
     for position in np.flatnonzero(valid_announce):
         announcement_value = announce_ns[position]
         if announcement_value > last_ns:
             continue
         effective_value = effective_ns[position]
-        start = int(np.searchsorted(values, announcement_value, side="left"))
+        # Records known by the close of a session: post-close records dated t
+        # are only known from the next session onward.
+        if after_close[position]:
+            start = int(np.searchsorted(values, announcement_value, side="right"))
+        else:
+            start = int(np.searchsorted(values, announcement_value, side="left"))
         end = int(np.searchsorted(values, effective_value, side="left"))
         if end > len(sessions):
             end = len(sessions)

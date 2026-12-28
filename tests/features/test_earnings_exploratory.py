@@ -118,23 +118,10 @@ def test_earnings_features_are_causal_aligned_and_known_by_hand() -> None:
         1.0,
         1.0,
     ]
-    # Announcement on dates[1] after close is known at dates[1] close and
-    # effective at dates[2]; dates[6] after close effective dates[7]; dates[8]
-    # after close effective dates[9].
-    assert features["earnings_pre_effective_1d"].tolist() == [
-        0.0,
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        1.0,
-        0.0,
-        1.0,
-        0.0,
-        0.0,
-        0.0,
-    ]
+    # Post-close announcements dated dates[1], dates[6] and dates[8] take
+    # effect at the next session and are only known after the close of their
+    # announcement date, so none is pre-effective known by a session close.
+    assert features["earnings_pre_effective_1d"].tolist() == [0.0] * len(dates)
     assert features["earnings_density_20d_x_rv20"].tolist() == pytest.approx(
         features["earnings_density_20d"].to_numpy(dtype=float)
         * baseline["rv20"].to_numpy(dtype=float)
@@ -194,6 +181,63 @@ def test_earnings_features_future_poisoning_and_truncation_invariance() -> None:
     assert (
         base.features.loc[prefix].to_numpy(dtype=float).tobytes()
         == truncated.features.loc[prefix].to_numpy(dtype=float).tobytes()
+    )
+
+
+def test_earnings_pre_effective_requires_known_by_close_and_never_leaks_after_close() -> None:
+    """Given post-close announcements dated t and delayed-effective announcements.
+    When features are built and an after-close announcement dated t is added.
+    Then pre-effective counts only announcements known by the close of each
+    session, and the added after-close record leaves row t unchanged while
+    changing row t+1.
+    """
+    dates = _calendar()
+    earnings = pd.DataFrame(
+        {
+            "ticker": ["AAA", "BBB", "CCC"],
+            "announcement_date": pd.to_datetime([dates[1], dates[4], dates[8]]),
+            "effective_date": pd.to_datetime([dates[2], dates[7], dates[10]]),
+            "session_used": ["after_close", "before_open", "after_close"],
+        }
+    )
+    build = build_earnings_features(earnings, dates, eligible_tickers=("AAA", "BBB", "CCC"))
+    features = build.features
+    # AAA after_close at dates[1] -> effective dates[2]: never pre-effective.
+    # BBB before_open at dates[4] -> effective dates[7]: pre-effective at 4,5,6.
+    # CCC after_close at dates[8] -> known from dates[9], effective dates[10]:
+    # pre-effective at dates[9] only.
+    expected_pre = np.zeros(len(dates), dtype=float)
+    expected_pre[[4, 5, 6, 9]] = 1.0
+    assert features["earnings_pre_effective_1d"].to_numpy(dtype=float).tolist() == (
+        expected_pre.tolist()
+    )
+    assert features["earnings_pre_effective_1d"].iloc[1] == 0.0
+    assert features["earnings_count_1d"].iloc[2] == 1.0
+    assert features["earnings_count_1d"].iloc[7] == 1.0
+    assert features["earnings_count_1d"].iloc[10] == 1.0
+
+    extra = pd.DataFrame(
+        {
+            "ticker": ["AAA"],
+            "announcement_date": [dates[5]],
+            "effective_date": [dates[6]],
+            "session_used": ["after_close"],
+        }
+    )
+    poisoned = build_earnings_features(
+        pd.concat([earnings, extra], ignore_index=True),
+        dates,
+        eligible_tickers=("AAA", "BBB", "CCC"),
+    )
+    cutoff = dates[5]
+    assert (
+        build.features.loc[dates <= cutoff].to_numpy(dtype=float).tobytes()
+        == poisoned.features.loc[dates <= cutoff].to_numpy(dtype=float).tobytes()
+    )
+    assert poisoned.features["earnings_count_1d"].iloc[6] == 1.0
+    assert (
+        poisoned.features.loc[dates == dates[6], "earnings_count_1d"].iloc[0]
+        != build.features.loc[dates == dates[6], "earnings_count_1d"].iloc[0]
     )
 
 

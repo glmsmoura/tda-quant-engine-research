@@ -179,6 +179,19 @@ def test_build_market_features_schema_masks_fold_locking_and_causality() -> None
     ]
     assert list(first.features.columns) == expected_columns
     assert first.features.index.equals(dates)
+    expected_locked = np.zeros(len(dates), dtype=bool)
+    for fold in folds:
+        expected_locked[np.asarray(fold.test_idx, dtype=int)] = True
+    locked = first.features["is_locked_test_row"].to_numpy(dtype=bool)
+    assert np.array_equal(locked, expected_locked)
+    assert int(locked.sum()) == int(first.fold_params["test_rows"].sum())
+    pre_first_test = np.arange(len(dates)) < int(folds[0].test_idx[0])
+    assert pre_first_test.any()
+    assert not locked[pre_first_test].any()
+    assert (
+        first.features.loc[pre_first_test, "embedding_fold"].to_numpy(dtype=int)
+        == int(folds[0].fold)
+    ).all()
     assert (
         first.features.to_numpy(dtype=float).tobytes()
         == second.features.to_numpy(dtype=float).tobytes()
