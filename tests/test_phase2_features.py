@@ -460,49 +460,63 @@ def test_committed_phase2_outputs_manifest_audit_and_report_contract() -> None:
     root = Path(__file__).resolve().parents[1]
     manifest_path = root / "reports" / "phase2_feature_manifest.json"
     report_path = root / "reports" / "phase2_features.md"
-    if not manifest_path.is_file() or not report_path.is_file():
-        pytest.skip("Phase 2 artifacts are not generated in this checkout")
+    assert manifest_path.is_file(), "tracked Phase 2 manifest is missing"
+    assert report_path.is_file(), "tracked Phase 2 report is missing"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["manifest_version"] == PHASE2_MANIFEST_VERSION
     assert manifest["phase"] == 2
     assert manifest["evaluation_scope"]["predictive_evaluation_performed"] is False
     outputs = manifest["outputs"]
-    output_paths = {
-        name: root / outputs[name]["path"]
-        for name in ("market_features", "earnings_features", "fold_parameters", "audit")
-    }
-    missing = [name for name, path in output_paths.items() if not path.is_file()]
-    if missing:
-        pytest.skip(f"Phase 2 processed outputs are absent from this checkout: {missing}")
-    for name, path in output_paths.items():
-        entry = outputs[name]
-        assert entry["sha256"] == _sha256(path)
-    market_path = output_paths["market_features"]
+    earnings_params = manifest["parameters"]["earnings_exploratory"]
+    assert "pre_window_sessions" not in earnings_params
+    alignment = earnings_params["alignment"]
+    assert "known" in alignment and "after_close" in alignment
+    tracked_names = ("fold_parameters", "audit")
+    for name in tracked_names:
+        path = root / outputs[name]["path"]
+        assert path.is_file(), f"tracked Phase 2 output {name} is missing"
+        assert outputs[name]["sha256"] == _sha256(path)
+    fold_params = pd.read_csv(root / outputs["fold_parameters"]["path"])
+    assert list(fold_params.columns) == outputs["fold_parameters"]["columns_order"]
+    assert len(fold_params) == outputs["fold_parameters"]["rows"]
+    audit = json.loads((root / outputs["audit"]["path"]).read_text(encoding="utf-8"))
+    assert audit["market_masks"]["mask_compatibility"]["mask_B_T_primary_equals_and"] is True
+    assert audit["market_stats"]["locked_test_rows"] == 4772
+    market_columns = [
+        "date",
+        *BASELINE_FEATURE_COLUMNS,
+        *PRIMARY_TDA_COLUMNS,
+        *MARKET_METADATA_COLUMNS,
+    ]
+    earnings_columns = [
+        "date",
+        *EARNINGS_BASE_COLUMNS,
+        *EARNINGS_INTERACTION_COLUMNS,
+        *EARNINGS_METADATA_COLUMNS,
+    ]
+    assert list(outputs["market_features"]["feature_columns"]) == market_columns[1:]
+    assert outputs["market_features"]["columns"] == len(market_columns)
+    assert list(outputs["earnings_features"]["feature_columns"]) == earnings_columns[1:]
+    assert outputs["earnings_features"]["columns"] == len(earnings_columns)
+    assert outputs["earnings_features"]["tier"] == "exploratory"
+    assert outputs["earnings_features"]["primary_test_allowed"] is False
+    market_path = root / outputs["market_features"]["path"]
     if market_path.is_file():
+        assert outputs["market_features"]["sha256"] == _sha256(market_path)
         market = pd.read_parquet(market_path)
-        assert list(market.columns) == [
-            "date",
-            *BASELINE_FEATURE_COLUMNS,
-            *PRIMARY_TDA_COLUMNS,
-            *MARKET_METADATA_COLUMNS,
-        ]
+        assert list(market.columns) == market_columns
         assert np.array_equal(
             market["mask_B_T_primary"].to_numpy(dtype=bool),
             market["mask_B"].to_numpy(dtype=bool) & market["mask_T_primary"].to_numpy(dtype=bool),
         )
-    earnings_path = output_paths["earnings_features"]
+        locked = market["is_locked_test_row"].to_numpy(dtype=bool)
+        assert int(locked.sum()) == 4772
+        assert int((~locked).sum()) == 1258
+    earnings_path = root / outputs["earnings_features"]["path"]
     if earnings_path.is_file():
+        assert outputs["earnings_features"]["sha256"] == _sha256(earnings_path)
         earnings = pd.read_parquet(earnings_path)
-        assert list(earnings.columns) == [
-            "date",
-            *EARNINGS_BASE_COLUMNS,
-            *EARNINGS_INTERACTION_COLUMNS,
-            *EARNINGS_METADATA_COLUMNS,
-        ]
-        assert outputs["earnings_features"]["tier"] == "exploratory"
-        assert outputs["earnings_features"]["primary_test_allowed"] is False
-    audit = json.loads((root / outputs["audit"]["path"]).read_text(encoding="utf-8"))
-    assert audit["market_masks"]["mask_compatibility"]["mask_B_T_primary_equals_and"] is True
+        assert list(earnings.columns) == earnings_columns
     report = report_path.read_text(encoding="utf-8").lower()
     for token in (
         "no market predictive evaluation",

@@ -12,6 +12,10 @@ from typing import Any
 
 from tda_engine.config import PROJECT_ROOT, ProjectConfig, load_config
 from tda_engine.data.splits import WalkForwardSplit
+from tda_engine.features.market import (
+    DEFAULT_NORMALIZATION_MIN_PERIODS,
+    DEFAULT_NORMALIZATION_WINDOW,
+)
 from tda_engine.io.manifest import check_manifest
 from tda_engine.io.phase2 import (
     DEFAULT_PHASE2_OUTPUT_SUBDIR,
@@ -33,8 +37,8 @@ def _phase2_parameters(
         "stride": config.embedding.stride,
         "dim_range": list(config.embedding.dim_range),
         "max_delay": config.embedding.max_delay,
-        "normalization_window": 252,
-        "normalization_min_periods": 60,
+        "normalization_window": DEFAULT_NORMALIZATION_WINDOW,
+        "normalization_min_periods": DEFAULT_NORMALIZATION_MIN_PERIODS,
         "homology_dimensions": list(config.topology.homology_dimensions),
         "embedding_selection": (
             "AMI/FNN selected on each fold's training rows only and locked for test rows; "
@@ -56,8 +60,8 @@ def _phase2_parameters(
         },
         "normalization": {
             "method": "trailing robust z (median/IQR, mean/std fallback)",
-            "lookback_sessions": 252,
-            "min_periods": 60,
+            "lookback_sessions": DEFAULT_NORMALIZATION_WINDOW,
+            "min_periods": DEFAULT_NORMALIZATION_MIN_PERIODS,
             "causal": True,
         },
         "earnings_exploratory": {
@@ -65,10 +69,12 @@ def _phase2_parameters(
             "primary_test_allowed": False,
             "eligible_ticker_count": int(eligible_ticker_count),
             "density_window_sessions": 20,
-            "pre_window_sessions": 5,
             "alignment": (
                 "effective_date rolled forward to the next trading session; "
-                "pre-effective indicator requires announcement_date <= t"
+                "session t uses only announcements known by its close "
+                "(announcement_date < t, or announcement_date == t with "
+                "session_used != 'after_close'); pre-effective indicator uses "
+                "known records whose effective session is later than t"
             ),
         },
     }
@@ -94,12 +100,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     config = load_config(root)
     if config.embedding.stride != 1:
         raise ValueError("Phase 2 primary feature extraction requires frozen daily stride=1")
+    if "^VIX" not in config.market.symbols:
+        raise ValueError("frozen Phase 2 inputs require '^VIX' in market symbols")
     inputs = load_phase2_inputs(
         market_path=config.paths.market_data,
         prices_path=config.paths.prices_clean,
         earnings_path=config.paths.earnings_clean_parquet,
         index_symbol=config.market.index_symbol,
-        vix_symbol="^VIX" if "^VIX" in config.market.symbols else config.market.symbols[-1],
+        vix_symbol="^VIX",
     )
     load_seconds = time.perf_counter() - started
 
@@ -125,8 +133,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         window=config.embedding.window,
         dim_range=config.embedding.dim_range,
         max_delay=config.embedding.max_delay,
-        normalization_window=252,
-        normalization_min_periods=60,
+        normalization_window=DEFAULT_NORMALIZATION_WINDOW,
+        normalization_min_periods=DEFAULT_NORMALIZATION_MIN_PERIODS,
     )
     build_seconds = time.perf_counter() - build_started
     parameters = _phase2_parameters(

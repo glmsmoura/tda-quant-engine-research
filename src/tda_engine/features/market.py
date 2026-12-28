@@ -23,6 +23,9 @@ from tda_engine.topology.distances import homological_derivative
 from tda_engine.topology.vectorize import landscape_norms
 
 PRIMARY_TDA_COLUMNS: tuple[str, ...] = PRIMARY_FEATURE_COLUMNS
+DEFAULT_NORMALIZATION_WINDOW = 252
+DEFAULT_NORMALIZATION_MIN_PERIODS = 60
+
 MARKET_METADATA_COLUMNS: tuple[str, ...] = (
     "embedding_fold",
     "embedding_dim",
@@ -83,8 +86,8 @@ def extract_primary_tda(
     dim: int,
     delay: int,
     window: int = 100,
-    normalization_window: int = 252,
-    normalization_min_periods: int = 60,
+    normalization_window: int = DEFAULT_NORMALIZATION_WINDOW,
+    normalization_min_periods: int = DEFAULT_NORMALIZATION_MIN_PERIODS,
 ) -> pd.DataFrame:
     """Extract the four frozen primary TDA columns for one fixed ``(dim, delay)``.
 
@@ -235,8 +238,8 @@ def build_market_features(
     window: int = 100,
     dim_range: tuple[int, int] = (3, 5),
     max_delay: int = 20,
-    normalization_window: int = 252,
-    normalization_min_periods: int = 60,
+    normalization_window: int = DEFAULT_NORMALIZATION_WINDOW,
+    normalization_min_periods: int = DEFAULT_NORMALIZATION_MIN_PERIODS,
 ) -> MarketFeatureBuild:
     """Build the aligned baseline + fold-locked primary TDA market feature table."""
     prices = _validate_price_series(gspc_prices, "gspc_prices")

@@ -241,6 +241,37 @@ def test_earnings_pre_effective_requires_known_by_close_and_never_leaks_after_cl
     )
 
 
+def test_earnings_rejects_announcement_date_after_effective_date() -> None:
+    """Given a malformed announcement dated after its effective session.
+    When exploratory earnings features are built.
+    Then the builder fails closed instead of leaking a future announcement
+    into a past effective-session count.
+    """
+    dates = _calendar()
+    malformed = pd.DataFrame(
+        {
+            "ticker": ["AAA"],
+            "announcement_date": [dates[5]],
+            "effective_date": [dates[2]],
+            "session_used": ["after_close"],
+        }
+    )
+    with pytest.raises(ValueError, match="announcement_date"):
+        build_earnings_features(malformed, dates, eligible_tickers=("AAA",))
+    future_only = pd.DataFrame(
+        {
+            "ticker": ["AAA"],
+            "announcement_date": [dates[6]],
+            "effective_date": [dates[6]],
+            "session_used": ["before_open"],
+        }
+    )
+    build = build_earnings_features(future_only, dates, eligible_tickers=("AAA",))
+    cutoff = dates[5]
+    assert build.features.loc[:cutoff, "earnings_count_1d"].sum() == 0.0
+    assert build.features["earnings_count_1d"].iloc[6] == 1.0
+
+
 def test_earnings_features_align_nonsession_effective_dates_and_exclude_outside_calendar() -> None:
     """Given effective dates that are not sessions, before the calendar or beyond it.
     When features are built.

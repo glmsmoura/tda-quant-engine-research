@@ -159,6 +159,11 @@ def build_earnings_features(
         filtered = frame.reset_index(drop=True)
     if universe_size <= 0:
         raise ValueError("earnings must contain at least one eligible ticker")
+    dated = filtered["announcement_date"].notna() & filtered["effective_date"].notna()
+    if bool(
+        (filtered.loc[dated, "announcement_date"] > filtered.loc[dated, "effective_date"]).any()
+    ):
+        raise ValueError("announcement_date must not be after effective_date")
     before_calendar_dropped = 0
     after_calendar_dropped = 0
     first_session = sessions[0]
