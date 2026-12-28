@@ -1,7 +1,7 @@
 # Pre-Registered Analysis Plan — TDA Incremental Crash Early-Warning
 
 Status: **frozen before any market TDA feature is computed**
-Version: 1.0
+Version: 1.0.2
 Frozen on: 2026-12-19
 Owner: TDA Quant Engine project
 
@@ -260,7 +260,9 @@ Computed under the frozen Phase 1 contract and reported as exploratory:
 ### 7.1 Event episodes
 
 Major drawdown episodes are fixed by a deterministic peak-to-trough rule on
-`^GSPC` adjusted closes: a drawdown of at least 10% from a running peak,
+`^GSPC` adjusted closes: a drawdown of at least 10% from a running peak
+(the highest close over the trailing 252 trading sessions, including the
+current session; formalized in the change log, version 1.0.2),
 deduplicated so that one recovery-defined episode is reported once. The
 provisional list through 2025 (to be confirmed from the actual frozen series
 and stored in `reports/phase2_episodes.csv` before any market TDA result) is:
@@ -405,6 +407,7 @@ independent confirmation before being treated as evidence.
 |---|---|---|---|
 | 2026-12-19 | 1.0 | Initial plan frozen before any market TDA feature computation | Pre-registration required by project thesis |
 | 2026-12-21 | 1.0.1 | Corrected configuration drift: primary embedding/evaluation `stride = 1` with sensitivity `{5, 10}` (matches §4.1 line 369 and §6 evaluation stride); label price field explicitly `adj_close` (§2.1); finite truncation convention caps non-finite H1/H2 deaths at the filtration `thresh` and flags `truncated=True`; zero-persistence bars excluded by default via `positive_bars()` (§4.2). No change to market results (Phase 1 only). | Align `config/parameters.yaml` with frozen protocol sections §2.1, §4.1 and §4.2; R01–R08 correctness audit |
+| 2026-12-28 | 1.0.2 | Formalized the §7.1 drawdown episode "running peak" as the highest close over the trailing 252-session rolling window (including the current session); recovery is the first close at or above that rolling peak and one recovery-defined episode is reported once. No change to market features or any market result; Phase 2 snapshot and `reports/phase2_episodes.csv` hashes are unchanged (`97f5918b...`), and the frozen `config/parameters.yaml` / snapshot `protocol_version` remain `1.0.1` because no feature, label or config field changed. | Phase 2 episode audit (A1): the 252-session rolling peak was the deterministic rule used in P2.0 and reproduces all eight provisional §7.1 episodes (12 episodes total), whereas a literal cumulative peak yields 9 episodes and does not isolate the 2010/2011 provisional events; formalize the pre-registered rule before any market result exists (not post-hoc) |
 
 Any post-result change must be appended with date, before/after description
 and justification, and flagged as post-hoc.

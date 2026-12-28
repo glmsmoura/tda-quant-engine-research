@@ -253,13 +253,14 @@ Frozen snapshot: `reports/phase2_snapshot.json` SHA-256
   `is_locked_test_row` (4,772 true, 1,258 pre-first-test false). Primary
   `B`/`T_primary` features and fold parameters are unchanged
   (`phase2_fold_parameters.csv` hash identical).
-- Open audit item (A1, blocking): `reports/phase2_episodes.csv` uses a
-  deterministic 252-session rolling peak to define the "running peak" of
-  `ANALYSIS_PLAN §7.1`, which confirms all eight provisional episodes; a
-  literal cumulative running peak yields 9 episodes and does not isolate the
-  2010/2011 provisional events. `docs/ANALYSIS_PLAN.md` §12 has no change-log
-  entry for the 252-session window; formalisation requires explicit change
-  control before Phase 2 is declared fully closed.
+- Episode-rule change control (A1 closed, 2026-12-28): `docs/ANALYSIS_PLAN.md`
+  change log version 1.0.2 formalizes the §7.1 "running peak" as the highest
+  close over the trailing 252-session rolling window (including the current
+  session), matching `reports/phase2_episodes.csv` (12 episodes; all eight
+  provisional events confirmed; a literal cumulative peak yields 9 episodes
+  and does not isolate 2010/2011). Episode/snapshot hashes and feature outputs
+  are unchanged; frozen `config/parameters.yaml` and snapshot
+  `protocol_version` remain `1.0.1`.
 - Scope: explicit `evaluation_scope.predictive_evaluation_performed=false`,
   `phase3_started=false`. No market predictive model, PR-AUC/ROC-AUC/lift/Brier,
   bootstrap performance, lead-time or backtest was computed.

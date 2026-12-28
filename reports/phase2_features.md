@@ -28,8 +28,11 @@ tracked-artifact checks when the Git-ignored parquet files were absent. The
 manifest metadata and builder validation were corrected (outputs byte-identical)
 and the integration test now always verifies tracked manifest/audit/fold
 artifacts and verifies parquet contents only when the local processed outputs
-are present. A residual protocol question on drawdown episode peak definition
-(`ANALYSIS_PLAN §7.1`) is recorded as an open audit item.
+are present. The `revisor` A1 finding (drawdown episode "running peak"
+definition in `ANALYSIS_PLAN §7.1`) was closed by explicit change control:
+entry 2026-12-28 version 1.0.2 in `ANALYSIS_PLAN §12` formalizes the
+252-session rolling peak window used since P2.0; snapshot/episode hashes and
+all feature outputs are unchanged.
 
 ## 1. Snapshot and frozen inputs
 
@@ -66,9 +69,11 @@ panel tickers and `^VIX` aligned to the `^GSPC` calendar).
 
 The Phase 2 drawdown episode table `reports/phase2_episodes.csv` contains the
 12 deterministic peak-to-trough episodes at the `>=10%` threshold on `^GSPC`
-(rolling 252-session peak, deduplicated by recovery): the eight
-`ANALYSIS_PLAN` §7.1 provisional events confirmed in the snapshot plus four
-additional episodes through the snapshot end.
+(rolling 252-session peak, deduplicated by recovery; formalized in
+`ANALYSIS_PLAN` change log 1.0.2, while the frozen snapshot/config
+`protocol_version` remains `1.0.1`): the eight `ANALYSIS_PLAN` §7.1
+provisional events confirmed in the snapshot plus four additional episodes
+through the snapshot end.
 
 ## 2. Methods
 

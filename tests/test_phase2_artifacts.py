@@ -62,6 +62,37 @@ def test_detect_drawdown_episodes_tracks_peak_trough_recovery_and_open() -> None
     assert second["recovery_status"] == "unrecovered"
 
 
+def test_detect_drawdown_episodes_recovers_against_rolling_peak_window() -> None:
+    """Given an old peak older than the rolling window and a new lower recovery.
+    When episodes are detected with the frozen 252-session rolling peak rule.
+    Then recovery occurs at the first close at or above the rolling peak even
+    though the cumulative old peak is never exceeded again.
+    """
+    dates = pd.bdate_range("2020-01-02", periods=260)
+    values = [100.0, 120.0, 200.0, 175.0, 170.0] + [180.0] * 255
+    prices = pd.Series(values, index=dates)
+    episodes = detect_drawdown_episodes(prices, threshold=0.10)
+    assert len(episodes) == 1
+    episode = episodes.iloc[0]
+    assert episode["peak_date"] == dates[2]
+    assert episode["trough_date"] == dates[4]
+    assert episode["recovery_date"] == dates[254]
+    assert episode["recovery_status"] == "recovered"
+    assert episode["drawdown"] == pytest.approx(170.0 / 200.0 - 1.0)
+
+
+def test_analysis_plan_change_log_formalizes_episode_rolling_peak() -> None:
+    """Given the frozen pre-registered analysis plan.
+    When the change log is inspected for the drawdown episode rule.
+    Then the 252-session rolling peak definition is recorded with a dated entry.
+    """
+    plan = (ROOT / "docs" / "ANALYSIS_PLAN.md").read_text(encoding="utf-8")
+    change_log = plan.split("## 12. Change log", 1)[1]
+    assert "252-session rolling" in change_log
+    assert "2026-12-28" in change_log
+    assert "1.0.2" in change_log
+
+
 def test_detect_drawdown_episodes_ignores_shallow_moves_and_validates_inputs() -> None:
     """Given prices that never fall 10% and invalid arguments.
     When the detector is called.

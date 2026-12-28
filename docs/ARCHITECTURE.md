@@ -876,8 +876,9 @@ evaluation has not started.
   `reports/phase2_snapshot.json` (manifest/config/schema/input/episode SHA-256
   and shapes, protocol `1.0.1`, environment, commit) and
   `reports/phase2_episodes.csv` (12 `>=10%` drawdown episodes from the frozen
-  `^GSPC` series: eight confirmed provisional events plus four additional
-  episodes through the snapshot end). Both were committed before any market
+  `^GSPC` series using a 252-session rolling peak, formalized in
+  `ANALYSIS_PLAN` change log 1.0.2: eight confirmed provisional events plus
+  four additional episodes through the snapshot end). Both were committed before any market
   TDA computation; `verify_phase2_snapshot` rejects manifest, input, config,
   schema or episode hash drift.
 - **Market feature table (P2.1):** `features/market.py` builds, at daily
