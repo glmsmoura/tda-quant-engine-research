@@ -10,10 +10,10 @@ protocol.
 
 ## Current status
 
-Status snapshot 2026-12-26 (code baseline commit `9f5cd76`, plus completed P1.8
-report, three-role sign-offs and documentation updates; protocol version
-`1.0.1`). Full evidence and numbers are in
-[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
+Status snapshot 2026-12-27 (Phase 1 baseline commit `9f5cd76` with completed
+P1.8 report and three-role sign-offs; Phase 2 feature freeze commits
+`03cd86d`..`91bfab2`; protocol version `1.0.1`). Full evidence and numbers are
+in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 - **Phase 0 — complete:** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels (`H = 20`, `delta = 7%`), purged/embargoed
@@ -23,9 +23,16 @@ report, three-role sign-offs and documentation updates; protocol version
   Gates G1–G8 pass locally; all three role sign-offs (TDA Architect, Quant
   Developer, Financial Validator) were recorded 2026-12-26. Hosted GitHub
   Actions CI remains pending the initial remote push.
-- **No market TDA result exists yet.** Market TDA features have not been
-  computed or interpreted; Phase 1 exit gates are recorded locally, with
-  hosted CI confirmation pending the initial remote push.
+- **Phase 2 — feature freeze complete locally:** P2.0–P2.3 froze the snapshot
+  (`reports/phase2_snapshot.json`, `reports/phase2_episodes.csv`), the market
+  baseline + four primary TDA columns with per-fold training-only AMI/FNN
+  `(d, tau)` locked for test, causal exploratory earnings extensions and the
+  mask/warm-up audit (`reports/phase2_features.md`,
+  `reports/phase2_feature_manifest.json`). Processed feature tables live
+  under `data/processed/phase2/` outside Git.
+- **No market TDA result exists yet.** Market features were frozen but no
+  market predictive model, metric, bootstrap evaluation, lead time or
+  backtest was computed; Phase 3 has not started.
 - `reports/phase1_benchmark.json` records the H2 decision: `secondary_only`.
 - The first hosted GitHub Actions CI run is pending the initial remote
   push; the local quality gate (`bash scripts/check.sh`) is green.
@@ -68,8 +75,11 @@ python -m pytest -q -m "not integration"
 
 Unit tests need no network and no local data snapshot. Among the
 `integration`-marked tests, the config-path check skips when the local snapshot
-is absent, while the provenance check runs against tracked files only. See
-[`docs/TESTING.md`](docs/TESTING.md) for the full test map and CI description.
+is absent, the provenance check runs against tracked files only, and the
+Phase 2 checked-in snapshot/episode/output checks either use tracked files or
+skip cleanly when the local data snapshot or processed feature tables are
+absent. See [`docs/TESTING.md`](docs/TESTING.md) for the full test map and CI
+description.
 
 ## Repository layout
 
@@ -77,7 +87,7 @@ is absent, while the provenance check runs against tracked files only. See
 config/                 YAML parameters (parameters.yaml) and paths (paths.yaml)
 data/                   local data snapshot (excluded from Git; manifest tracked)
 docs/                   protocol, phase plans, architecture, data, testing, status
-reports/                tracked Phase 0/1 output artifacts
+reports/                tracked Phase 0/1/2 output artifacts
 scripts/                thin CLI wrappers, topology benchmark and check.sh
 src/tda_engine/         installable Python package (see architecture doc)
 tests/                  pytest suite (unit, oracle, property, integration)
@@ -93,7 +103,9 @@ Package modules:
   walk-forward splits.
 - `tda_engine/features/` — return/volatility helpers, causal baseline/CSD
   feature contract (RV 20/60, VIX log, correlation/eigenvalue, CSD; GARCH
-  deferred), causal normalization and topological feature schema.
+  deferred), causal normalization, topological feature schema and the Phase 2
+  causal market feature builder with per-fold locked Takens parameters plus
+  causal exploratory earnings extensions.
 - `tda_engine/embedding/` — Takens delay embeddings, AMI/FNN diagnostics and
   lazy causal sliding windows.
 - `tda_engine/topology/` — `PersistenceDiagram` contract, `ripser` backend,
@@ -126,6 +138,12 @@ Additional scripts:
   `reports/phase1_lab.json`.
 - `scripts/check.sh` — local quality gate (`pip check`, ruff, mypy, pytest
   unit and full suites).
+- `scripts/freeze_phase2_snapshot.py` — write the Phase 2 snapshot/episode
+  artifacts (requires explicit change control; never run to refresh data).
+- `scripts/build_phase2_features.py` — verify the frozen snapshot, build the
+  market and exploratory earnings feature tables, audit masks/warm-up and
+  write `reports/phase2_{fold_parameters.csv,audit.json,feature_manifest.json}`
+  plus `data/processed/phase2/*.parquet` (no market predictive evaluation).
 
 ## Configuration
 
@@ -190,6 +208,7 @@ Quant500 panel):
 | [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md) | Status snapshot, quality evidence, Phase 0 numbers, H2 decision and R01–R36 audit register. |
 | [`docs/PHASE1_RESULTS.md`](docs/PHASE1_RESULTS.md) | Short Phase 1 results page, gate status and artifact links. |
 | [`reports/phase1_synthetic.md`](reports/phase1_synthetic.md) | Consolidated Phase 1 synthetic validation report, limitations and sign-offs. |
+| [`reports/phase2_features.md`](reports/phase2_features.md) | Phase 2 market feature freeze: snapshot, fold-locked embedding table, mask/warm-up audit, exploratory earnings scope and checksums. |
 | [`docs/DATA.md`](docs/DATA.md) | Data layout, raw/processed reconciliation, provenance and refresh commands. |
 | [`docs/INSPIRATIONS.md`](docs/INSPIRATIONS.md) | Related-work survey and design lessons. |
 
@@ -205,5 +224,8 @@ relative `manifest_path`, `manifest_sha256`, base `git_commit`, `command` and
 has no provenance block; the CSV reports have none. The commit and timestamp are informational snapshots of generation
 time; reports are not byte-for-byte reproducible across regenerations.
 Regenerate Phase 0 reports with `tda-build-dataset`, regenerate the benchmark
-with `scripts/benchmark_topology.py`, and verify the data snapshot separately
-with `python scripts/make_data_manifest.py --check`.
+with `scripts/benchmark_topology.py`, verify the data snapshot separately
+with `python scripts/make_data_manifest.py --check`, and reproduce the frozen
+Phase 2 feature tables/reports with `scripts/build_phase2_features.py`
+(deterministic content for feature tables, fold parameters and audit; the
+manifest's commit/timestamp/runtime are run metadata).

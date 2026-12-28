@@ -9,9 +9,10 @@ is deliberately falsifiable and may be rejected.
 
 ## Current Status
 
-Status snapshot 2026-12-26 (code baseline commit `9f5cd76`, plus completed P1.8
-report, three-role sign-offs and documentation updates; protocol version
-`1.0.1`); full evidence in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+Status snapshot 2026-12-27 (Phase 1 baseline commit `9f5cd76` with P1.8
+sign-offs; Phase 2 feature freeze commits `03cd86d`..`91bfab2`; protocol
+version `1.0.1`); full evidence in
+[docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 - **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels, walk-forward splits with purge/embargo, baseline
@@ -21,10 +22,16 @@ report, three-role sign-offs and documentation updates; protocol version
   Gates G1–G8 pass locally; all three role sign-offs (TDA Architect, Quant
   Developer, Financial Validator) were recorded 2026-12-26. Hosted GitHub
   Actions CI remains pending the initial remote push. The H2 benchmark
-  decision is `secondary_only`. No market TDA result has been computed or
-  interpreted; Phase 2 has not started.
-- **Phase 2/3 (later):** market feature generation, purged walk-forward
-  evaluation, negative controls, episode lead/lag diagnostics and final report.
+  decision is `secondary_only`.
+- **Phase 2 (feature freeze complete locally):** P2.0–P2.3 generated and
+  froze the market baseline + four primary TDA columns (per-fold training-only
+  AMI/FNN `(d, tau)` locked for test; 38 folds; 6,030 rows), causal exploratory
+  earnings extensions (`tier="exploratory"`, `primary_test_allowed=false`),
+  the snapshot/episode artifacts, the mask/warm-up audit and
+  `reports/phase2_features.md` with `reports/phase2_feature_manifest.json`.
+  Processed tables live under `data/processed/phase2/` outside Git. No market
+  TDA predictive result has been computed or interpreted, and **no market
+  predictive evaluation was performed**; Phase 3 has not started.
 
 Project references:
 
@@ -50,6 +57,11 @@ Project references:
   Phase 1 synthetic validation report.
 - [docs/PHASE1_RESULTS.md](docs/PHASE1_RESULTS.md) — short Phase 1 results
   page and gate status.
+- [reports/phase2_features.md](reports/phase2_features.md) — Phase 2 market
+  feature freeze report, fold-locked embedding table, mask/warm-up audit,
+  exploratory earnings scope and artifact checksums.
+- **Phase 3 (not started):** purged walk-forward market evaluation, negative
+  controls, episode lead/lag diagnostics and final report.
 
 ## Theoretical Foundation
 

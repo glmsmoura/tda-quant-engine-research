@@ -1,10 +1,10 @@
 # Testing Guide
 
-Status snapshot: 2026-12-26 (code baseline commit `9f5cd76`, with P1.8 report
+Status snapshot: 2026-12-27 (code baseline commit `9f5cd76`, with P1.8 report
 and documentation updates; earlier quality counts were measured at code
 baseline commit `a8f5f4d`; documentation and hygiene tests added from `ff8d8eb`
-onward, with Python 3.15 stack refresh and P1.6 baseline/CSD plus P1.7
-evaluation/lab/benchmark completion). The suite is the primary
+onward, with Python 3.15 stack refresh, P1.6 baseline/CSD, P1.7
+evaluation/lab/benchmark and Phase 2 feature-freeze test coverage). The suite is the primary
 enforcement mechanism for the project's invariants: test-first development,
 causal features, oracle-checked topology, documented data cleaning and
 repository hygiene. Related documents:
@@ -100,7 +100,7 @@ order:
 
 ### Integration tests
 
-Two tests are marked `integration`:
+Five tests are marked `integration`:
 
 - `tests/test_config.py::test_configured_paths_point_to_existing_inputs` —
   verifies that configured paths resolve to real local files; calls
@@ -109,12 +109,25 @@ Two tests are marked `integration`:
   — verifies the tracked `reports/data_quality.json` provenance has a relative
   `manifest_path` and a `manifest_sha256` matching `data/manifest.json`;
   skips only if those tracked files are absent.
+- `tests/test_phase2_artifacts.py::test_committed_phase2_snapshot_matches_frozen_data_manifest`
+  — compares the committed `reports/phase2_snapshot.json` with the tracked
+  `data/manifest.json` entries (uses only tracked files; skips if absent).
+- `tests/test_phase2_artifacts.py::test_committed_phase2_episodes_match_detector_and_provisional_table`
+  — recomputes episodes from the local `^GSPC` snapshot and compares with
+  `reports/phase2_episodes.csv`; skips cleanly when the local market snapshot
+  is absent.
+- `tests/test_phase2_features.py::test_committed_phase2_outputs_manifest_audit_and_report_contract`
+  — verifies the Phase 2 manifest output hashes, column order, mask relation,
+  earnings tier and report tokens against the local processed outputs; skips
+  cleanly when `data/processed/phase2/*.parquet` are absent.
 
 The config-path check skips when the local snapshot is absent, while the
-provenance check uses only tracked files (`reports/data_quality.json` and
-`data/manifest.json`) and skips only if those files are absent. The full suite
-is therefore safe to run in CI without large data: in a checkout without the
-local snapshot, the integration selection reports 1 passed and 1 skipped.
+provenance and Phase 2 snapshot checks use only tracked files
+(`reports/data_quality.json`, `data/manifest.json`,
+`reports/phase2_snapshot.json`) and skip only if those files are absent. The
+Phase 2 episode and processed-output checks require local data or processed
+files and skip cleanly when absent. The full suite is therefore safe to run
+in CI without large data.
 
 ## 3. CI workflow
 
@@ -173,6 +186,10 @@ same commands through `scripts/check.sh`.
 | `test_lab.py` (`tests/evaluation/`) | Deterministic N0/N1/P1/P2 scenario dispatch and generator regime/crash semantics, quick-versus-full lengths, unknown scenario rejection, causal prefix-stable/non-mutating baseline plus primary TDA feature assembly with warm-up NaNs and label alignment, quick strict-JSON report schema, runner output/exit-code behavior, and committed `reports/phase1_lab.json` seed counts/thresholds/scenario passes/control passes. |
 | `test_benchmark_contract.py` (`tests/evaluation/`) | Committed `reports/phase1_benchmark.json` strict JSON contract: legacy H2 decision/oracles/cutoff/four timings/environment fields, `window_benchmarks` for d3/d5 with 100 windows and H0/H1 median/p95/memory, six-thousand-window stride 1/5/10 extrapolations, 900-second budget and `within_budget`, feature-battery/persistence-image timings, deferred GARCH without fit timing, and machine/package provenance metadata. |
 | `test_phase1_report.py` | Phase 1 P1.8 documentary contract: `reports/phase1_synthetic.md` coverage of methods, oracle matrix, N0/N1/P1/P2, controls, benchmark, H2 decision, limitations, reproduction and sign-off slots; strict-JSON cross-checks of schema `1.1.0`/43-column tiers/aliases, lab seeds/thresholds/CIs/failures, negative-control numbers, benchmark/H2/memory/version values; three-role sign-off state (all three approved 2026-12-26, closing G8 locally with hosted CI pending initial remote push); zero-event seed lists, effective-denominator disclosure and mixed-denominator P2 diagnostic provenance; status-doc transition for plan/results/TODO/CONTEXT/README/PROJECT_STATUS; absence of unsupported market/CI/GARCH/Cao claims; and documented reproduction commands. |
+| `test_phase2_artifacts.py` | Phase 2 snapshot/episode artifacts: deterministic peak-to-trough `>=10%` drawdown episodes with 252-session rolling peak, recovery deduplication and open-episode status; shallow-move and input validation; snapshot hash/shape/provenance build and write; committed snapshot consistency with `data/manifest.json`; committed episode table matching the detector and provisional event list; frozen episode columns and provisional-table contract. |
+| `test_phase2_features.py` | Phase 2 frozen feature pipeline: date-aligned schema/column-order/mask contract (`B`, `T_primary`, `B ∩ T_primary`), earnings exploratory tier and `primary_test_allowed=false`, deterministic fold-parameter/audit/feature content, snapshot hash-drift detection (inputs, config, schema, episodes, manifest), artifact/manifest write contract with explicit no-predictive-evaluation scope, input alignment/duplicate rejection, causality under future poisoning, and the committed-output/manifest/audit/report contract integration check. |
+| `test_earnings_exploratory.py` (`tests/features/`) | Causal exploratory earnings extensions: trailing 1/5/20-session counts, 20-session density over eligible tickers, today/post/pre-effective indicators and density-by-baseline interactions; `effective_date` roll-forward alignment; pre-effective indicator requires `announcement_date <= t`; truncation and future-poisoning invariance; non-session/pre-/post-calendar handling; mask behavior with missing baseline and invalid inputs. |
+| `test_market.py` (`tests/features/`) | Phase 2 market features: lightweight primary-TDA extractor matches the frozen Phase 1 extractor bit-for-bit; training-only AMI/FNN fold selection with test-row locking; frozen schema/column order/aliases; causal trailing normalization and masks; fold-locked parameter assignment; truncation/future-poisoning invariance; mask/warm-up audit consistency; input and fold validation. |
 | `test_p1_7_audit_followup.py` (`tests/evaluation/`) | P1.7 audit follow-up contracts without editing auditor tests: required `lead_times` threshold and frozen `max_lead=252`, default `block_length=20, seed=0` block permutation, named short-series lab splitter report matching `_lab_splitter()` while `evaluate_walk_forward` keeps the frozen 5y/6m/20/252 `WalkForwardSplit`, benchmark separation of direct H0/H0+H1 times from explicitly derived incremental H1 with warmed isolated-subprocess VmHWM/RSS probes (`measurement_method="isolated_subprocess_vmhwm"`, `warmup_performed=true`, separate one-time `warmup_delta_mb = max(0, VmHWM_warm - VmHWM_0)`, recurring `native_peak_delta_mb = max(0, VmHWM_after - VmHWM_warm)`, `cold_total_delta_mb = max(0, VmHWM_after - VmHWM_0)`, post-warmup `vmhwm_before_mb`/`rss_before_mb` baseline, and `memory_mb`/`legacy_memory_mb = max(python_tracemalloc_peak_mb, native_peak_delta_mb, 1e-6)`) plus Python `tracemalloc`, schema-compatible informational `ru_maxrss` marked `ru_maxrss_isolated=false` and excluded from formulas, strict JSON without NaN/Infinity, and section wall times, and committed lab calibration/confusion diagnostics, aligned `per_seed` records, aggregate consistency and control per-seed entries. |
 | `test_takens.py` (`tests/embedding/`) | Exact linear-ramp algebraic oracle, constant finite series allowed, non-mutation, read-only result arrays, exact positional end-index/timestamp alignment for DatetimeIndex and string labels, native timestamp dtype preservation (`datetime64`/unicode/integer), timestamp length/rank/null validation, multivariate lag-major/variable-fastest layout, harmonic circle persistent H1 oracle, and invalid dimension/delay/rank/finiteness/short-series rejection. |
 | `test_windows.py` (`tests/embedding/`) | Stride 1/5/10 alignment with window 100 and business-day timestamps, default end-index timestamps, default full-window warm-up plus explicit growing partial windows, option/rank/timestamp validation, lazy iteration with future NaN, lazy per-window timestamp null rejection, read-only private window slices, truncation/future-poisoning bit equality, changed `t+1` does not affect window at `t`, and a deliberately leaky helper is caught by the alignment oracle. |

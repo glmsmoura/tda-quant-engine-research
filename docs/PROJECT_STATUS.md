@@ -1,21 +1,26 @@
 # Project Status Snapshot
 
-Snapshot date: 2026-12-26
+Snapshot date: 2026-12-27
 Code baseline: commit `9f5cd76` (`docs: document warmed benchmark memory methodology`),
-plus P1.8 report and documentation updates
+plus P1.8 report and documentation updates and Phase 2 feature freeze commits
+`03cd86d`..`91bfab2`
 Protocol version: `1.0.1`
 Phases: Phase 0 complete; Phase 1 complete locally (P1.0–P1.8 complete,
 three-role sign-offs recorded 2026-12-26, G1–G8 pass locally; hosted CI
-pending initial remote push; Phase 2 not started)
+pending initial remote push); Phase 2 feature freeze complete locally
+(P2.0–P2.3; no market predictive evaluation performed; Phase 3 not started)
 Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TODO.md](../TODO.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [TESTING.md](TESTING.md), [DATA.md](DATA.md),
 [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [PHASE1_PLAN.md](PHASE1_PLAN.md).
 
 This document is the factual snapshot of what exists and what has been proven
-at the code baseline above. **No market TDA feature has been computed or
-interpreted**; Phase 2/3 have not started (Phase 1 gates G1–G8 are recorded
-locally; hosted CI confirmation remains pending the initial remote push).
+at the code baseline above. Phase 2 market and exploratory earnings features
+are generated and frozen from the Phase 2 snapshot, but **no market predictive
+evaluation has been performed** and no market TDA predictive result has been
+computed or interpreted; Phase 3 has not started (Phase 1 gates G1–G8 are
+recorded locally; hosted CI confirmation remains pending the initial remote
+push).
 Documentation and hygiene tests added after this code baseline (starting in
 commit `ff8d8eb`, with documentation-contract checks extended alongside later
 updates) and subsequent P1.1/P1.3/P1.4/P1.5/P1.6/P1.7 modules and tests are
@@ -42,10 +47,18 @@ for the current test count.
 | G3 — embedding diagnostics | Passed locally | AMI/FNN/Takens/window oracles, alignment and selection-isolation tests green; Cao E1/E2 omitted as optional. |
 | G2, G4–G7 — topology, contract, baselines, calibration, runtime | Passed locally | Oracle matrix, frozen causal feature contract/schema, baseline/CSD contract, N0/N1/P1/P2 calibration and negative controls, and benchmark budget evidence pass locally. |
 | G8 — review and report | Passed locally | Three-role sign-offs recorded 2026-12-26; report, limitations and reproduction evidence verified locally. |
+| P2.0 — freeze snapshot and episodes | Complete locally | `reports/phase2_snapshot.json` (manifest/config/schema/input/episode hashes, shapes, environment, commit `8b956b9`) and `reports/phase2_episodes.csv` (12 episodes: eight confirmed provisional events plus four additional `>=10%` episodes through 2026-12-18) committed in `03cd86d` before any market TDA. |
+| P2.1 — market feature pipeline | Complete locally | `src/tda_engine/features/market.py`: causal seven-column baseline plus four primary TDA columns at stride 1/window 100 with trailing 252-session robust z (`normalization_min_periods=60`); per-fold AMI/FNN `(d, tau)` selected on training rows only and locked for test; 38 folds; no dimension/delay fallbacks; masks `B` (5,970) vs `B + T_primary` (5,870) compatible. |
+| P2.2 — exploratory earnings and controls | Complete locally | `src/tda_engine/features/earnings.py`: causal trailing 1/5/20-session counts, 20-session density over 583 eligible tickers, today/post/pre-effective indicators and three pre-specified density-by-baseline interactions; `effective_date` roll-forward; `tier="exploratory"`, `primary_test_allowed=false`; truncation/future-poisoning/alignment tested. |
+| P2.3 — audit, manifest and report | Complete locally | `src/tda_engine/io/phase2.py`, `scripts/build_phase2_features.py`, `reports/phase2_features.md`, `reports/phase2_audit.json`, `reports/phase2_fold_parameters.csv`, `reports/phase2_feature_manifest.json`; processed tables under `data/processed/phase2/` outside Git; 6,030 rows × 17 features (market) and 6,030 × 12 (earnings); deterministic feature/fold/audit checksums across full rebuilds; explicit `predictive_evaluation_performed=false`. |
 
 At 2026-12-26, Phase 1 is complete locally and G1–G8 pass locally; hosted
-GitHub Actions CI remains pending the initial remote push. Phase 2 has not
-started.
+GitHub Actions CI remains pending the initial remote push. At 2026-12-27,
+Phase 2 feature freeze is complete locally (P2.0–P2.3) with **no market
+predictive evaluation performed**; Phase 3 has not started. The `arquiteto`
+and `revisor` subagents were invoked but could not run because the provider
+free-usage limit was reached; implementation followed the frozen
+`ANALYSIS_PLAN`/P1 contracts and a maintainer self-audit is recorded here.
 
 ## 2. Quality gate evidence at the baseline
 
@@ -200,6 +213,41 @@ positive calibration slope (0.666 versus 0.235), lift top decile 4.84 versus
 0.89 and recall at FPR 10% 0.681 versus 0.099, while N0/N1 slopes remain near
 zero/negative and all `per_seed` scenario/control records are retained.
 
+## 4.1 Phase 2 feature freeze evidence (2026-12-27)
+
+Frozen snapshot: `reports/phase2_snapshot.json` SHA-256
+`26260bcda682b32e59703bd2cb8a9f1ee5409caffeacd6e5386256373908e7c9`
+(manifest `8a5e7a95...`, schema `1.1.0` `bbc92e99...`, episodes
+`97f5918b...`; snapshot end `2026-12-18`, 6,030 `^GSPC` sessions,
+2003-01-02..2026-12-18).
+
+| Artifact | Rows × cols | SHA-256 |
+|---|---|---|
+| `data/processed/phase2/market_features.parquet` | 6,030 × 18 | `63c5101e0cde20d51af466dabe29a1fc9c49079ff961f7b90b654b97924ccb30` |
+| `data/processed/phase2/earnings_features.parquet` | 6,030 × 13 | `b40e9d91810131bdfdfe42a0a1a67611268559b34a15e36142208adffffc47b3` |
+| `reports/phase2_fold_parameters.csv` | 38 × 11 | `54b32a316c66793eda90331e43b4d06799799375156ebf47010ed1ea5dfbde80` |
+| `reports/phase2_audit.json` | 2,258 lines | `26f55101bf1475d85425b1ca381d96b69b443ea938b39fb6e68a5dd7a32366f2` |
+
+- Fold-locked embedding pairs: `(4, 2)` × 1, `(4, 3)` × 6, `(5, 4)` × 2,
+  `(5, 3)` × 29; zero dimension/delay fallbacks. First locked test fold starts
+  2008-01-02; 4,772 total locked test rows (38 folds).
+- Masks over all 6,030 sessions: `mask_B` 5,970 (99.00%),
+  `mask_T_primary` 5,870 (97.35%), `mask_B_T_primary` 5,870 with
+  equality `mask_B_T_primary == mask_B & mask_T_primary` verified. Every fold
+  has zero missing feature values in its locked test rows; warm-up losses
+  (`rv60` 60, `h1_landscape_l2_norm_z` 159, `h1_wasserstein2_prev_z` 160, etc.)
+  occur entirely in the 1,258 pre-first-test sessions.
+- Earnings masks: `mask_earnings_base` 6,030, `mask_earnings_with_baseline`
+  5,970, implication verified; 64,754 input rows, 50,666 eligible-ticker rows,
+  21,026 pre-effective contributions, 0 rows dropped before/after calendar.
+- Determinism: two full builds at commit `e24c137` produced byte-identical
+  parquet/fold/audit SHA-256 values; only manifest `generated_at`, `git_commit`
+  and `runtime` (selection 2.59 s, extraction 46.23 s, earnings 0.25 s, load
+  1.09 s, build 161.04 s, total 162.13 s) vary.
+- Scope: explicit `evaluation_scope.predictive_evaluation_performed=false`,
+  `phase3_started=false`. No market predictive model, PR-AUC/ROC-AUC/lift/Brier,
+  bootstrap performance, lead-time or backtest was computed.
+
 ## 5. Audit register R01–R36
 
 The risk audit was closed in commits `e6ada12` (R01–R30), `9dce4c2`
@@ -251,8 +299,20 @@ invariant test or structured hygiene check.
 - **Phase 1 complete locally:** P1.0–P1.7 and the P1.8 consolidated report
   `reports/phase1_synthetic.md` plus `docs/PHASE1_RESULTS.md` are complete;
   all three role sign-offs were recorded 2026-12-26 and G1–G8 pass locally.
-  Hosted GitHub Actions CI remains pending the initial remote push, and Phase
-  2 has not started. No market TDA feature has been computed or interpreted.
+  Hosted GitHub Actions CI remains pending the initial remote push. Phase 2
+  feature freeze is complete locally (see next bullet); no market predictive
+  evaluation has been performed and Phase 3 has not started.
+- **Phase 2 feature freeze and scope:** market baseline + primary TDA features
+  and exploratory earnings features are frozen in `data/processed/phase2/`
+  (outside Git) with tracked manifests/audit/report. The 1,258 sessions before
+  the first locked test fold use fold-0 locked parameters for table
+  completeness only and are excluded from per-fold audit counts; reported
+  mask/warm-up audit covers the 4,772 locked test rows. Earnings features are
+  exploratory only and never enter the primary `B + T_primary` test. The
+  `arquiteto` and `revisor` subagents were blocked by a provider free-usage
+  limit; a maintainer self-audit covered snapshot verification, causality
+  tests, fold isolation, determinism, mask compatibility and report/artifact
+  hashes.
 - **GARCH(1,1) is a deferred secondary baseline:** the P1.6 gate decision is to
   defer GARCH(1,1), add no `arch` or other dependency, and emit no GARCH
   column or feature; the frozen primary baseline remains the seven P1.6
@@ -306,10 +366,20 @@ python scripts/benchmark_topology.py
 # Run the synthetic calibration lab and controls (full or --quick; writes report)
 python scripts/run_phase1_lab.py
 python scripts/run_phase1_lab.py --quick --output /tmp/phase1_lab_quick.json
+
+# Reproduce the frozen Phase 2 feature artifacts (no data refresh; writes
+# data/processed/phase2/*.parquet and reports/phase2_*)
+python scripts/build_phase2_features.py
+python -m pytest tests/test_phase2_artifacts.py tests/features/test_market.py \
+  tests/features/test_earnings_exploratory.py tests/test_phase2_features.py -q
 ```
 
 ## 8. Next steps
 
 1. Push to a GitHub remote to get the first hosted CI confirmation (G1 note).
-2. Phase 2 has not started; any market TDA work requires explicit continuation
-   with change control and no market TDA result exists yet.
+2. Phase 3 has not started; run the frozen walk-forward market evaluation
+   (baseline `B` vs `B + T_primary`) only with explicit continuation, frozen
+   protocol, and no tuning outside training folds.
+3. Re-run the independent `revisor` audit once provider usage allows;
+   `arquiteto`/`revisor` were unavailable during the Phase 2 freeze due to a
+   free-usage limit.

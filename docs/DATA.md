@@ -91,8 +91,10 @@ Why the numbers differ:
 - **Failed tickers vs excluded tickers:** `194` tickers failed to download
   from Yahoo Finance and never entered the raw panel; `31` tickers were
   present in the raw panel but excluded by cleaning rules. Planned Phase 2/3
-  feature panels use the 583 remaining tickers plus `^GSPC`/`^VIX`; no market
-  TDA analysis has been run yet.
+  feature panels use the 583 remaining tickers plus `^GSPC`/`^VIX`; Phase 2
+  generates and freezes the market and exploratory earnings feature tables
+  under `data/processed/phase2/` (see `reports/phase2_features.md`), while no
+  market TDA analysis has been run yet.
 
 ## Sources
 

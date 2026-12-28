@@ -1,9 +1,10 @@
 # Architecture and Contracts
 
-Status snapshot: 2026-12-26 (code baseline commit `9f5cd76`, plus completed
-P1.8 report, three-role sign-offs and documentation updates). This document describes how
-the code currently in `src/tda_engine/` is structured, which invariants it
-enforces and which parts of the Phase 1 plan are not implemented yet. Related documents:
+Status snapshot: 2026-12-27 (Phase 1 baseline commit `9f5cd76` with P1.8
+sign-offs; Phase 2 feature freeze commits `03cd86d`..`91bfab2`). This document
+describes how the code currently in `src/tda_engine/` is structured, which
+invariants it enforces and which parts of the plans are not implemented yet.
+Related documents:
 [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TESTING.md](TESTING.md), [PROJECT_STATUS.md](PROJECT_STATUS.md),
 [DATA.md](DATA.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
@@ -11,14 +12,14 @@ enforces and which parts of the Phase 1 plan are not implemented yet. Related do
 
 ## 1. Scope and layering
 
-The package implements the Phase 0 data foundation plus the Phase 1 synthetic
+The package implements the Phase 0 data foundation, the Phase 1 synthetic
 laboratory, persistence backend, topology vectorization/distance utilities,
 causal embedding diagnostics, the frozen causal topological feature contract,
 the causal baseline/CSD feature contract and the evaluation/calibration
-utilities (P1.0–P1.7 complete). There is **no** market TDA feature extraction
-or market evaluation result in the code yet; market feature generation and
-evaluation belong to Phase 2/3 and must not start before the Phase 1 exit
-gates pass.
+utilities (P1.0–P1.7 complete), plus the Phase 2 frozen market feature
+pipeline and causal exploratory earnings extensions (P2.0–P2.3 complete
+locally). Market feature tables are generated and frozen without any market
+predictive evaluation or interpretation; Phase 3 evaluation has not started.
 
 Layers, from inputs to outputs:
 
@@ -70,7 +71,10 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `data/earnings_raw.py` | Parse the comment-prefixed Quant500 raw announcements CSV. | `extract_earnings_data`, `FIELDNAMES` |
 | `data/labels.py` | Forward drawdown and binary crash labels with incomplete-window NaN. | `forward_drawdown`, `make_drawdown_labels` |
 | `data/splits.py` | Expanding/rolling walk-forward folds with purge and embargo. | `WalkForwardSplit`, `Fold` |
+| `data/episodes.py` | Deterministic >=10% peak-to-trough drawdown episodes on a 252-session rolling peak with recovery deduplication. | `detect_drawdown_episodes`, `EPISODE_COLUMNS`, `ProvisionalEpisode`, `PROVISIONAL_EPISODES` |
 | `data/ohlcv_fetch.py` | Batch Yahoo Finance OHLCV download with retries and failed-ticker audit. | `unique_tickers`, `fetch_quant500_ohlcv`, `PRICE_ORDER` |
+| `io/snapshot.py` | Phase 2 frozen snapshot provenance (manifest/config/schema/input/episode hashes, shapes, environment, commit). | `SNAPSHOT_VERSION`, `DEFAULT_PHASE2_INPUTS`, `build_phase2_snapshot`, `write_phase2_snapshot` |
+| `io/phase2.py` | Phase 2 input loading, snapshot verification, feature table assembly, audit, artifact writing and output manifest. | `verify_phase2_snapshot`, `load_phase2_inputs`, `build_phase2_feature_tables`, `write_phase2_artifacts`, `Phase2Inputs`, `Phase2FeatureBuild` |
 | `embedding/__init__.py` | Public package namespace re-exporting the Takens, window and diagnostics APIs. | `__all__` (all 12 public symbols) |
 | `embedding/takens.py` | Causal univariate and multivariate delay-coordinate Takens embeddings with exact end-index/timestamp alignment, native timestamp dtypes and read-only result arrays. | `TakensEmbedding`, `takens_embedding`, `multivariate_takens_embedding` |
 | `embedding/diagnostics.py` | Deterministic AMI delay selection, `cKDTree`-accelerated FNN dimension selection with smallest-index tie-break, and training-only parameter fitting; Cao E1/E2 omitted. | `EmbeddingDiagnostics`, `ami_curve`, `choose_delay`, `false_nearest_neighbor_curve`, `choose_dimension`, `select_embedding_parameters`, `fit_embedding_parameters` |
@@ -79,6 +83,8 @@ topology/vectorize.py + distances.py + persistence_images.py
 | `features/baseline.py` | Causal baseline/CSD feature builder (RV 20/60, VIX log, mean pairwise correlation, leading eigenvalue, CSD variance and lag-1 AR(1)). | `BASELINE_FEATURE_COLUMNS`, `BaselineFeatureConfig`, `BaselineFeatureBuilder`, `BaselineFeatureResult`, `build_baseline_features` |
 | `features/normalization.py` | Strictly causal trailing robust z-score with median/IQR and mean/std fallback. | `DEFAULT_LOOKBACK`, `trailing_robust_z` |
 | `features/topological.py` | Causal topological feature extractor, frozen tiered schema and JSON export. | `FEATURE_SCHEMA_VERSION`, `PRIMARY_FEATURE_COLUMNS`, `DIAGNOSTIC_COLUMNS`, `TopologicalFeatureConfig`, `TopologicalFeatureExtractor`, `TopologicalFeatureResult`, `extract_topological_features`, `feature_schema`, `export_feature_schema` |
+| `features/market.py` | Phase 2 causal market feature builder: frozen baseline + primary TDA with per-fold training-only AMI/FNN `(d, tau)` locked for test, masks and mask audit. | `PRIMARY_TDA_COLUMNS`, `MARKET_METADATA_COLUMNS`, `FOLD_PARAM_COLUMNS`, `MarketFeatureBuild`, `extract_primary_tda`, `select_fold_embedding_parameters`, `build_market_features`, `audit_market_feature_masks` |
+| `features/earnings.py` | Phase 2 causal exploratory earnings density/pre/post/interaction features (never part of the primary test). | `EARNINGS_BASE_COLUMNS`, `EARNINGS_INTERACTION_COLUMNS`, `EARNINGS_EXPLORATORY_COLUMNS`, `EARNINGS_METADATA_COLUMNS`, `EarningsFeatureBuild`, `build_earnings_features` |
 | `evaluation/__init__.py` | Public evaluation namespace exporting metrics, bootstrap, controls and lab APIs. | package re-exports |
 | `evaluation/metrics.py` | Binary probability/score metrics, calibration and threshold confusion metrics with explicit NaN edge handling. | `average_precision`, `roc_auc`, `brier_score`, `log_loss_score`, `calibration_slope_intercept`, `lift_at_top_fraction`, `recall_at_fpr`, `confusion_metrics`, `ConfusionMetrics` |
 | `evaluation/bootstrap.py` | Deterministic non-circular moving-block bootstrap indices, metric CIs and paired metric differences. | `BootstrapResult`, `iter_moving_block_indices`, `bootstrap_metric_ci`, `bootstrap_metric_difference` |
@@ -860,5 +866,45 @@ embeddings, AMI/FNN diagnostics and causal windows are implemented; Cao E1/E2
 remains an optional omitted diagnostic. P1.5 implements the frozen
 `reports/phase1_feature_schema.json` contract and causal extraction; P1.6
 implements the frozen baseline/CSD contract with GARCH(1,1) deferred. H2 is
-`secondary_only` and persistence images are exploratory only. Market feature
-generation remains unimplemented and Phase 2 has not started.
+`secondary_only` and persistence images are exploratory only. Phase 2 market
+feature generation is implemented and frozen (see §13); Phase 3 predictive
+evaluation has not started.
+
+## 13. Phase 2 market feature freeze (P2.0–P2.3)
+
+- **Snapshot and episodes (P2.0):** `scripts/freeze_phase2_snapshot.py` writes
+  `reports/phase2_snapshot.json` (manifest/config/schema/input/episode SHA-256
+  and shapes, protocol `1.0.1`, environment, commit) and
+  `reports/phase2_episodes.csv` (12 `>=10%` drawdown episodes from the frozen
+  `^GSPC` series: eight confirmed provisional events plus four additional
+  episodes through the snapshot end). Both were committed before any market
+  TDA computation; `verify_phase2_snapshot` rejects manifest, input, config,
+  schema or episode hash drift.
+- **Market feature table (P2.1):** `features/market.py` builds, at daily
+  stride 1 and window 100, the frozen seven-column baseline `B` and the four
+  frozen primary TDA columns `T_primary`
+  (`h1_landscape_l2_norm(_z)`, `h1_wasserstein2_prev(_z)`) with the frozen
+  aliases and trailing 252-session robust z normalization
+  (`normalization_min_periods=60`). For each walk-forward fold, AMI/FNN selects
+  `(d, tau)` on that fold's finite training returns only and the pair is
+  locked for the fold's test rows; pre-first-test rows use fold-0 parameters
+  for table completeness and are excluded from per-fold audit counts. The
+  exported table carries `embedding_fold`, `embedding_dim`, `embedding_delay`
+  and compatible row masks `mask_B`, `mask_T_primary`, `mask_B_T_primary`.
+- **Exploratory earnings (P2.2):** `features/earnings.py` emits trailing 1/5/20
+  session announcement counts, 20-session density over the 583 eligible
+  tickers, today/post/pre-effective indicators and three pre-specified
+  density-by-baseline interactions. Announcements map by `effective_date` to
+  the first session at or after it; the pre-effective indicator requires
+  `announcement_date <= t`; metadata is `tier="exploratory"`,
+  `primary_test_allowed=false` and the block never enters the primary test.
+- **Artifacts (P2.3):** `scripts/build_phase2_features.py` verifies the frozen
+  snapshot, writes `data/processed/phase2/{market_features,earnings_features}.parquet`
+  outside Git, and writes tracked `reports/phase2_fold_parameters.csv`,
+  `reports/phase2_audit.json`, `reports/phase2_feature_manifest.json`
+  (checksums, shapes, schema/version, parameters, runtime, environment and
+  explicit `predictive_evaluation_performed=false`, `phase3_started=false`)
+  plus `reports/phase2_features.md`. Feature tables, fold parameters and audit
+  are byte-deterministic across full rebuilds; runtime/timestamp/commit live
+  only in the manifest. No market predictive model, metric, bootstrap,
+  lead-time evaluation or backtest exists.

@@ -6,8 +6,10 @@ initial remote push. All three role sign-offs are recorded.
 
 This short results page links the consolidated Phase 1 synthetic report:
 [`reports/phase1_synthetic.md`](../reports/phase1_synthetic.md). It summarizes
-only synthetic validation: **no market TDA feature has been computed or
-interpreted**, and Phase 2 has not started.
+only synthetic validation: at Phase 1 closure no market TDA result had been
+computed or interpreted, and Phase 2 features were frozen later in
+[`reports/phase2_features.md`](../reports/phase2_features.md) without any
+market predictive evaluation.
 
 Tracked artifacts:
 

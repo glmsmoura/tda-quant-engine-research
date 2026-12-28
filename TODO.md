@@ -1,9 +1,12 @@
 # Project Roadmap — TDA Quant Engine
 
-Last aligned: 2026-12-26
+Last aligned: 2026-12-27
 Status: Phase 1 complete locally — P1.0–P1.8 complete; G1–G8 pass locally;
 all three role sign-offs recorded 2026-12-26; hosted CI pending the initial
-remote push. No market TDA feature or result exists; Phase 2 not started.
+remote push. Phase 2 feature freeze complete locally — P2.0–P2.3 complete
+(market and exploratory earnings feature tables frozen; no market predictive
+evaluation performed); Phase 3 not started. No market TDA predictive result
+exists yet.
 
 Project references:
 
@@ -31,6 +34,9 @@ Project references:
   Phase 1 synthetic validation report.
 - [docs/PHASE1_RESULTS.md](docs/PHASE1_RESULTS.md) — short Phase 1 results
   page and artifact links.
+- [reports/phase2_features.md](reports/phase2_features.md) — Phase 2 market
+  feature freeze report, fold-locked embedding table, mask/warm-up audit,
+  exploratory earnings scope and explicit no-predictive-evaluation statement.
 
 Working rules:
 
@@ -40,8 +46,8 @@ Working rules:
   plus lint. Never leave the suite red or weaken an existing test.
 - `data/raw/` is immutable; large data stays outside Git.
 - Causality is a tested invariant: features at `t` use only data `<= t`.
-- No market TDA result is computed or interpreted before the Phase 1 exit
-  gates pass.
+- No market predictive evaluation is run before the Phase 2 feature freeze is
+  recorded and audited; Phase 3 evaluation has not started.
 - Negative results are valid results and must be reported honestly.
 
 ---
@@ -186,19 +192,32 @@ not implemented; all required Takens/AMI/FNN/window oracles pass locally.
 
 ---
 
-## Phase 2 — Market feature generation and freeze
+## Phase 2 — Market feature generation and freeze (complete locally)
 
-Starts only after all Phase 1 gates pass.
+Starts only after all Phase 1 gates pass. P2.0–P2.3 complete locally on the
+frozen snapshot; no market predictive evaluation was performed.
 
-- [ ] Freeze the data snapshot and record hashes/row counts before any market
-  TDA computation.
-- [ ] Run the frozen feature contract on `^GSPC` at the primary daily stride.
-- [ ] Generate the full baseline suite on the Quant500 panel.
-- [ ] Generate topological features with the frozen primary configuration;
+- [x] Freeze the data snapshot and record hashes/row counts before any market
+  TDA computation (`reports/phase2_snapshot.json`,
+  `reports/phase2_episodes.csv`; commit `03cd86d`).
+- [x] Run the frozen feature contract on `^GSPC` at the primary daily stride
+  with per-fold AMI/FNN `(d, tau)` selected on training rows only and locked
+  for test (`reports/phase2_fold_parameters.csv`).
+- [x] Generate the full baseline suite on the Quant500 panel.
+- [x] Generate topological features with the frozen primary configuration;
   no test-period tuning.
-- [ ] Build earnings-conditioned exploratory features and controls.
-- [ ] Audit row masks, warm-up losses and missingness across folds.
-- [ ] Write `reports/phase2_features.md` and freeze the feature/data version.
+- [x] Build causal earnings-conditioned exploratory features and controls
+  (`earnings_features.parquet`, `tier="exploratory"`,
+  `primary_test_allowed=false`).
+- [x] Audit row masks `B` vs `B + T_primary` and earnings masks, warm-up losses
+  and missingness across folds (`reports/phase2_audit.json`).
+- [x] Write `reports/phase2_features.md`, freeze the feature/data version and
+  output manifest (`reports/phase2_feature_manifest.json`; processed tables
+  under `data/processed/phase2/` outside Git).
+
+Independent `arquiteto` planning and `revisor` audit subagents could not run
+because of provider free-usage limits; the frozen `ANALYSIS_PLAN`/P1 contracts
+were followed and a maintainer self-audit was recorded with the handoff.
 
 ---
 
