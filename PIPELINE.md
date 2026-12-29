@@ -10,3 +10,4 @@
 - **Feedback da auditoria:** H1 `REJECTED`; auditoria `BLOQUEADA` por proveniência canônica pendente; G5 `NOT_ESTABLISHED`.
 - **Próxima ação:** usuário revisa grants do ai-jail e relança OpenCode pelo comando documentado; depois define explicitamente o próximo recorte.
 - **Fora de escopo:** remediação científica G5, reexecução ou nova avaliação da Fase 3.
+- **Auditor model fallback (2026-12-29):** the auditor failed on `google/gemini-3.8-flash`; switched to `opencode/deepseek-v4.1-flash-free` (recorded in `MODEL_MATRIX.md`) and the Recorte 1 independent audit will be retried once.

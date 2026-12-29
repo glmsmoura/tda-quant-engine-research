@@ -11,7 +11,11 @@ plano ou utilização restante.
 | anfitriao | `github-copilot/auto` | `google/gemini-3.8-flash` | `unknown`: Auto escolhe rota/modelo e cobrança depende do modelo/plano | `unknown`: sem número público confirmado para esta conta/rota |
 | testador | `opencode/deepseek-v4.1-flash-free` | `groq/openai/gpt-oss-20b` | OpenCode Free: `$0 / $0` (rota gratuita; disponibilidade pode mudar) | `unknown` |
 | coder | `groq/openai/gpt-oss-120b` | `opencode/deepseek-v4.1-flash-free` | Groq catalog: `$0.33 / $0.71` | `unknown`: docs oficiais Groq divergem; valores efetivos são por organização |
-| auditor | `google/gemini-3.8-flash` | `github-copilot/auto` | Models.dev: `$1.50 / $7.50`; Gemini API Standard direto: `$0.75 / $3.75` até 2026-12-31, depois `$1.50 / $7.50` | `unknown`: quota/limite depende do projeto e tier |
+| auditor | `opencode/deepseek-v4.1-flash-free` | `github-copilot/auto` | OpenCode Free: `$0 / $0` (free route; availability may change) | `unknown` |
+
+Fallback record (2026-12-29): the auditor was switched from
+`google/gemini-3.8-flash` to `opencode/deepseek-v4.1-flash-free` after the
+former failed; the previous Gemini pricing/limit details remain in Git history.
 | pesquisa | `groq/qwen/qwen3.8-27b` (beta) | `google/gemini-3.8-flash` | Groq catalog: `$0.80 / $4.00` | `unknown`: docs oficiais Groq divergem; valores efetivos são por organização |
 
 ## Variantes e disponibilidade
