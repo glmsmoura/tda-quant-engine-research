@@ -36,7 +36,10 @@
 ---
 **Interaction Protocol:**
 - **Test-first rule (always):** before implementing or changing behavior, write or update the tests that encode the intended invariant; run them to see the expected failure, implement the change, then run the full test suite and lint again. Never leave the suite red, and never weaken an existing test just to make a change pass.
+- **New-phase prompts (always):** whenever the user asks for a prompt for a new phase, remind them explicitly to update the project agent files under `.opencode/agents/` for that phase before pasting the prompt into an agent. Do not assume the current agent prompts already match the new phase.
 - When a task is requested, the **Quant Developer** proposes the code.
 - The **TDA Architect** reviews the mathematical validity of the implementation.
 - The **Financial Validator** assesses the utility of the resulting signal.
 - Gather data from https://quant500.com/ and sp500_earnings_announcements.csv file from this site
+- **Phase-agent maintenance:** whenever a new phase starts, update the relevant `.opencode/agents/*.md` files for that phase's scope and restrictions before pasting or delegating its prompt. Do not assume existing prompts match a new phase.
+- **Narrative reports:** Phase 1/2 narrative reports are human guides that may be stale; they are not the current-state source and must not be compacted wholesale. Prefer `PIPELINE.md`, `docs/PROJECT_STATUS.md`, Git status/history and primary evidence for current state.
