@@ -21,6 +21,7 @@ from tda_engine.io.phase3 import (
     build_phase3_manifest,
     get_git_head,
     get_git_status,
+    get_git_status_ignoring_untracked,
     sanitize_json,
     strict_json_dumps,
     verify_frozen_phase3_inputs,
@@ -925,3 +926,60 @@ def test_phase3_manifest_and_writer_reject_external_artifact_destinations(
                 sensitivities={},
             )
     assert not (tmp_path / "outside").exists()
+
+
+def test_get_git_status_ignoring_untracked_accepts_typed_and_textual_allowed_paths(
+    tmp_path: Path,
+) -> None:
+    """Given a clean temporary Git repository with a committed source file and
+    untracked Phase 3 run output/report files.
+    When get_git_status_ignoring_untracked is called with the allowed outputs as
+    a list[Path] and as textual paths.
+    Then only those untracked outputs are ignored while another untracked file
+    or a modified tracked source still reports the repository as dirty.
+    """
+    git_dir = tmp_path / "repo"
+    git_dir.mkdir()
+    subprocess.run(["git", "init", "-q", str(git_dir)], check=True)
+    subprocess.run(
+        ["git", "-C", str(git_dir), "config", "user.email", "test@example.com"],
+        check=True,
+    )
+    subprocess.run(["git", "-C", str(git_dir), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(git_dir), "config", "commit.gpgsign", "false"], check=True)
+    source = git_dir / "phase3.py"
+    source.write_text("print('phase3')\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(git_dir), "add", "phase3.py"], check=True)
+    subprocess.run(["git", "-C", str(git_dir), "commit", "-q", "-m", "phase3 test"], check=True)
+
+    run_dir = git_dir / "runs" / "confirmatory_run"
+    output = run_dir / "data" / "processed" / "phase3" / "primary_metrics.json"
+    output.parent.mkdir(parents=True)
+    output.write_text('{"ok": true}\n', encoding="utf-8")
+    report = run_dir / "reports" / "phase3_report.md"
+    report.parent.mkdir(parents=True)
+    report.write_text("# Phase 3 report\n", encoding="utf-8")
+
+    allowed_paths: list[Path] = [output, report]
+    assert get_git_status_ignoring_untracked(git_dir, allowed_paths) is False
+
+    textual_paths: list[str] = [
+        output.relative_to(git_dir).as_posix(),
+        str(report.resolve()),
+    ]
+    assert get_git_status_ignoring_untracked(git_dir, textual_paths) is False
+
+    other_untracked = git_dir / "scratch" / "notes.txt"
+    other_untracked.parent.mkdir(parents=True)
+    other_untracked.write_text("unrelated\n", encoding="utf-8")
+    assert get_git_status_ignoring_untracked(git_dir, allowed_paths) is True
+    assert get_git_status_ignoring_untracked(git_dir, textual_paths) is True
+
+    other_untracked.unlink()
+    other_untracked.parent.rmdir()
+    assert get_git_status_ignoring_untracked(git_dir, allowed_paths) is False
+
+    source.write_text("print('dirty')\n", encoding="utf-8")
+    assert get_git_status_ignoring_untracked(git_dir, allowed_paths) is True
+    assert get_git_status_ignoring_untracked(git_dir, textual_paths) is True
+    assert get_git_status_ignoring_untracked(git_dir, [*allowed_paths, source]) is True
