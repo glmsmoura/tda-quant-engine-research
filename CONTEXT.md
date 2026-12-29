@@ -9,10 +9,12 @@ is deliberately falsifiable and may be rejected.
 
 ## Current Status
 
-Status snapshot 2026-12-28 (Phase 1 baseline commit `9f5cd76` with P1.8
+Status snapshot 2026-12-29 (Phase 1 baseline commit `9f5cd76` with P1.8
 sign-offs; Phase 2 feature freeze commits `03cd86d`..`72be1b6`, final `revisor`
-verdict APROVADO; protocol
-version `1.0.1`); full evidence in
+verdict APROVADO; Phase 3 evaluation executed 2026-12-28, H1 REJECTED;
+canonical provenance reproduction approved by the independent audit of
+Recorte 1 at `ef1f594`; Phase 3 G5 NOT_ESTABLISHED; project closed as a
+negative result; protocol version `1.0.1`); full evidence in
 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 - **Phase 0 (complete):** data acquisition, cleaning, earnings alignment,
@@ -31,8 +33,19 @@ version `1.0.1`); full evidence in
   the snapshot/episode artifacts, the mask/warm-up audit and
   `reports/phase2_features.md` with `reports/phase2_feature_manifest.json`.
   Processed tables live under `data/processed/phase2/` outside Git. No market
-  TDA predictive result has been computed or interpreted, and **no market
-  predictive evaluation was performed**; Phase 3 has not started.
+  TDA predictive result existed at the Phase 2 freeze; Phase 2 itself contained
+  no predictive evaluation. The subsequent Phase 3 run reused the frozen inputs
+  without regenerating the feature tables.
+- **Phase 3 (evaluation executed 2026-12-28; closed as a negative result):**
+  H1 is **REJECTED** with `Delta_PR_AUC=-0.011618485928132971` and 95% CI
+  `[-0.028621449025596712, -0.00023579240825819702]`. The canonical
+  reproduction in a clean worktree at `bc3894f` was approved by the
+  independent audit of Recorte 1 (`ef1f594`): 7/9 artifacts are byte-identical
+  to the historical outputs, with differences only in G5 adjudication fields,
+  timing and report metadata; metrics and the H1 decision are identical.
+  Phase 3 G5 is `NOT_ESTABLISHED` (`g5=false`) and cannot be passed
+  retroactively; a prospective confirmatory G5 run was evaluated and not
+  pursued, so Phase 3 is not approved.
 
 Project references:
 
@@ -61,8 +74,16 @@ Project references:
 - [reports/phase2_features.md](reports/phase2_features.md) — Phase 2 market
   feature freeze report, fold-locked embedding table, mask/warm-up audit,
   exploratory earnings scope and artifact checksums.
-- **Phase 3 (not started):** purged walk-forward market evaluation, negative
-  controls, episode lead/lag diagnostics and final report.
+- [reports/phase3_report.md](reports/phase3_report.md) — historical Phase 3
+  evaluation report, results and explicit H1 decision.
+- [reports/phase3_run_manifest.json](reports/phase3_run_manifest.json) —
+  historical Phase 3 frozen-input/output hashes, environment and run metadata.
+- [reports/phase3_canonical_run/phase3_run_manifest.json](reports/phase3_canonical_run/phase3_run_manifest.json)
+  and [phase3_report.md](reports/phase3_canonical_run/phase3_report.md) —
+  canonical clean-worktree reproduction evidence approved by the independent
+  audit of Recorte 1.
+- [LICENSE](LICENSE) — MIT License for the code; third-party data are not
+  redistributed.
 
 ## Theoretical Foundation
 

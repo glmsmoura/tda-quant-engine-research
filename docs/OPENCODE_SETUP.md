@@ -83,8 +83,8 @@ Comando recomendado para o usuário executar depois de revisar esta política,
 a partir da raiz do projeto:
 
 ```bash
-cd /run/media/gabri/d9995b46-1a91-4d62-b878-1fef0a256c72/PROJETO-TDA
-/home/gabri/.local/bin/ai-jail --no-toolchains --protect-git-metadata opencode --standalone
+cd /path/to/PROJETO-TDA
+/path/to/.local/bin/ai-jail --no-toolchains --protect-git-metadata opencode --standalone
 ```
 
 No primeiro TUI do jail, **não aceite o preset `For developers` nem `Mostly

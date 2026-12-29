@@ -538,3 +538,105 @@ def test_snapshot_docs_note_post_baseline_documentation_updates() -> None:
     assert "documentation and hygiene tests added after this code baseline" in status
     assert "documentation and hygiene tests" in testing
     assert "code baseline commit `a8f5f4d`" in testing
+
+
+def test_phase3_evaluation_status_is_consistent_across_docs() -> None:
+    """Given the Phase 3 run report and project status documents.
+    When the evaluation outcome is summarized.
+    Then the exact primary result is recorded, H1 is rejected, the canonical provenance
+    audit approval is recorded, and the project is closed as a negative result rather
+    than declaring Phase 3 approved or not started.
+    """
+    documents = {
+        relative: _squash((ROOT / relative).read_text(encoding="utf-8"))
+        for relative in ("TODO.md", "CONTEXT.md", "README.md", "docs/PROJECT_STATUS.md")
+    }
+    for relative, text in documents.items():
+        assert "REJECTED" in text, f"{relative} omits the H1 decision"
+        assert "-0.011618485928132971" in text, f"{relative} omits exact Delta_PR_AUC"
+        assert "[-0.028621449025596712, -0.00023579240825819702]" in text, (
+            f"{relative} omits the exact 95% confidence interval"
+        )
+        assert "NOT_ESTABLISHED" in text, f"{relative} omits the G5 audit status"
+        assert "ef1f594" in text, f"{relative} omits the Recorte 1 audit approval commit"
+        assert "closed as a negative result" in text, f"{relative} omits closure status"
+        assert "BLOQUEADA" not in text, f"{relative} retains stale blocked audit status"
+        assert "Phase 3 not started" not in text
+        assert "Phase 3 approved" not in text
+
+
+def test_phase3_g5_is_not_presented_as_pass_or_primary_gate_changed() -> None:
+    """Given the frozen analysis plan, Phase 3 report and project status.
+    When G5 status and gate language are checked.
+    Then absent pre-registered operational limits keep G5 false/NOT_ESTABLISHED,
+    no current PASS is presented, the primary §9 rule stays unchanged, and the
+    declined confirmatory G5 run is not reported as performed.
+    """
+    status = _squash((ROOT / "docs" / "PROJECT_STATUS.md").read_text(encoding="utf-8"))
+    report = _squash((ROOT / "reports" / "phase3_report.md").read_text(encoding="utf-8"))
+    plan = _squash((ROOT / "docs" / "ANALYSIS_PLAN.md").read_text(encoding="utf-8"))
+    assert "G5 `NOT_ESTABLISHED`" in status
+    assert "not pre-registered in §8/§9" in status
+    assert "canonical provenance" in status
+    assert "not pursued" in status or "declined" in status
+    assert "G5 |" in report and "NOT_ESTABLISHED" in report
+    assert "g5=false" in report
+    assert "operational criteria were not pre-registered" in report
+    assert "| G5 | No leakage evidence; all controls and causality checks pass | PASS" not in report
+    assert "Delta_PR_AUC >= 0.01" in plan
+    assert "The 95% moving-block bootstrap CI lower bound for `Delta_PR_AUC` is `> 0`." in plan
+    assert "at least two-thirds" in plan
+
+
+def test_public_release_license_and_phase3_evidence_are_preserved() -> None:
+    """Given the public release metadata and Phase 3 evidence files.
+    When the license, README and artifact hashes are checked.
+    Then the MIT license exists, the README states the negative result and data
+    non-redistribution, the historical and canonical Phase 3 reports/manifests stay
+    byte-identical to their audited hashes, and the canonical manifest records a clean
+    worktree at the audited commit with relative paths.
+    """
+    license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert license_text.startswith("MIT License")
+    assert "Permission is hereby granted, free of charge" in license_text
+
+    readme = _squash((ROOT / "README.md").read_text(encoding="utf-8")).lower()
+    assert "mit license" in readme
+    assert "negative result" in readme
+    assert "not redistributed" in readme
+
+    expected_hashes = {
+        "reports/phase3_report.md": (
+            "8afc6c223452cb3f6e029f0a887a472bae9b69ca62dc324c1bb31607aa411c4b"
+        ),
+        "reports/phase3_run_manifest.json": (
+            "4a8a63b83c02d5a47ba3fb691ca55186a35687faac2e51d49a25e5729eda4d6c"
+        ),
+        "reports/phase3_canonical_run/phase3_report.md": (
+            "4a0c52d9de292840c6aba1500ad38c4e511733d17b85678bc46964cb1bc02716"
+        ),
+        "reports/phase3_canonical_run/phase3_run_manifest.json": (
+            "d02bf0e87d55bf953b3d62ba1bee3179e18604b262f9f171475a383154b4e3b5"
+        ),
+    }
+    for relative, expected in expected_hashes.items():
+        payload = (ROOT / relative).read_bytes()
+        assert hashlib.sha256(payload).hexdigest() == expected, relative
+
+    manifest = json.loads(
+        (ROOT / "reports/phase3_canonical_run/phase3_run_manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["git_commit"] == "bc3894f5809700e55c6a7ff12cb8bac06761ea4a"
+    assert manifest["git_dirty"] is False
+    assert len(manifest["source_hashes"]) == 52
+    assert manifest["command"] == (
+        "python scripts/run_phase3_evaluation.py --output-dir runs/phase3_canonical_reproduction"
+    )
+    assert manifest["decision_status"] == {
+        "h1": "REJECTED",
+        "g5": False,
+        "g5_status": "NOT_ESTABLISHED",
+        "all_passed": False,
+    }
+    for entry in [*manifest["outputs"].values(), manifest["report"]]:
+        assert not Path(entry["path"]).is_absolute()

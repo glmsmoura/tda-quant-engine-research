@@ -8,13 +8,28 @@ indicators. The thesis is deliberately falsifiable and may be rejected; see
 [`docs/ANALYSIS_PLAN.md`](docs/ANALYSIS_PLAN.md) for the frozen pre-registered
 protocol.
 
+## Result
+
+The pre-registered primary hypothesis was tested once on the frozen snapshot
+and **rejected**: adding the two primary TDA features to the baseline did not
+improve out-of-sample drawdown early-warning
+(`Delta_PR_AUC=-0.011618485928132971`, 95% CI
+`[-0.028621449025596712, -0.00023579240825819702]`, `H1=REJECTED`). No market
+signal, trading strategy, backtest or deployable model is claimed or provided.
+Gate G5 is `NOT_ESTABLISHED` (`g5=false`) because operational criteria were
+not pre-registered before the original run; the project was closed as a
+negative result on 2026-12-29 without a prospective confirmatory G5 run.
+
 ## Current status
 
-Status snapshot 2026-12-28 (Phase 1 baseline commit `9f5cd76` with completed
+Status snapshot 2026-12-29 (Phase 1 baseline commit `9f5cd76` with completed
 P1.8 report and three-role sign-offs; Phase 2 feature freeze commits
-`03cd86d`..`72be1b6`, final `revisor` verdict APROVADO; protocol version
-`1.0.1`, `ANALYSIS_PLAN` change log 1.0.2). Full evidence and numbers are
-in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
+`03cd86d`..`72be1b6`, final `revisor` verdict APROVADO; Phase 3 evaluation
+executed 2026-12-28, H1 REJECTED; canonical provenance reproduction approved
+by the independent audit of Recorte 1 at `ef1f594`; Phase 3 G5
+`NOT_ESTABLISHED`; project closed as a negative result; protocol version
+`1.0.1`, `ANALYSIS_PLAN` change log 1.0.2). Full evidence and numbers are in
+[`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
 
 - **Phase 0 — complete:** data acquisition, cleaning, earnings alignment,
   forward-drawdown labels (`H = 20`, `delta = 7%`), purged/embargoed
@@ -30,13 +45,24 @@ in [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md).
   `(d, tau)` locked for test, causal exploratory earnings extensions and the
   mask/warm-up audit (`reports/phase2_features.md`,
   `reports/phase2_feature_manifest.json`). Processed feature tables live
-  under `data/processed/phase2/` outside Git.
-- **No market TDA result exists yet.** Market features were frozen but no
-  market predictive model, metric, bootstrap evaluation, lead time or
-  backtest was computed; Phase 3 has not started.
+  under `data/processed/phase2/` outside Git; those inputs were reused for
+  Phase 3 without regenerating the feature tables.
+- **Phase 3 — evaluation executed 2026-12-28; H1 `REJECTED`; closed as a negative result:**
+  `Delta_PR_AUC=-0.011618485928132971`, 95% CI
+  `[-0.028621449025596712, -0.00023579240825819702]`. No market TDA
+  predictive result existed before this evaluation. The canonical
+  reproduction in a clean worktree at `bc3894f` was approved by the
+  independent audit of Recorte 1 (`ef1f594`): 7/9 artifacts are byte-identical
+  to the historical outputs, with differences only in G5 adjudication fields,
+  execution timing and report metadata; metrics and the H1 decision are
+  identical. Phase 3 G5 is `NOT_ESTABLISHED` (`g5=false`); a prospective
+  confirmatory G5 run was evaluated and not pursued, so Phase 3 is not
+  approved.
 - `reports/phase1_benchmark.json` records the H2 decision: `secondary_only`.
-- The first hosted GitHub Actions CI run is pending the initial remote
-  push; the local quality gate (`bash scripts/check.sh`) is green.
+- The first hosted GitHub Actions CI run is pending the initial remote push.
+  Local verification status is recorded in
+  [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md); the code is released
+  under the MIT License and third-party data are not redistributed.
 
 ## Quickstart
 
@@ -88,7 +114,7 @@ description.
 config/                 YAML parameters (parameters.yaml) and paths (paths.yaml)
 data/                   local data snapshot (excluded from Git; manifest tracked)
 docs/                   protocol, phase plans, architecture, data, testing, status
-reports/                tracked Phase 0/1/2 output artifacts
+reports/                tracked Phase 0/1/2/3 output artifacts
 scripts/                thin CLI wrappers, topology benchmark and check.sh
 src/tda_engine/         installable Python package (see architecture doc)
 tests/                  pytest suite (unit, oracle, property, integration)
@@ -144,7 +170,8 @@ Additional scripts:
 - `scripts/build_phase2_features.py` — verify the frozen snapshot, build the
   market and exploratory earnings feature tables, audit masks/warm-up and
   write `reports/phase2_{fold_parameters.csv,audit.json,feature_manifest.json}`
-  plus `data/processed/phase2/*.parquet` (no market predictive evaluation).
+  plus `data/processed/phase2/*.parquet` (feature generation only; does not run
+  the separate Phase 3 predictive evaluation).
 
 ## Configuration
 
@@ -210,6 +237,11 @@ Quant500 panel):
 | [`docs/PHASE1_RESULTS.md`](docs/PHASE1_RESULTS.md) | Short Phase 1 results page, gate status and artifact links. |
 | [`reports/phase1_synthetic.md`](reports/phase1_synthetic.md) | Consolidated Phase 1 synthetic validation report, limitations and sign-offs. |
 | [`reports/phase2_features.md`](reports/phase2_features.md) | Phase 2 market feature freeze: snapshot, fold-locked embedding table, mask/warm-up audit, exploratory earnings scope and checksums. |
+| [`reports/phase3_report.md`](reports/phase3_report.md) | Historical Phase 3 walk-forward evaluation report, metrics, controls, diagnostics and H1 decision. |
+| [`reports/phase3_run_manifest.json`](reports/phase3_run_manifest.json) | Historical Phase 3 run metadata, frozen-input hashes and output hashes. |
+| [`reports/phase3_canonical_run/phase3_report.md`](reports/phase3_canonical_run/phase3_report.md) | Canonical clean-worktree reproduction report (same metrics and H1 decision). |
+| [`reports/phase3_canonical_run/phase3_run_manifest.json`](reports/phase3_canonical_run/phase3_run_manifest.json) | Canonical reproduction manifest: commit `bc3894f`, `git_dirty=false`, 52 source hashes and relative paths. |
+| [`LICENSE`](LICENSE) | MIT License for the repository code; third-party data are not redistributed. |
 | [`docs/DATA.md`](docs/DATA.md) | Data layout, raw/processed reconciliation, provenance and refresh commands. |
 | [`docs/INSPIRATIONS.md`](docs/INSPIRATIONS.md) | Related-work survey and design lessons. |
 
@@ -230,3 +262,18 @@ with `python scripts/make_data_manifest.py --check`, and reproduce the frozen
 Phase 2 feature tables/reports with `scripts/build_phase2_features.py`
 (deterministic content for feature tables, fold parameters and audit; the
 manifest's commit/timestamp/runtime are run metadata).
+
+Canonical Phase 3 reproduction in a clean worktree (writes under `runs/`
+instead of the historical destinations):
+
+```bash
+python scripts/run_phase3_evaluation.py --output-dir runs/phase3_canonical_reproduction
+```
+
+## License and data
+
+Code in this repository is released under the [MIT License](LICENSE).
+Market and earnings data are not redistributed: `data/` is excluded from Git
+and third-party data remain subject to their original providers' terms (see
+[`docs/DATA.md`](docs/DATA.md)). This repository is a research record, not
+investment advice or a trading system.

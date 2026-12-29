@@ -123,7 +123,8 @@ Seven tests are marked `integration`:
 - `tests/test_phase3_artifacts.py::test_committed_phase3_artifacts_manifest_and_report_contract`
   — verifies the Phase 3 run manifest/output/report hashes, frozen-input
   verification, pre-registered control run counts, episode row count and report
-  tokens; skips cleanly when `reports/phase3_run_manifest.json` is absent.
+  tokens; skips cleanly when the manifest, local frozen inputs or local Phase 3
+  outputs are absent.
 - `tests/evaluation/test_phase3_data.py::test_committed_phase2_inputs_align_with_frozen_design`
   — loads the local Phase 2 features/labels/folds and asserts exact dates, masks,
   expected fold/event counts and episode count; skips when frozen data is absent.
@@ -132,9 +133,9 @@ The config-path check skips when the local snapshot is absent, while the
 provenance and Phase 2 snapshot checks use only tracked files
 (`reports/data_quality.json`, `data/manifest.json`,
 `reports/phase2_snapshot.json`) and skip only if those files are absent. The
-Phase 2 episode and processed-output checks require local data or processed
-files and skip cleanly when absent. The full suite is therefore safe to run
-in CI without large data.
+Phase 2 episode/processed-output and Phase 3 artifact checks require local
+data or processed files and skip cleanly when absent. The full suite is
+therefore safe to run in CI without large data.
 
 ## 3. CI workflow
 

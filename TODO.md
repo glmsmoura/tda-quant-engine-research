@@ -1,13 +1,17 @@
 # Project Roadmap — TDA Quant Engine
 
-Last aligned: 2026-12-28
+Last aligned: 2026-12-29
 Status: Phase 1 complete locally — P1.0–P1.8 complete; G1–G8 pass locally;
 all three role sign-offs recorded 2026-12-26; hosted CI pending the initial
 remote push. Phase 2 feature freeze complete locally and independently
 audited — P2.0–P2.3 complete (market and exploratory earnings feature tables
-frozen; no market predictive evaluation performed; final `revisor` verdict
-APROVADO at `72be1b6`); Phase 3 not started. No market TDA predictive result
-exists yet.
+frozen; final `revisor` verdict APROVADO at `72be1b6`). Phase 3 evaluation ran
+on 2026-12-28 and rejected H1 (`Delta_PR_AUC=-0.011618485928132971`, 95% CI
+`[-0.028621449025596712, -0.00023579240825819702]`); canonical provenance
+reproduction was approved by the independent audit of Recorte 1 at `ef1f594`;
+Phase 3 G5 is `NOT_ESTABLISHED` (`g5=false`). The project was closed as a
+negative result on 2026-12-29 without a prospective confirmatory G5 run. The
+Phase 3 evaluation result is not approval of the phase.
 
 Project references:
 
@@ -36,8 +40,18 @@ Project references:
 - [docs/PHASE1_RESULTS.md](docs/PHASE1_RESULTS.md) — short Phase 1 results
   page and artifact links.
 - [reports/phase2_features.md](reports/phase2_features.md) — Phase 2 market
-  feature freeze report, fold-locked embedding table, mask/warm-up audit,
-  exploratory earnings scope and explicit no-predictive-evaluation statement.
+  feature freeze report, fold-locked embedding table, mask/warm-up audit and
+  exploratory earnings scope.
+- [reports/phase3_report.md](reports/phase3_report.md) — historical Phase 3
+  evaluation report and explicit H1 decision.
+- [reports/phase3_run_manifest.json](reports/phase3_run_manifest.json) —
+  historical Phase 3 execution manifest, frozen-input hashes, environment and
+  output hashes.
+- [reports/phase3_canonical_run/phase3_run_manifest.json](reports/phase3_canonical_run/phase3_run_manifest.json)
+  and [phase3_report.md](reports/phase3_canonical_run/phase3_report.md) —
+  canonical clean-worktree reproduction evidence approved at `ef1f594`.
+- [LICENSE](LICENSE) — MIT License for the code; third-party data are not
+  redistributed.
 
 Working rules:
 
@@ -47,8 +61,9 @@ Working rules:
   plus lint. Never leave the suite red or weaken an existing test.
 - `data/raw/` is immutable; large data stays outside Git.
 - Causality is a tested invariant: features at `t` use only data `<= t`.
-- No market predictive evaluation is run before the Phase 2 feature freeze is
-  recorded and audited; Phase 3 evaluation has not started.
+- No market predictive evaluation was run before the Phase 2 feature freeze
+  was recorded and audited; the single Phase 3 evaluation was executed
+  afterward on 2026-12-28.
 - Negative results are valid results and must be reported honestly.
 
 ---
@@ -195,8 +210,9 @@ not implemented; all required Takens/AMI/FNN/window oracles pass locally.
 
 ## Phase 2 — Market feature generation and freeze (complete locally)
 
-Starts only after all Phase 1 gates pass. P2.0–P2.3 complete locally on the
-frozen snapshot; no market predictive evaluation was performed.
+Starts only after all Phase 1 gates pass. P2.0–P2.3 completed locally on the
+frozen snapshot; no market predictive evaluation was part of the Phase 2
+feature-freeze work. The separate Phase 3 evaluation is recorded below.
 
 - [x] Freeze the data snapshot and record hashes/row counts before any market
   TDA computation (`reports/phase2_snapshot.json`,
@@ -228,16 +244,29 @@ control `ANALYSIS_PLAN` 1.0.2 formalizing the 252-session rolling peak. Final
 
 ## Phase 3 — Walk-forward evaluation and reporting
 
-- [ ] Evaluate baseline versus baseline + primary TDA block with purged
+**Evaluation executed 2026-12-28; H1 `REJECTED`; closed as a negative result on
+2026-12-29.** The exact primary result is
+`Delta_PR_AUC=-0.011618485928132971` with 95% CI
+`[-0.028621449025596712, -0.00023579240825819702]`. The independent audit of
+Recorte 1 (canonical provenance) is **APROVADO** at `ef1f594`; Phase 3 G5
+remains `NOT_ESTABLISHED` (`g5=false`), and the phase is not approved.
+
+- [x] Evaluate baseline versus baseline + primary TDA block with purged
   expanding walk-forward and the frozen logistic model.
-- [ ] Report pooled out-of-sample PR-AUC, ROC-AUC, lift, calibration and
-  moving-block bootstrap confidence intervals.
-- [ ] Run shuffled-split, label-permutation and surrogate negative controls.
-- [ ] Produce episode-level detected/missed and lead/lag tables.
-- [ ] Run the pre-specified sensitivity analyses separately.
-- [ ] Write the final report with an explicit supported/rejected decision per
+- [x] Report pooled out-of-sample metrics and moving-block bootstrap confidence
+  intervals (`reports/phase3_report.md`).
+- [x] Run shuffled-split, label-permutation and surrogate negative controls.
+- [x] Produce episode-level detected/missed and lead/lag tables.
+- [x] Run the pre-specified sensitivity analyses separately.
+- [x] Write the final evaluation report with the H1 decision per the frozen
   `docs/ANALYSIS_PLAN.md`.
-- [ ] Archive predictions, fold metrics, run manifest, environment and seeds.
+- [x] Record execution environment, seeds, frozen-input hashes and output
+  hashes in `reports/phase3_run_manifest.json`.
+- [x] Resolve canonical run provenance through an independent audit of Recorte
+  1 (`ef1f594`); the original G5 remains `NOT_ESTABLISHED` (legacy `g5=true`
+  is not a valid PASS).
+- [x] Evaluate whether to pursue a prospective confirmatory G5 run: declined
+  on 2026-12-29; archive the negative result without changing H1 or G5.
 
 ---
 
@@ -250,4 +279,7 @@ control `ANALYSIS_PLAN` 1.0.2 formalizing the 252-session rolling peak. Final
   additional volatility/correlation baselines.
 - [ ] Strategy/backtest and dashboard work, only after the scientific result
   is settled.
-- [ ] Public release packaging, citation metadata and reproduction guide.
+- [x] Public release packaging (MIT license, negative-result summary, canonical
+  evidence paths, no redistributed data).
+- [ ] Citation metadata (for example `CITATION.cff`) and hosted CI confirmation
+  after the first remote push.

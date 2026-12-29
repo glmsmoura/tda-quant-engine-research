@@ -585,7 +585,8 @@ def test_committed_phase3_artifacts_manifest_and_report_contract() -> None:
     When the artifact contract is verified.
     Then frozen inputs pass verification, hashes/sizes match the manifest,
     controls/sensitivities/episodes contain the pre-registered counts and the
-    report states an explicit H1 decision with required sections.
+    report states an explicit H1 decision with required sections; skips cleanly
+    when the local frozen inputs or Phase 3 outputs are absent.
     """
     manifest_path = ROOT / "reports" / "phase3_run_manifest.json"
     if not manifest_path.is_file():
@@ -594,6 +595,18 @@ def test_committed_phase3_artifacts_manifest_and_report_contract() -> None:
     assert manifest["phase"] == 3
     assert manifest["verification"]["manifest_check_ok"] is True
     assert manifest["verification"]["snapshot_verified"] is True
+
+    data_manifest = json.loads((ROOT / "data" / "manifest.json").read_text(encoding="utf-8"))
+    local_inputs = [ROOT / entry["path"] for entry in data_manifest["files"].values()]
+    local_inputs.extend(
+        [
+            ROOT / "data" / "processed" / "phase2" / "market_features.parquet",
+            ROOT / "data" / "processed" / "phase2" / "earnings_features.parquet",
+        ]
+    )
+    local_outputs = [ROOT / entry["path"] for entry in manifest["outputs"].values()]
+    if not all(path.is_file() for path in (*local_inputs, *local_outputs)):
+        pytest.skip("local frozen Phase 3 inputs or outputs are not present")
 
     for entry in manifest["outputs"].values():
         path = ROOT / entry["path"]

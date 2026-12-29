@@ -1,0 +1,283 @@
+{
+  "manifest_version": "1.0.1",
+  "phase": 3,
+  "analysis_plan_version": "1.0.2",
+  "generated_at": "2026-12-28T16:04:45+00:00",
+  "git_commit": "6075c6786482c1d9abafa89b4391c6cb2dda69e7",
+  "command": "python scripts/run_phase3_evaluation.py",
+  "verification": {
+    "manifest_check_ok": true,
+    "snapshot_verified": true,
+    "analysis_plan_version": "1.0.2",
+    "input_hashes": {
+      "market_features": "2efff028b930f04b104768f79e4e287edfebbdc057335a45b1fb994369dfaebf",
+      "earnings_features": "a438e7221a8ca2c486f2e39304ffe6ffd7a400de5ba8ba181695460484e7a3fd",
+      "fold_parameters": "54b32a316c66793eda90331e43b4d06799799375156ebf47010ed1ea5dfbde80",
+      "audit": "1112f465d1884e5a2d8c428fc48c6eb097213846744b2c43d3b5daa3cdd4ec1c",
+      "market_data": "2c73023cb27db0e642e8d8fcf7697a306fa51f97cd9badb809bdeef07d8e72e3",
+      "prices_clean": "a3bfbc34e5326111c42bf084eb8d5421e7719671fd444fc80d3867d07a481e5b",
+      "earnings_clean_parquet": "9ad915167e2b637e9681ff0def7b4d6d2fc482c197e8eb900a524da491599054",
+      "labels_parquet": "13434bc009deaad715db61f468fa87eefe56f822c25af62c8b7a2df8773cd51e",
+      "parameters": "bd08bfc6e54ffe6ee2d8cdb55a38671c8c50ed6b906f682a1c6f915b6987fda0",
+      "paths": "ae991b940d8e7b9750b63c50fe4954b21c9f186ac54edecc596b9b2496d3471e",
+      "feature_schema": "bbc92e9902b6a6a8c179a0135350bc62b6a5b6723859d640577bf28da46f47c9",
+      "episodes": "97f5918b0dd76be9a992abec42706f9b7fccc4182904a3678ee163d54566f745",
+      "analysis_plan": "3a1a10234f3a479171c193d612b1dd686d367eb1ea18afac881d78268e2c75f8",
+      "phase2_snapshot": "26260bcda682b32e59703bd2cb8a9f1ee5409caffeacd6e5386256373908e7c9",
+      "phase2_feature_manifest": "b87ad4837af4a18d33ce37054299dec90ef6725e3e7349686433a8036ad1a2a9"
+    },
+    "alignment": {
+      "dates": 6030,
+      "masks_identical": true,
+      "fold_count": 38,
+      "locked_rows": 4772,
+      "pre_test_rows": 1258,
+      "valid_label_rows": 4752,
+      "missing_label_rows": 20,
+      "events": 486,
+      "zero_event_folds": [
+        3,
+        6,
+        10,
+        11,
+        12,
+        14,
+        16,
+        17,
+        18,
+        19,
+        22,
+        23,
+        26,
+        31,
+        35
+      ],
+      "eligible_folds": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        7,
+        8,
+        9,
+        13,
+        15,
+        20,
+        21,
+        24,
+        25,
+        27,
+        28,
+        29,
+        30,
+        32,
+        33,
+        34,
+        36,
+        37
+      ],
+      "min_gap_sessions": 41,
+      "events_by_fold": [
+        28,
+        74,
+        36,
+        0,
+        34,
+        2,
+        0,
+        38,
+        6,
+        2,
+        0,
+        0,
+        0,
+        2,
+        0,
+        33,
+        0,
+        0,
+        0,
+        0,
+        16,
+        28,
+        0,
+        0,
+        35,
+        6,
+        0,
+        12,
+        43,
+        31,
+        1,
+        0,
+        3,
+        4,
+        33,
+        0,
+        4,
+        15
+      ]
+    },
+    "frozen_manifest_outputs": [
+      "audit",
+      "earnings_features",
+      "fold_parameters",
+      "market_features"
+    ]
+  },
+  "environment": {
+    "python": "3.15.3",
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.10.0",
+      "pyarrow": "27.0.0",
+      "ripser": "0.7.1",
+      "persim": "0.4.3"
+    }
+  },
+  "seeds": {
+    "bootstrap": 20261219,
+    "shuffled_kfold": 0,
+    "permutation": [
+      20262219,
+      20262220,
+      20262221,
+      20262222,
+      20262223,
+      20262224,
+      20262225,
+      20262226,
+      20262227,
+      20262228,
+      20262229,
+      20262230,
+      20262231,
+      20262232,
+      20262233,
+      20262234,
+      20262235,
+      20262236,
+      20262237,
+      20262238
+    ],
+    "permutation_block_length": 60,
+    "surrogate_block_length": 60,
+    "surrogates": {
+      "phase_randomized": [
+        20263219,
+        20263220,
+        20263221
+      ],
+      "iaaft": [
+        20264219,
+        20264220,
+        20264221
+      ],
+      "moving_block_bootstrap": [
+        20265219,
+        20265220,
+        20265221
+      ],
+      "garch_t": [
+        20266219,
+        20266220,
+        20266221
+      ]
+    }
+  },
+  "runtime": {
+    "total_seconds": 293.6533672299993,
+    "stages_seconds": {
+      "primary_seconds": 24.642605089000426,
+      "persistence_seconds": 8.660509875997377,
+      "permutation_seconds": 19.244558735001192,
+      "surrogates_seconds": 175.58787299699907,
+      "leakage_checks_seconds": 52.633798635994026,
+      "episodes_seconds": 1.44191944499471,
+      "sensitivities_seconds": 10.939070156004163
+    },
+    "surrogate_workers": 4,
+    "platform": "Linux-7.3.9-zen1-1-zen-x86_64-with-glibc2.44"
+  },
+  "outputs": {
+    "primary_predictions": {
+      "path": "data/processed/phase3/primary_predictions.csv",
+      "rows": 4752,
+      "columns": 5,
+      "size_bytes": 274178,
+      "sha256": "5441740a78c42d98883af99b6c04ed533394936cae80e264e16245a38426ab64"
+    },
+    "fold_metrics": {
+      "path": "data/processed/phase3/fold_metrics.csv",
+      "rows": 38,
+      "columns": 14,
+      "size_bytes": 4991,
+      "sha256": "9a3671d47aad72215d77b1640d6a6217cff3e706b2282bc5545b45b8aaba4689"
+    },
+    "fold_deltas": {
+      "path": "data/processed/phase3/fold_deltas.csv",
+      "rows": 38,
+      "columns": 4,
+      "size_bytes": 1365,
+      "sha256": "badff920123380d625974be12fc9e9d0c33b39aaae693f06797b9df74ce179e2"
+    },
+    "primary_metrics": {
+      "path": "data/processed/phase3/primary_metrics.json",
+      "rows": 377,
+      "columns": null,
+      "size_bytes": 8011,
+      "sha256": "5293aa62c288573fb3d0e541627afd031024ca423ac6c4f575f832ac3bc11897"
+    },
+    "controls": {
+      "path": "data/processed/phase3/controls.json",
+      "rows": 588,
+      "columns": null,
+      "size_bytes": 19755,
+      "sha256": "bd0c96d1a397685dddc7201cb73b53bf7d689093e2cb1b3c8c140401a9a64583"
+    },
+    "episode_diagnostics": {
+      "path": "data/processed/phase3/episode_diagnostics.csv",
+      "rows": 12,
+      "columns": 37,
+      "size_bytes": 3842,
+      "sha256": "2cf862214bc34616ac313df032c2331d317a6407b7954c1ea4cdcd4e4b2acdf1"
+    },
+    "episode_feature_timing": {
+      "path": "data/processed/phase3/episode_feature_timing.csv",
+      "rows": 24,
+      "columns": 6,
+      "size_bytes": 1597,
+      "sha256": "2357d4eace842695b26530f11acc484a0bc575194c7c2f7aca21b1e31cc77f63"
+    },
+    "episode_alarm_thresholds": {
+      "path": "data/processed/phase3/episode_alarm_thresholds.csv",
+      "rows": 38,
+      "columns": 7,
+      "size_bytes": 4609,
+      "sha256": "07b04802af988b4b70463e0e078a530a2dc1dc712cf482dda89b11c9c509594c"
+    },
+    "sensitivities": {
+      "path": "data/processed/phase3/sensitivities.json",
+      "rows": 183,
+      "columns": null,
+      "size_bytes": 6181,
+      "sha256": "bbfd48a04059fe9b10fe3c975e83c70a7655ad6ef9611c196358123540d86452"
+    }
+  },
+  "decision_status": {
+    "h1": "REJECTED",
+    "g5": false,
+    "g5_status": "NOT_ESTABLISHED",
+    "all_passed": false
+  },
+  "report": {
+    "path": "reports/phase3_report.md",
+    "rows": 207,
+    "columns": null,
+    "size_bytes": 17024,
+    "sha256": "8afc6c223452cb3f6e029f0a887a472bae9b69ca62dc324c1bb31607aa411c4b"
+  }
+}

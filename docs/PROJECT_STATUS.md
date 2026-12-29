@@ -1,26 +1,41 @@
 # Project Status Snapshot
 
-Snapshot date: 2026-12-28
+Snapshot date: 2026-12-29
 Code baseline: commit `9f5cd76` (`docs: document warmed benchmark memory methodology`),
 plus P1.8 report and documentation updates and Phase 2 feature freeze commits
-`03cd86d`..`72be1b6`
+`03cd86d`..`72be1b6`; Phase 3 historical evaluation artifacts generated at
+commit `6075c6786482c1d9abafa89b4391c6cb2dda69e7`, canonical reproduction at
+commit `bc3894f5809700e55c6a7ff12cb8bac06761ea4a`, independent audit approval
+`ef1f5940fc1f167282f97c5eccfcba0ac6a6a965`
 Protocol version: `1.0.1`
 Phases: Phase 0 complete; Phase 1 complete locally (P1.0–P1.8 complete,
 three-role sign-offs recorded 2026-12-26, G1–G8 pass locally; hosted CI
 pending initial remote push); Phase 2 feature freeze complete locally
-(P2.0–P2.3; no market predictive evaluation performed; Phase 3 not started)
+(P2.0–P2.3; no evaluation was run during the Phase 2 freeze); Phase 3
+walk-forward evaluation executed 2026-12-28, H1 REJECTED; canonical provenance
+reproduction approved by the independent audit of Recorte 1; Phase 3 G5
+`NOT_ESTABLISHED` (`g5=false`); project closed as a negative result on
+2026-12-29; the phase is not approved.
 Related documents: [README.md](../README.md), [CONTEXT.md](../CONTEXT.md),
 [TODO.md](../TODO.md), [ARCHITECTURE.md](ARCHITECTURE.md),
 [TESTING.md](TESTING.md), [DATA.md](DATA.md),
-[ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [PHASE1_PLAN.md](PHASE1_PLAN.md).
+[ANALYSIS_PLAN.md](ANALYSIS_PLAN.md), [PHASE1_PLAN.md](PHASE1_PLAN.md),
+[Phase 3 report](../reports/phase3_report.md),
+[Phase 3 run manifest](../reports/phase3_run_manifest.json),
+[canonical run manifest](../reports/phase3_canonical_run/phase3_run_manifest.json),
+[canonical run report](../reports/phase3_canonical_run/phase3_report.md),
+[LICENSE](../LICENSE).
 
-This document is the factual snapshot of what exists and what has been proven
-at the code baseline above. Phase 2 market and exploratory earnings features
-are generated and frozen from the Phase 2 snapshot, but **no market predictive
-evaluation has been performed** and no market TDA predictive result has been
-computed or interpreted; Phase 3 has not started (Phase 1 gates G1–G8 are
-recorded locally; hosted CI confirmation remains pending the initial remote
-push).
+This document is the factual snapshot of the Phase 0–2 baseline and the Phase 3
+evaluation evidence listed below. Phase 2 market and exploratory earnings
+features were generated and frozen from the Phase 2 snapshot; the separate
+Phase 3 evaluation ran on 2026-12-28 and rejected H1. The canonical provenance
+reproduction was approved by the independent audit of Recorte 1 at `ef1f594`;
+Phase 3 G5 remains `NOT_ESTABLISHED` (`g5=false`), and the evaluation result
+does not constitute phase approval. A prospective confirmatory G5 run was
+evaluated and not pursued; the project was closed as a negative result on
+2026-12-29. Phase 1 gates G1–G8 are recorded locally; hosted CI confirmation
+remains pending the initial remote push.
 Documentation and hygiene tests added after this code baseline (starting in
 commit `ff8d8eb`, with documentation-contract checks extended alongside later
 updates) and subsequent P1.1/P1.3/P1.4/P1.5/P1.6/P1.7 modules and tests are
@@ -50,12 +65,13 @@ for the current test count.
 | P2.0 — freeze snapshot and episodes | Complete locally | `reports/phase2_snapshot.json` (manifest/config/schema/input/episode hashes, shapes, environment, commit `8b956b9`) and `reports/phase2_episodes.csv` (12 episodes: eight confirmed provisional events plus four additional `>=10%` episodes through 2026-12-18) committed in `03cd86d` before any market TDA. |
 | P2.1 — market feature pipeline | Complete locally | `src/tda_engine/features/market.py`: causal seven-column baseline plus four primary TDA columns at stride 1/window 100 with trailing 252-session robust z (`normalization_min_periods=60`) computed per locked `(d, tau)` regime; per-fold AMI/FNN `(d, tau)` selected on training rows only and locked for test; 38 folds; no dimension/delay fallbacks; explicit `is_locked_test_row` flag (4,772 locked rows; 1,258 pre-first-test rows use fold-0 parameters for completeness only); masks `B` (5,970) vs `B + T_primary` (5,870) compatible. |
 | P2.2 — exploratory earnings and controls | Complete locally | `src/tda_engine/features/earnings.py`: causal trailing 1/5/20-session counts, 20-session density over 583 eligible tickers, today/post/pre-effective indicators and three pre-specified density-by-baseline interactions; `effective_date` roll-forward; known-by-close rule (post-close records dated `t` never affect row `t`; `earnings_pre_effective_1d` is identically 0 on this snapshot); `tier="exploratory"`, `primary_test_allowed=false`; truncation/future-poisoning/alignment tested. |
-| P2.3 — audit, manifest and report | Complete locally | `src/tda_engine/io/phase2.py`, `scripts/build_phase2_features.py`, `reports/phase2_features.md`, `reports/phase2_audit.json`, `reports/phase2_fold_parameters.csv`, `reports/phase2_feature_manifest.json`; processed tables under `data/processed/phase2/` outside Git; 6,030 rows × 19 columns (market) and 6,030 × 13 (earnings); deterministic feature/fold/audit checksums across full rebuilds; explicit `predictive_evaluation_performed=false`. |
+| P2.3 — audit, manifest and report | Complete locally | `src/tda_engine/io/phase2.py`, `scripts/build_phase2_features.py`, `reports/phase2_features.md`, `reports/phase2_audit.json`, `reports/phase2_fold_parameters.csv`, `reports/phase2_feature_manifest.json`; processed tables under `data/processed/phase2/` outside Git; 6,030 rows × 19 columns (market) and 6,030 × 13 (earnings); deterministic feature/fold/audit checksums across full rebuilds; the Phase 2 manifest records `predictive_evaluation_performed=false` at freeze, before the separate Phase 3 evaluation. |
+| Phase 3 — walk-forward evaluation | Executed 2026-12-28; H1 `REJECTED`; closed as a negative result | See §4.2. Canonical provenance reproduction approved by the independent audit of Recorte 1 (`ef1f594`). Phase 3 G5 is `NOT_ESTABLISHED` (`g5=false`); no prospective confirmatory G5 run. Phase 3 is not approved. |
 
 At 2026-12-26, Phase 1 is complete locally and G1–G8 pass locally; hosted
 GitHub Actions CI remains pending the initial remote push. At 2026-12-27,
-Phase 2 feature freeze is complete locally (P2.0–P2.3) with **no market
-predictive evaluation performed**; Phase 3 has not started. After the initial
+Phase 2 feature freeze is complete locally (P2.0–P2.3); the market predictive
+evaluation was subsequently run as Phase 3 on 2026-12-28. After the initial
 provider free-usage limit, the `arquiteto` TDA review and independent
 `revisor` audit ran on 2026-12-28; all findings (earnings pre-effective
 timing, `is_locked_test_row`, manifest metadata, date validation,
@@ -85,6 +101,13 @@ OK, ruff check OK, 115 files formatted, mypy 45 source files OK, unit selection
 `479 passed, 2 deselected`, full `pytest -q` `481 passed`. Hosted GitHub
 Actions CI remains pending the initial remote push; these are local counts
 only.
+
+Verification after this correction: `bash scripts/check.sh` passes, including
+`pip check`, Ruff lint/format (136 files), mypy (52 source files), 535 tests
+with 7 deselected in the unit selection, and all 542 tests in the full suite.
+The optional G5 mapping is narrowed before copying, and regression tests cover
+G5 classification/report/manifest consistency. No canonical evaluation was
+rerun; standalone verification commands are recorded with the change.
 
 ## 3. Phase 0 data snapshot
 
@@ -265,8 +288,57 @@ Frozen snapshot: `reports/phase2_snapshot.json` SHA-256
   are unchanged; frozen `config/parameters.yaml` and snapshot
   `protocol_version` remain `1.0.1`.
 - Scope: explicit `evaluation_scope.predictive_evaluation_performed=false`,
-  `phase3_started=false`. No market predictive model, PR-AUC/ROC-AUC/lift/Brier,
-  bootstrap performance, lead-time or backtest was computed.
+  `phase3_started=false` records the state at the Phase 2 freeze; Phase 3 was
+  executed later as documented in §4.2. No Phase 3 result is included in the
+  Phase 2 scope metadata.
+
+## 4.2 Phase 3 evaluation result and audit status
+
+The Phase 3 evaluation ran on 2026-12-28 against the frozen Phase 2 inputs.
+The historical report and run manifest are `reports/phase3_report.md` and
+`reports/phase3_run_manifest.json` (SHA-256 `8afc6c22...` and `4a8a63b8...`);
+the manifest records run commit `6075c6786482c1d9abafa89b4391c6cb2dda69e7`,
+the protocol version, frozen-input hashes, output hashes, environment and
+seeds. The historical report records `manifest_check_ok=true` and
+`snapshot_verified=true`.
+
+- Primary result: `Delta_PR_AUC=-0.011618485928132971`; paired moving-block
+  bootstrap 95% CI `[-0.028621449025596712, -0.00023579240825819702]`.
+- H1 decision: **`REJECTED`** under the unchanged conjunctive §9 primary rule.
+  The negative point estimate and non-positive lower confidence bound fail the
+  pre-registered primary criteria; this is a valid negative result, not a
+  Phase 3 approval.
+- Canonical provenance reproduction: the independent audit of Recorte 1
+  approved the segregated `--output-dir` reproduction in a clean worktree at
+  `bc3894f` (commits `f2c8374..bc3894f`; audit commit `ef1f594`). The
+  canonical manifest
+  `reports/phase3_canonical_run/phase3_run_manifest.json` (SHA-256
+  `d02bf0e8...`) records `git_commit=bc3894f5809700e55c6a7ff12cb8bac06761ea4a`,
+  `git_dirty=false`, 52 source hashes, relative paths and the command
+  `python scripts/run_phase3_evaluation.py --output-dir runs/phase3_canonical_reproduction`;
+  the canonical report is
+  `reports/phase3_canonical_run/phase3_report.md` (SHA-256 `4a0c52d9...`).
+  Seven of nine artifacts are byte-identical to the historical outputs;
+  `primary_metrics.json` differs only in G5 adjudication fields (`g5=false`,
+  `g5_status=NOT_ESTABLISHED`, `g5_operational_thresholds=null`, extra
+  decision reason), `controls.json` only in execution timing, and the report
+  only in commit/timestamp/run paths/G5 wording. Metrics and the H1 decision
+  are identical.
+- Phase 3 G5: **`NOT_ESTABLISHED`**, with `g5=false`. Operational criteria
+  needed to assess that gate were not pre-registered in §8/§9; passing
+  descriptive controls cannot establish it retroactively. On 2026-12-29 the
+  option of a prospective confirmatory G5 run on the same frozen sample was
+  evaluated and not pursued: it could not change H1 and would be a post-hoc
+  addendum relative to the original run. Phase 3 is closed as a negative
+  result.
+- The processed Phase 3 files under `data/processed/phase3/` were intentionally
+  left unchanged. Their historical `primary_metrics.json` has `g5=true` without
+  pre-registration evidence; this legacy value is not a valid current PASS.
+  The historical report and manifest identify the corrected current
+  interpretation without altering any primary metric or underlying evaluation
+  output.
+- The `docs/ANALYSIS_PLAN.md` primary H1 rule and decision are unchanged. G5
+  classification is separate from H1 and does not change its `REJECTED` result.
 
 ## 5. Audit register R01–R36
 
@@ -320,8 +392,9 @@ invariant test or structured hygiene check.
   `reports/phase1_synthetic.md` plus `docs/PHASE1_RESULTS.md` are complete;
   all three role sign-offs were recorded 2026-12-26 and G1–G8 pass locally.
   Hosted GitHub Actions CI remains pending the initial remote push. Phase 2
-  feature freeze is complete locally (see next bullet); no market predictive
-  evaluation has been performed and Phase 3 has not started.
+  feature freeze is complete locally (see next bullet); Phase 3 evaluation
+  results, the approved canonical provenance audit and the closure as a
+  negative result are summarized in §4.2.
 - **Phase 2 feature freeze and scope:** market baseline + primary TDA features
   and exploratory earnings features are frozen in `data/processed/phase2/`
   (outside Git) with tracked manifests/audit/report. The 1,258 sessions before
@@ -391,15 +464,19 @@ python scripts/run_phase1_lab.py --quick --output /tmp/phase1_lab_quick.json
 python scripts/build_phase2_features.py
 python -m pytest tests/test_phase2_artifacts.py tests/features/test_market.py \
   tests/features/test_earnings_exploratory.py tests/test_phase2_features.py -q
+
+# Canonical Phase 3 reproduction in a clean worktree (writes under runs/)
+python scripts/run_phase3_evaluation.py --output-dir runs/phase3_canonical_reproduction
 ```
 
 ## 8. Next steps
 
 1. Push to a GitHub remote to get the first hosted CI confirmation (G1 note).
-2. Phase 3 has not started; run the frozen walk-forward market evaluation
-   (baseline `B` vs `B + T_primary`) only with explicit continuation, frozen
-   protocol, and no tuning outside training folds.
+2. Phase 3 is closed as a negative result (`H1=REJECTED`,
+   `G5=NOT_ESTABLISHED`); do not retroactively mark G5 as passed or modify the
+   primary §9 H1 rule. The original run, the canonical reproduction and any
+   future confirmatory work must remain separate; any new research question
+   requires a new protocol.
 3. Keep the `ANALYSIS_PLAN` change control version 1.0.2 (episode rolling-peak
    formalization) and the `revisor` sign-off record with the Phase 2 freeze;
-   Phase 2 is closed locally and any Phase 3 work requires explicit
-   continuation.
+   do not rewrite `reports/phase2_features.md`.
