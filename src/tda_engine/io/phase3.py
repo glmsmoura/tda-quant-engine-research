@@ -55,6 +55,70 @@ class Phase3Inputs:
     labels_frame: pd.DataFrame
 
 
+@dataclass(frozen=True)
+class Phase3RunPaths:
+    """Resolved destinations for Phase 3 artifacts, report and manifest."""
+
+    output_subdir: str
+    artifact_dir: Path
+    report_path: Path
+    manifest_path: Path
+
+
+def _resolve_destination_inside_root(root: Path, destination: str | Path) -> Path:
+    """Resolve a directory destination inside root, rejecting escapes and root collapse."""
+    project_root = Path(root).resolve()
+    raw = str(destination).strip()
+    if not raw:
+        raise ValueError("Phase 3 destination must not be empty")
+    candidate = Path(raw)
+    resolved = (
+        candidate.resolve() if candidate.is_absolute() else (project_root / candidate).resolve()
+    )
+    try:
+        relative = resolved.relative_to(project_root)
+    except ValueError as exc:
+        raise ValueError(f"Phase 3 destination must stay inside project root: {raw}") from exc
+    if relative == Path("."):
+        raise ValueError("Phase 3 explicit destination must not resolve to the project root")
+    return relative
+
+
+def _ensure_path_inside_root(root: Path, path: Path | str, label: str) -> Path:
+    """Resolve an artifact path and reject destinations outside the project root."""
+    project_root = Path(root).resolve()
+    resolved = Path(path).resolve()
+    try:
+        resolved.relative_to(project_root)
+    except ValueError as exc:
+        raise ValueError(f"Phase 3 {label} must be inside project root: {path}") from exc
+    return resolved
+
+
+def resolve_phase3_run_paths(
+    root: Path | str,
+    output_dir: str | Path | None = None,
+) -> Phase3RunPaths:
+    """Resolve default historical or segregated explicit Phase 3 run destinations."""
+    project_root = Path(root).resolve()
+    if output_dir is None:
+        return Phase3RunPaths(
+            output_subdir=DEFAULT_PHASE3_OUTPUT_SUBDIR,
+            artifact_dir=project_root / DEFAULT_PHASE3_OUTPUT_SUBDIR,
+            report_path=project_root / "reports" / "phase3_report.md",
+            manifest_path=project_root / "reports" / "phase3_run_manifest.json",
+        )
+    run_relative = _resolve_destination_inside_root(project_root, output_dir)
+    run_dir = run_relative.as_posix()
+    output_subdir = f"{run_dir}/{DEFAULT_PHASE3_OUTPUT_SUBDIR}"
+    return Phase3RunPaths(
+        output_subdir=output_subdir,
+        artifact_dir=project_root / output_subdir,
+        report_path=project_root / run_relative / "reports" / "phase3_report.md",
+        manifest_path=project_root / run_relative / "reports" / "phase3_run_manifest.json",
+    )
+
+
 def _require_file(path: Path, label: str) -> Path:
     if not path.is_file():
         raise FileNotFoundError(f"{label} not found: {path}")
@@ -320,8 +384,9 @@ def write_phase3_outputs(
     output_subdir: str = DEFAULT_PHASE3_OUTPUT_SUBDIR,
 ) -> dict[str, Path]:
     """Write the fixed Phase 3 processed artifact set and return its paths."""
-    project_root = Path(root)
-    output_dir = project_root / output_subdir
+    project_root = Path(root).resolve()
+    relative_output = _resolve_destination_inside_root(project_root, output_subdir)
+    output_dir = (project_root / relative_output).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     frames: dict[str, pd.DataFrame] = {
         "primary_predictions": primary_predictions,
@@ -338,7 +403,7 @@ def write_phase3_outputs(
     }
     paths: dict[str, Path] = {}
     for key, filename in PHASE3_OUTPUT_FILENAMES.items():
-        target = output_dir / filename
+        target = (output_dir / filename).resolve()
         if key in frames:
             _write_frame(target, frames[key])
         else:
@@ -362,17 +427,15 @@ def _file_shape(path: Path) -> tuple[int, int | None]:
 
 
 def _artifact_entry(root: Path, path: Path) -> dict[str, Any]:
-    rows, columns = _file_shape(path)
-    try:
-        relative = path.resolve().relative_to(root.resolve()).as_posix()
-    except ValueError:
-        relative = str(path)
+    resolved = _ensure_path_inside_root(root, path, "artifact")
+    rows, columns = _file_shape(resolved)
+    relative = resolved.relative_to(Path(root).resolve()).as_posix()
     return {
         "path": relative,
         "rows": int(rows),
         "columns": None if columns is None else int(columns),
-        "size_bytes": int(path.stat().st_size),
-        "sha256": sha256(path),
+        "size_bytes": int(resolved.stat().st_size),
+        "sha256": sha256(resolved),
     }
 
 
@@ -420,6 +483,106 @@ def get_git_status(root: Path | str) -> bool:
     except OSError:
         return False
     return bool(result.returncode == 0 and result.stdout.strip())
+
+
+def get_git_status_ignoring_untracked(
+    root: Path | str,
+    allowed_untracked: tuple[str | Path, ...] | list[str | Path],
+) -> bool:
+    """Return dirty status while ignoring the specified untracked run outputs.
+
+    Tracked changes (staged or unstaged), deletions and any untracked file not
+    explicitly listed remain dirty. Outside a Git repository the helper returns
+    False to preserve the historical ``get_git_status`` behaviour.
+    """
+    project_root = Path(root).resolve()
+    allowed = set()
+    for item in allowed_untracked:
+        candidate = Path(item)
+        resolved = (
+            candidate.resolve() if candidate.is_absolute() else (project_root / candidate).resolve()
+        )
+        allowed.add(resolved)
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(project_root),
+                "status",
+                "--porcelain",
+                "-z",
+                "--untracked-files=all",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError:
+        return False
+    if result.returncode != 0:
+        return False
+    for record in result.stdout.split("\0"):
+        if not record:
+            continue
+        status = record[:2]
+        if status == "??":
+            relative = record[3:]
+            if (project_root / relative).resolve() in allowed:
+                continue
+        return True
+    return False
+
+
+def _verify_sources_tracked_at_head(
+    root: Path,
+    source_paths: tuple[str | Path, ...] | list[str | Path],
+) -> None:
+    """Ensure each provenance source is tracked and unchanged relative to HEAD."""
+    project_root = Path(root).resolve()
+    for raw_path in source_paths:
+        candidate = Path(raw_path)
+        target = candidate if candidate.is_absolute() else project_root / candidate
+        relative = target.resolve().relative_to(project_root).as_posix()
+        tracked = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(project_root),
+                "ls-files",
+                "--error-unmatch",
+                "--",
+                relative,
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if tracked.returncode != 0:
+            raise ValueError(
+                "Phase 3 source provenance requires tracked sources; repository is dirty: "
+                f"{relative}"
+            )
+        diff = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(project_root),
+                "diff",
+                "--quiet",
+                "HEAD",
+                "--",
+                relative,
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if diff.returncode != 0:
+            raise ValueError(
+                "Phase 3 source provenance requires sources unchanged at HEAD; "
+                f"repository is dirty: {relative}"
+            )
 
 
 def _current_git_commit(root: Path) -> str:
@@ -500,19 +663,40 @@ def build_phase3_manifest(
     """
     project_root = Path(root).resolve()
     sources = tuple(source_paths or ())
-    git_dirty = get_git_status(project_root)
+    allowed_untracked: list[Path] = []
+    for raw_output in output_paths.values():
+        try:
+            allowed_untracked.append(
+                _ensure_path_inside_root(project_root, Path(raw_output), "output")
+            )
+        except ValueError:
+            pass
+    if report_path is not None:
+        try:
+            allowed_untracked.append(
+                _ensure_path_inside_root(project_root, Path(report_path), "report")
+            )
+        except ValueError:
+            pass
+    if sources:
+        git_dirty = get_git_status_ignoring_untracked(project_root, allowed_untracked)
+    else:
+        git_dirty = get_git_status(project_root)
     if sources and git_dirty:
         raise ValueError("Phase 3 execution requires a clean Git worktree; repository is dirty")
     commit = get_git_head(project_root)
     if sources and commit == "unknown":
         raise ValueError("Phase 3 source provenance requires a Git repository with a valid HEAD")
     source_hashes = _source_hashes(project_root, sources)
+    if sources:
+        _verify_sources_tracked_at_head(project_root, sources)
     outputs: dict[str, Any] = {}
     for key, path in output_paths.items():
         target = Path(path)
-        if not target.is_file():
+        resolved_target = _ensure_path_inside_root(project_root, target, f"output {key!r}")
+        if not resolved_target.is_file():
             raise FileNotFoundError(f"Phase 3 output missing for {key}: {target}")
-        outputs[str(key)] = _artifact_entry(project_root, target)
+        outputs[str(key)] = _artifact_entry(project_root, resolved_target)
     decision_status: dict[str, Any] = {
         "h1": "INVALID_RUN",
         "g5": False,
@@ -548,9 +732,10 @@ def build_phase3_manifest(
     }
     if report_path is not None:
         report_target = Path(report_path)
-        if not report_target.is_file():
+        resolved_report = _ensure_path_inside_root(project_root, report_target, "report")
+        if not resolved_report.is_file():
             raise FileNotFoundError(f"Phase 3 report not found: {report_target}")
-        entry = _artifact_entry(project_root, report_target)
+        entry = _artifact_entry(project_root, resolved_report)
         manifest["report"] = entry
     return manifest
 

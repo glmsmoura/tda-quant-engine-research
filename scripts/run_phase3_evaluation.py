@@ -65,10 +65,13 @@ from tda_engine.evaluation.phase3 import (
 from tda_engine.features.market import PRIMARY_TDA_COLUMNS
 from tda_engine.features.volatility import log_returns
 from tda_engine.io.phase3 import (
+    PHASE3_OUTPUT_FILENAMES,
     build_phase3_manifest,
     get_git_status,
+    get_git_status_ignoring_untracked,
     load_phase3_inputs,
     render_phase3_report,
+    resolve_phase3_run_paths,
     verify_frozen_phase3_inputs,
     write_phase3_outputs,
     write_strict_json,
@@ -456,14 +459,36 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Verify frozen inputs and alignment, then exit without evaluating.",
     )
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help=(
+            "Optional directory relative to the project root for a segregated run; "
+            "artifacts, report and manifest are routed under it."
+        ),
+    )
     args = parser.parse_args(argv)
+    run_paths = resolve_phase3_run_paths(ROOT, args.output_dir)
+    if args.output_dir is None:
+        command = COMMAND
+    else:
+        run_dir = (
+            run_paths.report_path.parent.parent.resolve()
+            .relative_to(Path(ROOT).resolve())
+            .as_posix()
+        )
+        command = f"{COMMAND} --output-dir {run_dir}"
     started_total = time.perf_counter()
 
     verification = verify_frozen_phase3_inputs(ROOT)
     if args.verify_only:
         print(json.dumps(verification, indent=2, sort_keys=True))
         return 0
-    if get_git_status(ROOT):
+    allowed_run_untracked = [
+        run_paths.report_path,
+        *(run_paths.artifact_dir / filename for filename in PHASE3_OUTPUT_FILENAMES.values()),
+    ]
+    if get_git_status(ROOT) and get_git_status_ignoring_untracked(ROOT, allowed_run_untracked):
         raise ValueError("Canonical Phase 3 execution requires a clean Git worktree")
 
     inputs = load_phase3_inputs(ROOT)
@@ -764,6 +789,7 @@ def main(argv: list[str] | None = None) -> int:
 
     output_paths = write_phase3_outputs(
         ROOT,
+        output_subdir=run_paths.output_subdir,
         primary_predictions=predictions_output.reset_index(),
         fold_metrics=primary.fold_table,
         fold_deltas=fold_deltas,
@@ -803,7 +829,7 @@ def main(argv: list[str] | None = None) -> int:
         verification=verification,
         runtime=runtime,
         seeds=seeds,
-        command=COMMAND,
+        command=command,
         generated_at=generated_at,
         source_paths=PHASE3_SOURCE_PATHS,
     )
@@ -815,7 +841,7 @@ def main(argv: list[str] | None = None) -> int:
         episode_diagnostics=diagnostics,
         episode_summary=episode_summary,
     )
-    report_path = ROOT / "reports" / "phase3_report.md"
+    report_path = run_paths.report_path
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(report_text, encoding="utf-8")
     manifest = build_phase3_manifest(
@@ -825,11 +851,11 @@ def main(argv: list[str] | None = None) -> int:
         verification=verification,
         runtime=runtime,
         seeds=seeds,
-        command=COMMAND,
+        command=command,
         generated_at=generated_at,
         source_paths=PHASE3_SOURCE_PATHS,
     )
-    write_strict_json(ROOT / "reports" / "phase3_run_manifest.json", manifest)
+    write_strict_json(run_paths.manifest_path, manifest)
     print(
         json.dumps(
             {
@@ -840,7 +866,7 @@ def main(argv: list[str] | None = None) -> int:
                     float(summary["bootstrap_pr_ci_high"]),
                 ],
                 "gates": gates,
-                "report": str(report_path.relative_to(ROOT)),
+                "report": (report_path.resolve().relative_to(Path(ROOT).resolve()).as_posix()),
                 "total_seconds": float(timings["total_seconds"]),
             },
             indent=2,
