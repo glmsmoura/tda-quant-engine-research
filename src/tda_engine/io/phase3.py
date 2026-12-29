@@ -9,7 +9,7 @@ import math
 import re
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -487,7 +487,7 @@ def get_git_status(root: Path | str) -> bool:
 
 def get_git_status_ignoring_untracked(
     root: Path | str,
-    allowed_untracked: tuple[str | Path, ...] | list[str | Path],
+    allowed_untracked: Sequence[str | Path],
 ) -> bool:
     """Return dirty status while ignoring the specified untracked run outputs.
 
