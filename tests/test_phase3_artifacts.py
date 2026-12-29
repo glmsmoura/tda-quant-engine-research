@@ -505,6 +505,8 @@ def test_write_phase3_outputs_and_manifest_report_contract(tmp_path: Path) -> No
     }
     for key, filename in PHASE3_OUTPUT_FILENAMES.items():
         entry = manifest["outputs"][key]
+        assert entry["path"] == f"data/processed/phase3/{filename}"
+        assert not Path(entry["path"]).is_absolute()
         path = tmp_path / entry["path"]
         assert path.name == filename
         assert path.is_file()
@@ -566,6 +568,8 @@ def test_write_phase3_outputs_and_manifest_report_contract(tmp_path: Path) -> No
         generated_at="2026-12-28T00:00:00+00:00",
         git_commit="abc123",
     )
+    assert manifest_with_report["report"]["path"] == "reports/phase3_report.md"
+    assert not Path(manifest_with_report["report"]["path"]).is_absolute()
     manifest_path = write_strict_json(
         tmp_path / "reports" / "phase3_run_manifest.json", manifest_with_report
     )
@@ -708,14 +712,13 @@ def test_legacy_g5_true_is_not_established_by_report_or_manifest(tmp_path: Path)
 
 
 def test_phase3_manifest_records_execution_commit_and_source_hashes(tmp_path: Path) -> None:
-    """Given a synthetic Phase 3 artifact set and a temporary Git repository.
-    When build_phase3_manifest is called.
+    """Given a committed source file and generated outputs/report inside a
+    temporary Git repository.
+    When build_phase3_manifest is called with source provenance.
     Then execution provenance includes the HEAD and hashes of the Phase 3
-    implementation sources; a dirty execution state is rejected.
+    implementation sources, artifact paths stay relative and a dirty source
+    modification is rejected.
     """
-    output = tmp_path / "primary_metrics.json"
-    output.write_text('{"ok": true}\n', encoding="utf-8")
-
     git_dir = tmp_path / "repo"
     git_dir.mkdir()
     subprocess.run(["git", "init", "-q", str(git_dir)], check=True)
@@ -724,17 +727,26 @@ def test_phase3_manifest_records_execution_commit_and_source_hashes(tmp_path: Pa
         check=True,
     )
     subprocess.run(["git", "-C", str(git_dir), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(git_dir), "config", "commit.gpgsign", "false"], check=True)
+    (git_dir / ".gitignore").write_text("data/\nreports/\n", encoding="utf-8")
     source = git_dir / "phase3.py"
     source.write_text("print('phase3')\n", encoding="utf-8")
-    subprocess.run(["git", "-C", str(git_dir), "add", "phase3.py"], check=True)
+    subprocess.run(["git", "-C", str(git_dir), "add", ".gitignore", "phase3.py"], check=True)
     subprocess.run(["git", "-C", str(git_dir), "commit", "-q", "-m", "phase3 test"], check=True)
     assert get_git_status(git_dir) is False
     assert get_git_head(git_dir)
 
+    output = git_dir / "data" / "processed" / "phase3" / "primary_metrics.json"
+    output.parent.mkdir(parents=True)
+    output.write_text('{"ok": true}\n', encoding="utf-8")
+    report = git_dir / "reports" / "phase3_report.md"
+    report.parent.mkdir(parents=True)
+    report.write_text("# Phase 3 report\n", encoding="utf-8")
+
     manifest = build_phase3_manifest(
         git_dir,
         output_paths={"primary_metrics": output},
-        report_path=None,
+        report_path=report,
         verification={"analysis_plan_version": "1.0.2"},
         runtime={"total_seconds": 1.0},
         seeds={"bootstrap": 20261219},
@@ -750,6 +762,14 @@ def test_phase3_manifest_records_execution_commit_and_source_hashes(tmp_path: Pa
     assert manifest["git_commit"] == head
     assert manifest["git_dirty"] is False
     assert manifest["source_hashes"] == {"phase3.py": sha256(source)}
+    assert manifest["outputs"]["primary_metrics"]["path"] == (
+        "data/processed/phase3/primary_metrics.json"
+    )
+    assert not Path(manifest["outputs"]["primary_metrics"]["path"]).is_absolute()
+    assert manifest["report"]["path"] == "reports/phase3_report.md"
+    assert not Path(manifest["report"]["path"]).is_absolute()
+    assert manifest["outputs"]["primary_metrics"]["sha256"] == sha256(output)
+    assert manifest["report"]["sha256"] == sha256(report)
 
     source.write_text("print('dirty')\n", encoding="utf-8")
     with pytest.raises(ValueError, match="dirty"):
@@ -767,7 +787,7 @@ def test_phase3_manifest_records_execution_commit_and_source_hashes(tmp_path: Pa
     dirty_manifest = build_phase3_manifest(
         git_dir,
         output_paths={"primary_metrics": output},
-        report_path=None,
+        report_path=report,
         verification={"analysis_plan_version": "1.0.2"},
         runtime={"total_seconds": 1.0},
         seeds={"bootstrap": 20261219},
@@ -777,3 +797,131 @@ def test_phase3_manifest_records_execution_commit_and_source_hashes(tmp_path: Pa
     assert get_git_status(git_dir) is True
     assert dirty_manifest["git_dirty"] is True
     assert dirty_manifest["source_hashes"] == {}
+
+
+def test_phase3_run_outputs_and_report_do_not_invalidate_clean_source_provenance(
+    tmp_path: Path,
+) -> None:
+    """Given a committed source file and untracked run output/report files written
+    inside the repository after the commit.
+    When build_phase3_manifest is called with the source paths.
+    Then the clean tracked source at HEAD remains valid provenance, its commit
+    and hashes are recorded, and a later source modification is still rejected.
+    """
+    git_dir = tmp_path / "repo"
+    git_dir.mkdir()
+    subprocess.run(["git", "init", "-q", str(git_dir)], check=True)
+    subprocess.run(
+        ["git", "-C", str(git_dir), "config", "user.email", "test@example.com"],
+        check=True,
+    )
+    subprocess.run(["git", "-C", str(git_dir), "config", "user.name", "Test"], check=True)
+    subprocess.run(["git", "-C", str(git_dir), "config", "commit.gpgsign", "false"], check=True)
+    source = git_dir / "phase3.py"
+    source.write_text("print('phase3')\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(git_dir), "add", "phase3.py"], check=True)
+    subprocess.run(["git", "-C", str(git_dir), "commit", "-q", "-m", "phase3 test"], check=True)
+    head = subprocess.run(
+        ["git", "-C", str(git_dir), "rev-parse", "HEAD"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+    output = git_dir / "data" / "processed" / "phase3" / "primary_metrics.json"
+    output.parent.mkdir(parents=True)
+    output.write_text(
+        '{"decision": {"decision": "REJECTED"}, '
+        '"decision_gates": {"g5": false, "all_passed": false}}\n',
+        encoding="utf-8",
+    )
+    report = git_dir / "reports" / "phase3_report.md"
+    report.parent.mkdir(parents=True)
+    report.write_text("# Phase 3 report\n", encoding="utf-8")
+
+    manifest = build_phase3_manifest(
+        git_dir,
+        output_paths={"primary_metrics": output},
+        report_path=report,
+        verification={"analysis_plan_version": "1.0.2"},
+        runtime={"total_seconds": 1.0},
+        seeds={"bootstrap": 20261219},
+        command="python scripts/run_phase3_evaluation.py",
+        source_paths=["phase3.py"],
+    )
+    assert manifest["git_commit"] == head
+    assert manifest["source_hashes"] == {"phase3.py": sha256(source)}
+    assert manifest["outputs"]["primary_metrics"]["path"] == (
+        "data/processed/phase3/primary_metrics.json"
+    )
+    assert manifest["report"]["path"] == "reports/phase3_report.md"
+
+    source.write_text("print('dirty')\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="dirty"):
+        build_phase3_manifest(
+            git_dir,
+            output_paths={"primary_metrics": output},
+            report_path=report,
+            verification={"analysis_plan_version": "1.0.2"},
+            runtime={"total_seconds": 1.0},
+            seeds={"bootstrap": 20261219},
+            command="python scripts/run_phase3_evaluation.py",
+            source_paths=("phase3.py",),
+        )
+
+
+def test_phase3_manifest_and_writer_reject_external_artifact_destinations(
+    tmp_path: Path,
+) -> None:
+    """Given output, report and writer destinations outside a project root.
+    When build_phase3_manifest and write_phase3_outputs are called.
+    Then external artifact destinations are rejected and no outside files are written.
+    """
+    project = tmp_path / "project"
+    project.mkdir()
+
+    outside_output = tmp_path / "outside_metrics.json"
+    outside_output.write_text('{"ok": true}\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="inside project root"):
+        build_phase3_manifest(
+            project,
+            output_paths={"primary_metrics": outside_output},
+            report_path=None,
+            verification={"analysis_plan_version": "1.0.2"},
+            runtime={},
+            seeds={},
+            command="test",
+        )
+
+    inside_output = project / "data" / "processed" / "phase3" / "primary_metrics.json"
+    inside_output.parent.mkdir(parents=True)
+    inside_output.write_text('{"ok": true}\n', encoding="utf-8")
+    outside_report = tmp_path / "outside_report.md"
+    outside_report.write_text("# outside\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="inside project root"):
+        build_phase3_manifest(
+            project,
+            output_paths={"primary_metrics": inside_output},
+            report_path=outside_report,
+            verification={"analysis_plan_version": "1.0.2"},
+            runtime={},
+            seeds={},
+            command="test",
+        )
+
+    for destination in ("../outside", str(tmp_path / "outside")):
+        with pytest.raises(ValueError, match="inside project root"):
+            write_phase3_outputs(
+                project,
+                output_subdir=destination,
+                primary_predictions=pd.DataFrame({"date": ["2020-01-02"]}),
+                fold_metrics=pd.DataFrame({"fold": [0]}),
+                fold_deltas=pd.DataFrame({"fold": [0]}),
+                primary_metrics={},
+                controls={},
+                episode_diagnostics=pd.DataFrame(),
+                episode_feature_timing=pd.DataFrame(),
+                episode_alarm_thresholds=pd.DataFrame(),
+                sensitivities={},
+            )
+    assert not (tmp_path / "outside").exists()
